@@ -2,7 +2,7 @@
 //
 // The How Often widget (28 Nov 2026; src/lib/insights/how-often.ts).
 //   GET ?today=YYYY-MM-DD          { items, cards } — today = the viewer's local date
-//   GET ?titles=<text>             { titles: [{ title, count }] } — the Add picker's search
+//   GET ?q=<text>                  { hits: [{ item, count? }] } — the Add picker's search
 //   GET ?options=1                 { activities: [{ category, name }] } — the Add picker
 //   PUT { items }                  replaces the list; answers { items }
 
@@ -12,7 +12,7 @@ import connectDB from '@/lib/mongodb';
 import InsightSettings from '@/models/InsightSettings';
 import ActivityMaster from '@/models/ActivityMaster';
 import { parseItems, type HowOftenItem } from '@/lib/insights/how-often';
-import { loadCards, searchTitles } from '@/lib/insights/how-often-db';
+import { loadCards, searchItems } from '@/lib/insights/how-often-db';
 
 async function userOf(): Promise<string | null> {
   const session = await auth();
@@ -30,8 +30,8 @@ export async function GET(req: NextRequest) {
   await connectDB();
   const sp = req.nextUrl.searchParams;
 
-  if (sp.has('titles')) {
-    return NextResponse.json({ titles: await searchTitles(userId, sp.get('titles') ?? '') });
+  if (sp.has('q')) {
+    return NextResponse.json({ hits: await searchItems(userId, sp.get('q') ?? '') });
   }
 
   if (sp.get('options') === '1') {

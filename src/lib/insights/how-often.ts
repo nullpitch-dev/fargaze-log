@@ -3,13 +3,15 @@
 // How Often (28 Nov 2026, Hyoje): how often he does something regularly
 // (목욕, 손톱 깎기, 라운드, 조윤석 통화 …).
 //
-// - An item is an activity (category + activity name) or a record title (exact,
-//   trimmed). Exercise items may come later.
+// - An item is an activity (category + activity name) or a record title — the third
+//   level: category › activity › title (Hyoje, 28 Nov). A title matches whole
+//   (trimmed). Items saved before 28 Nov evening may hold a title alone; those match
+//   the title under any activity. Exercise items may come later.
 // - Counted by days: two 목욕 on one day = one day done.
-// - Windows end today (the viewer's local date): 5y, 1y, 6m, 3m, 1m.
+// - Windows end today (the viewer's local date): 3y, 1y, 6m, 3m, 1m (5y → 3y, 28 Nov).
 //   "Every N days" = the window's days ÷ the days done in it. No day done → null.
 //   A window reaching back before the user's first record is cut at that record
-//   (otherwise the 5-year bar would count years with no data as "not done").
+//   (otherwise the 3-year bar would count years with no data as "not done").
 // - Days since = today − the last day done (0 = done today).
 // - The global period / cross filters are not used: today matters here.
 // - Records whose Relationship is 타인 count too (Hyoje, 28 Nov): unlike Time Use, the
@@ -20,10 +22,10 @@
 
 export type HowOftenItem =
   | { kind: 'activity'; category: string; name: string }
-  | { kind: 'title'; title: string };
+  | { kind: 'title'; title: string; category?: string; name?: string };
 
 export const WINDOWS = [
-  { key: '5y', label: '5y', months: 60 },
+  { key: '3y', label: '3y', months: 36 },
   { key: '1y', label: '1y', months: 12 },
   { key: '6m', label: '6m', months: 6 },
   { key: '3m', label: '3m', months: 3 },
@@ -54,9 +56,12 @@ export interface HowOftenCard {
 }
 
 export const sameItem = (a: HowOftenItem, b: HowOftenItem) =>
-  a.kind === b.kind && (a.kind === 'activity'
-    ? a.category === (b as any).category && a.name === (b as any).name
-    : a.title === (b as any).title);
+  a.kind === b.kind && (a.category ?? '') === (b.category ?? '') && (a.name ?? '') === (b.name ?? '')
+  && (a.kind === 'activity' || a.title === (b as { title: string }).title);
+
+/** The line under the name: the category, or "category › activity" for a title. */
+export const itemPath = (it: HowOftenItem) =>
+  it.kind === 'activity' ? it.category : it.category && it.name ? `${it.category} › ${it.name}` : 'Title';
 
 export const itemLabel = (it: HowOftenItem) => (it.kind === 'activity' ? it.name : it.title);
 
@@ -71,9 +76,9 @@ export function parseItems(v: unknown): HowOftenItem[] | null {
       if (!category || !name || category.length > 100 || name.length > 100) return null;
       out.push({ kind: 'activity', category, name });
     } else if (x?.kind === 'title') {
-      const title = str(x.title);
-      if (!title || title.length > 200) return null;
-      out.push({ kind: 'title', title });
+      const title = str(x.title), category = str(x.category), name = str(x.name);
+      if (!title || title.length > 200 || category.length > 100 || name.length > 100) return null;
+      out.push(category && name ? { kind: 'title', title, category, name } : { kind: 'title', title });
     } else return null;
   }
   // Same item twice → once.

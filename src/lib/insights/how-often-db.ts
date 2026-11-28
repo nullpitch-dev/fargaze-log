@@ -1,6 +1,7 @@
 // src/lib/insights/how-often-db.ts — How Often's database part (server only; see how-often.ts).
 
 import Log from '@/models/Log';
+import ActivityMaster from '@/models/ActivityMaster';
 import { computeCard, escapeRe, isoDate, type HowOftenCard, type HowOftenItem } from './how-often';
 
 // ── Database ──────────────────────────────────────────────────────────────────
@@ -10,7 +11,11 @@ export function matchOf(userId: string, it: HowOftenItem): Record<string, unknow
   const base: Record<string, unknown> = { userId };
   return it.kind === 'activity'
     ? { ...base, 'activity.category': it.category, 'activity.name': it.name }
-    : { ...base, 'activity.title': new RegExp(`^\\s*${escapeRe(it.title)}\\s*$`) };
+    : {
+      ...base,
+      ...(it.category && it.name && { 'activity.category': it.category, 'activity.name': it.name }),
+      'activity.title': new RegExp(`^\\s*${escapeRe(it.title)}\\s*$`),
+    };
 }
 
 /** Every card for the list, newest data. `today` = the viewer's local date. */
@@ -32,23 +37,44 @@ export async function loadCards(userId: string, items: HowOftenItem[], today: st
   });
 }
 
-/** Titles containing the text (any case), most used first — the Add picker. */
-export async function searchTitles(userId: string, q: string, limit = 30): Promise<{ title: string; count: number }[]> {
+export interface SearchHit {
+  item: HowOftenItem;
+  /** Records it covers (titles); activities from the list have none. */
+  count?: number;
+}
+
+/**
+ * The Add picker's search (28 Nov): activities whose name or category contains the
+ * text, then titles containing it, each under its category › activity, most used first.
+ */
+export async function searchItems(userId: string, q: string, limit = 40): Promise<SearchHit[]> {
   const text = q.trim();
   if (!text) return [];
   const re = new RegExp(escapeRe(text), 'i');
-  const rows = await Log.aggregate([
-    { $match: { userId, 'activity.title': re } },
-    { $group: { _id: '$activity.title', count: { $sum: 1 } } },
-    { $sort: { count: -1 } },
-    { $limit: limit * 2 },
+  const [acts, rows] = await Promise.all([
+    ActivityMaster.find({ userId, $or: [{ name: re }, { category: re }] }).select('name category -_id').lean(),
+    Log.aggregate([
+      { $match: { userId, 'activity.title': re } },
+      { $group: { _id: { c: '$activity.category', n: '$activity.name', t: '$activity.title' }, count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+      { $limit: limit * 2 },
+    ]),
   ]);
+  const activities: SearchHit[] = (acts as any[]).filter(a => a.name && a.category)
+    .map(a => ({ item: { kind: 'activity' as const, category: String(a.category), name: String(a.name) } }))
+    // Name matches before category-only matches, then by name.
+    .sort((a, b) => Number(!re.test((b.item as any).name)) - Number(!re.test((a.item as any).name))
+      || (a.item as any).name.localeCompare((b.item as any).name, 'ko'));
   // Titles are matched trimmed, so " 조윤석 통화" and "조윤석 통화" are one.
-  const merged = new Map<string, number>();
-  for (const r of rows) {
-    const t = String(r._id ?? '').trim();
-    if (t) merged.set(t, (merged.get(t) ?? 0) + r.count);
+  const merged = new Map<string, SearchHit>();
+  for (const r of rows as any[]) {
+    const title = String(r._id?.t ?? '').trim(), category = String(r._id?.c ?? '').trim(), name = String(r._id?.n ?? '').trim();
+    if (!title || !category || !name) continue;
+    const key = JSON.stringify([category, name, title]);
+    const hit = merged.get(key);
+    if (hit) hit.count = (hit.count ?? 0) + r.count;
+    else merged.set(key, { item: { kind: 'title', title, category, name }, count: r.count });
   }
-  return [...merged].map(([title, count]) => ({ title, count }))
-    .sort((a, b) => b.count - a.count).slice(0, limit);
+  const titles = [...merged.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
+  return [...activities.slice(0, limit), ...titles.slice(0, limit)];
 }
