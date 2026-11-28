@@ -21,7 +21,7 @@ import type { ExerciseTrendGrain } from '@/lib/insights/exercise-trend';
 import { computeBowelSummary, computeBowelTrend } from '@/lib/insights/bowel';
 import { computeTransportSummary } from '@/lib/insights/transport';
 import { computeTransportTrend } from '@/lib/insights/transport-trend';
-import { computeTimeUseSummary } from '@/lib/insights/time-use';
+import { computeTimeUseSummary, computeTimeUseTrend } from '@/lib/insights/time-use';
 
 // ── Main route ────────────────────────────────────────────────────────────────
 
@@ -392,6 +392,23 @@ export async function GET(req: NextRequest) {
     const summary = await computeTimeUseSummary(userId, start, end, nowWall, crossActivities,
       sp.get('sleep') !== '0', sp.get('work') !== '0');
     return NextResponse.json({ summary });
+  }
+
+  // ── timeUse.trend (28 Nov) ────────────────────────────────────────────────
+  // The shared grain × count window, anchored at min(period end, today); the
+  // newest bucket stops at the viewer's now.
+  if (metric === 'timeUse.trend') {
+    const grain = parseGrain(sp.get('grain'), 'week');
+    const bucketCount = parseInt(sp.get('buckets') ?? '26');
+    const safeCount = Math.min(Number.isFinite(bucketCount) ? Math.max(1, bucketCount) : 26, 400);
+    const { end: periodEnd } = buildDateRange(timeMode, timePeriod, dateFrom, dateTo);
+    const { start, end } = resolveWindow(grain, safeCount, anchorFrom(periodEnd));
+    const nowParam = sp.get('now') ?? '';
+    const nowWall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(nowParam)
+      ? new Date(`${nowParam}:00Z`).getTime() : end.getTime() + 86_400_000;
+    const trend = await computeTimeUseTrend(userId, grain, start, end, nowWall, crossActivities,
+      sp.get('sleep') !== '0', sp.get('work') !== '0');
+    return NextResponse.json(trend);
   }
 
 	// ── transport.summary ─────────────────────────────────────────────────────

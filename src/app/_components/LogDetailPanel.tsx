@@ -77,18 +77,9 @@ export function formatTime(entry: LogEntry): string {
   return end ? `${start} → ${end}` : start;
 }
 
-export function formatDuration(seconds?: number | null): string {
-  if (seconds === undefined || seconds === null) return '—';
-  if (seconds === 0) return '0m';
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const parts = [];
-  if (d > 0) parts.push(d + 'd');
-  if (h > 0) parts.push(h + 'h');
-  if (m > 0) parts.push(m + 'm');
-  return parts.join(' ') || '0m';
-}
+// (28 Nov) One shared format for every page — see src/lib/format/duration.ts.
+import { formatDuration } from '@/lib/format/duration';
+export { formatDuration };
 
 export function formatKRW(amount: number): string {
   return amount.toLocaleString('ko-KR') + '원';

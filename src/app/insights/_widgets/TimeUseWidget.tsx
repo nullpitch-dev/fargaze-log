@@ -1,7 +1,8 @@
 'use client';
 // src/app/insights/_widgets/TimeUseWidget.tsx
 //
-// Time use (Hyoje, 28 Nov 2026; Design §15.12) — Summary only for now.
+// Time use (Hyoje, 28 Nov 2026; Design §15.12) — Summary, and the shell for the
+// Trend view (TimeUseTrendView.tsx). The switches below are shared by both.
 //
 // Header   recorded hours of the period (to now), coverage %, per day
 // Bar      one 100% stacked bar: categories in colour, unrecorded grey at the end
@@ -18,14 +19,17 @@
 // 일상 업무, meals by cross activity) live in src/lib/insights/time-use.ts.
 
 import { useEffect, useState } from 'react';
-import { WidgetCard } from '../_components/WidgetCard';
+import { WidgetCard, ViewToggle } from '../_components/WidgetCard';
+import { TimeUseTrendView, type TimeUseTrend } from './TimeUseTrendView';
+import { DEFAULT_BUCKETS } from './WeightTrendView';
+import type { TrendGrain } from '@/lib/insights/trend-window';
 import { Title } from '../_components/charts/bars';
 import { useIsDark } from '../_lib/hooks';
 import { buildParams } from '../_lib/date-helpers';
 import { autoColorMap } from '../_lib/chart-colors';
 import { formatDuration } from '../_lib/format';
 import { Segmented } from '../_components/Segmented';
-import type { WidgetProps } from '../_lib/types';
+import type { WidgetProps, WidgetViewMode } from '../_lib/types';
 
 interface Item { name: string; seconds: number }
 interface Category { category: string; seconds: number; items: Item[] }
@@ -230,8 +234,14 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [viewMode, setViewMode] = useState<WidgetViewMode>('summary');
+  const [grain, setGrain] = useState<TrendGrain>('week');
+  const [count, setCount] = useState<number>(DEFAULT_BUCKETS.week);
+  const [trend, setTrend] = useState<TimeUseTrend | null>(null);
+  const changeGrain = (g: TrendGrain) => { setGrain(g); setCount(DEFAULT_BUCKETS[g]); };
+
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || viewMode !== 'summary') return;
     setLoading(true);
     setError(null);
     fetch(`/api/insights/stats?${buildParams({ metric: 'timeUse.summary', now: nowLocal(), ...(!withSleep && { sleep: '0' }), ...(!withWork && { work: '0' }) }, globalFilter)}`)
@@ -242,11 +252,30 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
         setLoading(false);
       })
       .catch(() => { setError('Failed to load'); setLoading(false); });
-  }, [globalFilter, withSleep, withWork, ready]);
+  }, [globalFilter, withSleep, withWork, ready, viewMode]);
+
+  useEffect(() => {
+    if (!ready || viewMode !== 'trend') return;
+    setLoading(true);
+    setError(null);
+    const params = buildParams({
+      metric: 'timeUse.trend', grain, buckets: String(count), now: nowLocal(),
+      ...(!withSleep && { sleep: '0' }), ...(!withWork && { work: '0' }),
+    }, globalFilter);
+    fetch(`/api/insights/stats?${params}`)
+      .then(r => r.json())
+      .then(d => {
+        if (d.error) { setError(d.error); setLoading(false); return; }
+        setTrend(d.buckets ? d : null);
+        setLoading(false);
+      })
+      .catch(() => { setError('Failed to load'); setLoading(false); });
+  }, [globalFilter, withSleep, withWork, ready, viewMode, grain, count]);
 
   return (
-    <WidgetCard title="Time Use" floor={1} loading={loading} error={error}>
-      {data && (
+    <WidgetCard title="Time Use" floor={1} loading={loading} error={error}
+      action={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+      {(viewMode === 'summary' ? data : true) && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 flex-wrap -mt-1">
             <Segmented<ListBy> value={listBy} onChange={setListBy}
@@ -261,7 +290,10 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
               ))}
             </div>
           </div>
-          <TimeUseSummaryView data={data} isDark={isDark} listBy={listBy} />
+          {viewMode === 'summary'
+            ? data && <TimeUseSummaryView data={data} isDark={isDark} listBy={listBy} />
+            : <TimeUseTrendView data={trend} isDark={isDark} byActivity={listBy === 'activity'}
+                grain={grain} onGrainChange={changeGrain} count={count} onCountChange={setCount} />}
         </div>
       )}
     </WidgetCard>

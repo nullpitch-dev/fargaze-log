@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { formatDuration as sharedDuration } from '@/lib/format/duration';
 import { createPortal } from 'react-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 
@@ -101,18 +102,9 @@ function formatDate(d?: { year?: number; month?: number; day?: number }): string
   return `'${yy}.${mm}.${dd}`;
 }
 
-function formatDuration(seconds?: number | null): string {
-  if (seconds === undefined || seconds === null) return '';
-  if (seconds === 0) return '0m';
-  const d = Math.floor(seconds / 86400);
-  const h = Math.floor((seconds % 86400) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const parts = [];
-  if (d > 0) parts.push(`${d}d`);
-  if (h > 0) parts.push(`${h}h`);
-  if (m > 0) parts.push(`${m}m`);
-  return parts.join(' ') || '0m';
-}
+// (28 Nov) The shared format (src/lib/format/duration.ts); a missing value
+// stays blank here.
+const formatDuration = (seconds?: number | null) => sharedDuration(seconds, '');
 
 // ── Multi-select Dropdown ─────────────────────────────────────────────────────
 

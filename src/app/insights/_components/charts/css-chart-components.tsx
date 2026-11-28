@@ -1735,6 +1735,9 @@ interface CssStackedAreaChartProps {
    *  fact, not a missing record — Bowel Other signs. Off by default, so the
    *  settled "zero-total bucket is a gap" rule holds everywhere else. */
   zeroIsValue?:   boolean;
+  /** (28 Nov, optional) the total line's name in the legend — Time use calls
+   *  it "Recorded". Default "Total". */
+  totalLabel?:    string;
 }
 
 const AREA_H = 150;
@@ -1755,7 +1758,7 @@ function areaBandPath(
 export function CssStackedAreaChart({
   points, segmentDefs, isDark, mode = 'absolute', formatY = String,
   height = AREA_H, baselineZero = false, yPadPct = 8, maxXLabels = 8,
-  highlightable = false, rightLine, formatYRight, zeroIsValue = false,
+  highlightable = false, rightLine, formatYRight, zeroIsValue = false, totalLabel = 'Total',
 }: CssStackedAreaChartProps) {
 	const [activeIdx, setActiveIdx] = useState<number | null>(null);
   // One highlight state driven from two places — the legend and the plot —
@@ -2195,7 +2198,7 @@ export function CssStackedAreaChart({
         {!percent && (
           <span className="flex items-center gap-1 text-[10px]" style={{ color: lc }}>
             <span className="inline-block" style={{ width: 10, height: 2, background: tc }} />
-            Total
+            {totalLabel}
           </span>
         )}
         {hasRight && rightLine!.label && (

@@ -1,12 +1,7 @@
 // src/app/insights/_lib/format.ts
 
-export function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  if (h === 0) return `${m}m`;
-  if (m === 0) return `${h}h`;
-  return `${h}h ${m}m`;
-}
+// (28 Nov) One shared format for every page — see src/lib/format/duration.ts.
+export { formatDuration } from '@/lib/format/duration';
 
 export function formatQualityScore(score: number): string {
   return score > 0 ? `+${score.toFixed(2)}` : score.toFixed(2);

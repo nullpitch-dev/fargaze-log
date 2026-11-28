@@ -31,6 +31,7 @@
 import Log from '@/models/Log';
 import CalendarSettings from '@/models/CalendarSettings';
 import { placeOf } from '@/lib/calendar/quietRows';
+import { buildBucketStarts, bucketLabel, type TrendGrain } from '@/lib/insights/trend-window';
 
 export const BACKGROUND_NAMES = new Set(['평일 업무', '휴일 근무']);
 export const ROUTINE_WORK = '일상 업무';
@@ -203,21 +204,11 @@ export function computeTimeUse(
 
 const ymd = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
-/**
- * `start` / `end`: the period from buildDateRange (naive, `end` = 23:59:59.999
- * of the last day). `nowWall`: the viewer's local wall clock as naive ms.
- */
-export async function computeTimeUseSummary(
-  userId: string, start: Date, end: Date, nowWall: number, crossActivities: string[],
-  withSleep = true,
-  withWork = true,
-): Promise<TimeUseSummary> {
-  const fromWall = start.getTime();
-  const toWall = Math.min(end.getTime() + 1, nowWall);
-  if (toWall <= fromWall) {
-    return { from: ymd(fromWall), to: ymd(fromWall), totalSeconds: 0, recordedSeconds: 0, sleepSeconds: 0, workSeconds: 0, days: 0, records: 0, categories: [] };
-  }
-
+/** Records touching [fromWall, toWall) by wall clock (a day either side for
+ *  zones), with the exclusions applied. */
+async function loadRecords(
+  userId: string, fromWall: number, toWall: number, crossActivities: string[],
+): Promise<TimeUseRecord[]> {
   // Records that touch the period by wall clock (a day either side for zones).
   const filter: Record<string, unknown> = {
     userId,
@@ -236,8 +227,56 @@ export async function computeTimeUseSummary(
   const settings = await CalendarSettings.findOne({ userId }, { hiddenNames: 1 }).lean() as any;
   const hidden = new Set<string>(settings?.hiddenNames ?? ['정식 운동', '약식 운동']);
 
-  const records = (docs as any[]).filter(d => !isExcluded(d, hidden)).map(toRecord)
+  return (docs as any[]).filter(d => !isExcluded(d, hidden)).map(toRecord)
     .filter((r): r is TimeUseRecord => r !== null);
+}
+
+/**
+ * `start` / `end`: the period from buildDateRange (naive, `end` = 23:59:59.999
+ * of the last day). `nowWall`: the viewer's local wall clock as naive ms.
+ */
+export async function computeTimeUseSummary(
+  userId: string, start: Date, end: Date, nowWall: number, crossActivities: string[],
+  withSleep = true,
+  withWork = true,
+): Promise<TimeUseSummary> {
+  const fromWall = start.getTime();
+  const toWall = Math.min(end.getTime() + 1, nowWall);
+  if (toWall <= fromWall) {
+    return { from: ymd(fromWall), to: ymd(fromWall), totalSeconds: 0, recordedSeconds: 0, sleepSeconds: 0, workSeconds: 0, days: 0, records: 0, categories: [] };
+  }
+
+  const records = await loadRecords(userId, fromWall, toWall, crossActivities);
   const result = computeTimeUse(records, fromWall, toWall, withSleep, withWork);
   return { from: ymd(fromWall), to: ymd(toWall - 1), ...result };
+}
+
+// ── Trend (28 Nov) ──────────────────────────────────────────────────────────
+// The shared grain × count window (trend-window.ts), anchored at min(period
+// end, today); the newest bucket stops at now. Each bucket is a Summary over
+// its own dates — same rules and switches. The page turns hours into "per day"
+// with each bucket's `days`, and picks the top categories / activities.
+
+export interface TimeUseTrendBucket extends Omit<TimeUseSummary, 'records'> { label: string }
+export interface TimeUseTrend { grain: TrendGrain; buckets: TimeUseTrendBucket[] }
+
+export async function computeTimeUseTrend(
+  userId: string, grain: TrendGrain, start: Date, end: Date, nowWall: number,
+  crossActivities: string[], withSleep = true, withWork = true,
+): Promise<TimeUseTrend> {
+  const windowTo = Math.min(end.getTime() + 86_400_000, nowWall);
+  const records = await loadRecords(userId, start.getTime(), windowTo, crossActivities);
+  const buckets: TimeUseTrendBucket[] = [];
+  for (const b of buildBucketStarts(grain, start, end)) {
+    const next = new Date(b);
+    if (grain === 'day') next.setUTCDate(next.getUTCDate() + 1);
+    else if (grain === 'week') next.setUTCDate(next.getUTCDate() + 7);
+    else next.setUTCMonth(next.getUTCMonth() + 1);
+    const fromWall = Math.max(b.getTime(), start.getTime());
+    const toWall = Math.min(next.getTime(), windowTo);
+    if (toWall <= fromWall) continue;
+    const { records: _n, ...r } = computeTimeUse(records, fromWall, toWall, withSleep, withWork);
+    buckets.push({ label: bucketLabel(grain, b), from: ymd(fromWall), to: ymd(toWall - 1), ...r });
+  }
+  return { grain, buckets };
 }
