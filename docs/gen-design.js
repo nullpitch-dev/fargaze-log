@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.39  |  27 November 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.40  |  28 November 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -75,6 +75,7 @@ C(table(
     ["4.28","7 Nov 2026","67.8 PLACE DETAILS “A - B” DONE (pushed 7 Nov, §15.5.9) and PLACE POINTS PAGE TOOLS (§15.5.10), shaped by Hyoje’s testing the same day. A name uses the point of the longest name that has one (src/lib/places/details.ts); Place points counts each record once under the point it uses, ‘12 (5 with details)’, and the detail names open under the row; renaming a point carries everything under it — records, favourite periods and child points — with a regular-expression sheet step; refused: a child point landing on a name already taken (merge too) and a new name that starts with the old one and “ - ”. Journeys joins legs and finds workplaces by the point’s place. The page: Note out of the table, a Changed column, foldable parts (Places open, the rest folded, remembered per browser), Missing points (3 / 6 / 12 months or all; names with no point listed under A; + Add point, Exclude, Rename) and Excluded with Put back (admin_settings.pointExcluded, §6.13). Rename a name with no point: exact text in Place / From / To and favourite periods, preview, Undo (e.g. ‘Brooklands College 302’ → ‘Brooklands College - 302’). Hyoje does not want Location filled automatically for 이동 records"],
     ["4.29","8 Nov 2026","#70 DONE: STEP 4, THE FIND & REPLACE PAGE (§15.6.3), tested by Hyoje on fargaze-log-test and pushed (15b643a). /records/replace in the gear menu: field, match, Find with values already used, Replace with, optional dates and activity, a Preview button; rows show date · activity · before → after and open the record pane; a Saved screen with Mark repeated and Undo. Items (purchase item and unit, food and drink item) can now be replaced as part of the text; a food or drink part replace is refused when the text appears in any record’s ingredients, which the sheet cell also holds. The step-2 routes had not been saved as built (the preview code sat at /api/records/replace, apply was not routed); now /api/records/replace (fields, used values, apply) and /preview. SHEET STEPS everywhere: the counts to expect in bold, the text to find and to put copied with a click (src/app/_components/SheetSteps.tsx). THE MIDDAY RULE: all-day records resolve 집 / 회사 / 사이트 / 내차 at 12:00 on their date (§15.5.6). Place points Delete now counts records as the list does (a favourite label with the point’s own name no longer blocks it)"],
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
+    ["4.40","28 Nov 2026","WIDGET IMPROVEMENTS (new §15.11, Hyoje’s list of 27 Nov): Drinking Summary — Relation joins the left column, People fills the right; Drinking Trend — the old Freq tab dropped, Rest renamed Freq and first, Amt(sum) / Amt(ave); Exercise Trend — a tap on a timeline cell opens that week / month by day with each day’s sets; Interactions Summary rebuilt on the RECORD as the unit (a record with 가족 and 친구 counts once, in a “가족 + 친구” slice), pies whose rows line up across Interactions and Unique people, Count / Time, a Relation filter, By activity (category → activity, folds to 6 lines), 15 people in 3 columns; the Interactions Trend on the same rule. SHARED: the pie’s legend to the right (10 px) and a 76 px pie; one duration format for every page (“2d 03h 05m” past a day). TIME USE (new widget, §15.12): recorded hours of the period, what they went on (overlaps split evenly; 평일 업무 / 휴일 근무 as background → 일상 업무; meals by cross activity; 타인, (기간), quiet 음료 and the Hidden activities left out), switches for 수면, 일상 업무 and Category / Activity, and a Trend (hours per day, stacked area; tap a point for its breakdown)."],
     ["4.39","27 Nov 2026","VERCEL CPU (new §15.9.7): the free plan’s 4 hours of Active CPU ran short after daily use began (10–18 min a day); Pro taken; Today’s links no longer prefetch, the offline warm-ups are rarer and skip fresh copies, the middleware no longer runs for /api (every route checks the sign-in itself; the old debug routes too), the Google library loads only when an event is sent. DAILY-USE FIXES (§15.7.15): the Repeat number boxes can be cleared; on a copy, Start’s Now is red when the copied start has passed and blue when it is still to come. SWIPE (new §15.10.2): on a phone, Day / 3 days / Week / Month, search’s Month mode and Today’s side calendar move to the next or previous period with a sideways swipe. THE SIDE CALENDAR: the right height when Today is scrolled, and ☰ for the Calendar’s filters."],
     ["4.38","26 Nov 2026","GOOGLE CALENDAR SYNC FROM THE APP (new §15.9; §13’s Apps Script retired): a ‘Google Calendar · Family’ tick on the form; one way, the app → Google, in the background after each save, on Today / Calendar loads and nightly (Vercel Cron); a plan’s event moves to its record; old Apps Script events taken over when their record changes; exact times with each point’s own zone. THE CALENDAR’S HIDE LIST (new §15.10): the category ticks replaced by entries ‘category – activity | All’ for records, plans or both, with the fixed switches, ticked = hidden; hidden activity names and category colours moved to /admin/calendar-settings. A refused press settled elsewhere leaves Waiting to send (§15.7.15). The build’s type check kept under its memory limit (§15.9.6)."],
     ["4.37","25 Nov 2026","RENAME AND MERGE FOR INGREDIENTS, ALCOHOL ITEMS AND BOWEL VALUES (WBS 67.9, new §15.5.12): as for the reference lists — type a new name (rename) or another row’s name (merge), preview, past records and open plans follow, Undo; no sheet steps. SPEED AND A WEAK SIGNAL (new §15.7.14): a tap on an in-app link no longer hangs with a weak signal (the service worker gives up on the RSC request after 2.5 s / 0.4 s, so the page loads itself from the saved copy); Copy recent’s search results are saved for offline; the form’s suggestion lists are kept in the database (entry_cache) and on the phone, so New / Edit open at once; Today’s reads run together, with two new indexes on log; [timing] lines in the server log."],
@@ -2810,6 +2811,67 @@ C(
   bullet("☰ on the side calendar (Hyoje, 27 Nov): the Calendar’s Activity type and Hide list in a small panel, with a count of what is hidden; changes show at once and are saved for the Calendar too (only the fields changed). No Time zone there: the side calendar uses the phone’s (CalendarFilters onTz optional)"),
 );
 
+C(h2("15.11 Widget Improvements after Phase 5 (v4.40)"));
+C(p("Hyoje’s list of 27 Nov for the old widgets — Drinking, Exercise, Interactions — done 27 Nov and pushed. Shared changes at the end."));
+C(h3("15.11.1 Drinking"));
+C(
+  bullet("Summary: the left column holds Drink type, Occasion and Relation; People fills the right column alone, with as many names as the left column has rows (at least 10; the server sends up to 20). A person’s % is the share of the names shown"),
+  bullet("Trend: the old Freq tab (drinking days) is gone — the rest bands carry it; Rest moved to the first place, is called Freq and opens by default; Amt(all) → Amt(sum), Amt(day) → Amt(ave)"),
+);
+C(h3("15.11.2 Exercise Trend"));
+C(
+  bullet("The item name opens the item’s pop-up for the whole window (as before); a tap on a filled timeline cell opens that cell’s own pop-up: the day total and the biggest set by day over that week / month (the line joins across days off, which have no dot — Hyoje), then each day’s sets (e.g. “11/07 Sat · 80 · 30 · 30 · 20”). At Day grain only the day’s sets. Empty cells do nothing"),
+  bullet("API: exercise.itemTrend with cellFrom / cellTo (YYYY-MM-DD) → computeExerciseItemTrend(…, whole = true): every day kept (no leading trim) and `days` (each day’s sets)"),
+);
+C(h3("15.11.3 Interactions — the record is the unit"));
+C(
+  bullet("The rule (Hyoje, 27 Nov, his two-dinner example): a dinner with 윤지, 윤희 (가족) and three 친구 for 2 hours, and another with 윤지 for 2 hours → total 2 records, 4 h; 가족 2 (100%), 4 h; 친구 1 (50%), 2 h; 윤지 2, 4 h; each of the others 1, 2 h. Before, each person in each record counted (the old 236 records vs 507 in the bars)"),
+  bullet("Mixed slices (Hyoje’s choice of three): a record sits in ONE slice — the mix of its relation types (“가족 + 친구”), likewise for Method (“대면 + 웹콜”) — so each pie adds up to the total. Unique people: each person once, under their most frequent relation type / method"),
+  bullet("Summary layout: two columns whose rows line up across (the totals with time, Relation type pies, Method pies, By activity); Count / Time on the left, Relation and Method filters on the right — both apply to the whole Summary; a record counts when at least one of its people groups passes both. The filter lists are the single values of the period, whatever is filtered"),
+  bullet("By activity (between Method and People): records (count or time) on the left, unique people on the right; tap a category for its activities in both columns; the first 6 lines show, ▾ by either title unfolds the rest. % only where the card is wide"),
+  bullet("People: 15 names by Count or Time; 3 columns of 5 when wide, 2 (8 + 7) on the outer screen; number only (no %); a short fixed grey track so names get the room (Hyoje: the short bars of columns 2–3 left most of the row grey)"),
+  bullet("Trend: the same rule — records per mixed band for Relation and Method, each person once per record for People; a record with no people group does not count; the filter lists from the single values (`allMethods`, `allRelations` per bucket); the longer bar palette (five person colours repeated once mixes arrived). Count only (Hyoje)"),
+  bullet("Code: src/lib/insights/interactions.ts — computeInteractionsSummary(docs, method, relation, topN 15) → options, interactions {total, byCategory, byMethod: {count, seconds}}, people, activities, topPeople (top N by count ∪ top N by time); computeInteractionsTrendBucket; MIX_SEPARATOR ' + '. route: `relation` param"),
+);
+C(h3("15.11.4 Shared changes"));
+C(
+  bullet("MetricPieBlock (Sleep, Bowel, Journeys, Interactions): legend to the RIGHT of the pie, wrapping below it in a narrow cell; legend 10 px (was 9; 11 tried and found a little big); pie 76 px (was 56)"),
+  bullet("One duration format (Hyoje, 28 Nov: minimise variations and hard-coding): src/lib/format/duration.ts formatDuration(seconds, empty = '—') — under a day “13h 5m”, “3h”, “45m”, “0m”; a day or more “2d 03h 05m”. The Insights helper, the record pane (Search, Today) and Spending (empty = '') all use it"),
+  bullet("CssStackedAreaChart: two optional props, off by default — totalLabel (the line’s name; default “Total”) and onPointClick (a tap on a point calls it instead of only toggling the tooltip)"),
+);
+
+C(h2("15.12 Time Use (new widget, v4.40)"));
+C(p("Hyoje, 27–28 Nov: “how I spend my day, week, month or year” — how many hours of the period were recorded, and what the recorded hours went on. A new “Time Use” group at the bottom of Insights. Summary and Trend."));
+C(h3("15.12.1 The rules"));
+C(
+  bullet("Left out: every activity whose name ends in “(기간)”; 음료 done 혼자 at 집 / 회사 / 사이트 / 2단지 (the Calendar’s quiet-row rule, always applied — not tied to the Calendar switch); records whose Relationship is 타인 (someone else’s doing; Hyoje, 28 Nov — a long 타인 trip record had been halving his activities); the Hidden activities of /admin → Calendar settings (exact names; the Calendar’s default when unset); records with no end; zero-length records"),
+  bullet("Recorded = time covered by at least one record; overlaps are not counted twice. Unrecorded = the rest (it also holds untitled things, e.g. scrolling social media). The current period stops at the viewer’s now (sent by the page as local wall clock)"),
+  bullet("Overlaps split evenly, moment by moment: 저녁 준비 18:00–19:00 with 공부 봐주기 18:30–19:15 → 45 min and 30 min. Zero-length records add nothing"),
+  bullet("평일 업무 and 휴일 근무 are background: whenever anything else runs, the others take that time in full (sharing evenly among themselves) and the work record gets none; what is left is “일상 업무” (e.g. 09–18 with 점심 1 h and two overlapping meetings 15:00–16:30 → 일상 업무 6 h 30 m)"),
+  bullet("식사, 음료 and 음주 are split by EVERY cross activity, no exceptions: “식사 · 업무”, “식사 · 평시”, “식사 · 여행” … (Hyoje, 28 Nov: no special rules; a trip is looked at through the global Activity type filter)"),
+  bullet("Times: each record is cut to the period by its own wall clock, then laid on real time (datetime − offset), so records logged in different zones overlap only when they really did"),
+  bullet("Switches (remembered per device): 수면 — off takes the time any 수면 record covers out of the period too (waking hours); 일상 업무 — off takes out the time when only work was running (what was done during work still counts); Category | Activity — the list grouped, or every activity on its own (a meal keeps its cross activity, “점심 · 업무”; the same name in two categories joins into one row). The header says what is out: “recorded of 408h 58m (without 수면, 일상 업무)”"),
+);
+C(h3("15.12.2 Summary"));
+C(
+  bullet("Header: recorded hours of the period, coverage %, recorded hours per day, the dates"),
+  bullet("A 100% stacked bar of the whole period (Hyoje doubted a pie with this many entries): categories in colour, unrecorded grey at the end; hover / tap a segment for its time and share"),
+  bullet("Recorded time list (the bar’s legend, same colours): hours, % of recorded (wide only), per day (per calendar day); tap a category for its activities; the first 6 lines show, ▾ unfolds the rest"),
+);
+C(h3("15.12.3 Trend"));
+C(
+  bullet("The shared grain × count window (Day / Week / Month; 26 weeks by default), anchored at min(period end, today); the newest bucket stops at now. Each bucket is a Summary over its own dates — same rules and switches"),
+  bullet("A stacked AREA in hours per day (a full stack is 24 h, less with the switches off) — stacked bars first, changed the same day to match the other Trend views and read better over many buckets: the top 7 categories (or activities) of the window, Others, Unrecorded on top; the line is recorded hours per day (“Recorded”); the tooltip lists every band and the recorded %"),
+  bullet("Others in detail (Hyoje chose of four): a tap on a point opens that bucket’s own Summary in a pop-up (no extra loading — the Trend data holds each bucket’s breakdown); ‹ › step between buckets; the content scrolls inside the pop-up. A per-day vs absolute switch was considered and dropped (the shape is the same)"),
+);
+C(h3("15.12.4 Code"));
+C(
+  bullet("src/lib/insights/time-use.ts: isExcluded(doc, hiddenNames), categoryLabel, toRecord, computeTimeUse(records, fromWall, toWall, withSleep, withWork) (pure; the sweep), loadRecords, computeTimeUseSummary, computeTimeUseTrend; BACKGROUND_NAMES, ROUTINE_WORK"),
+  bullet("Route metrics timeUse.summary and timeUse.trend (params now, sleep=0, work=0; grain, buckets)"),
+  bullet("Pages: src/app/insights/_widgets/TimeUseWidget.tsx (Summary, switches, the bucket pop-up), TimeUseTrendView.tsx; registered in insights/page.tsx (group “time-use”)"),
+  bullet("Tested on the computation alone (Hyoje’s examples, the work background, exclusions, zones, the cut at the period, the switches) and rendered with generated data at 344 / 884 px; not run against the real database by Claude"),
+);
+
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3028,7 +3090,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.39 — 27 November 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.40 — 28 November 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3065,6 +3127,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.39.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.39.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.40.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.40.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

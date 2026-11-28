@@ -11,7 +11,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Service Concept & Work Breakdown Structure", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 3.39  |  27 November 2026", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 3.40  |  28 November 2026", size: 24 })], spacing: { after: 240 } }),
 );
 
 C(h1("Version History"));
@@ -64,6 +64,7 @@ C(table(["Version","Date","Headline"],[
   ["3.31","10 Nov 2026","#71 STEPS 1 AND 2 DONE (Design Doc v4.31 §15.7): the entry API (8 Nov) and the /entry pages (9–10 Nov), tested by Hyoje on test.log.fargaze.co — Home with Coming up / In progress / Done / Ongoing, New, Copy recent, Stamp, plans with Start now / Done as planned / Done now, drafts, the planned end, long-press menus, Calendar plans, npm run plans. Left in step 2: the Repeats page, Required / Shown on /admin/activity. Next: step 3, offline"],
   ["3.32","12 Nov 2026","PILOT GO-LIVE 10 NOV AND #71 STEP 3 (OFFLINE) DONE 11–12 NOV (Design Doc v4.32 §15.7.5–15.7.8): Hyoje enters real records with the app in production; offline is on in production from 12 Nov (the app opens offline; new entries, stamps and Today's buttons wait in an outbox and are sent in order). Step 4's trial is replaced by this real use. Also: Entry renamed Today; Calendar layering, a 3-day view, new looks for records / plans / records still going; Back closes pop-ups; pills and a picker sheet instead of drop-downs; Insights include today; Vercel moved to Dublin (speed); the HTTP 500s fixed. Repeats page moved to after cutover. Next: #72 export (it ends the double entry), then History / Future import and #74. Estimate for cutover by 1 Jan: about 90%"],
   ["3.33","14 Nov 2026","#72 EXPORT DONE (13 Nov) AND THE SHEET FROZEN (#74, 14 Nov) — Design Doc v4.33 §15.8. A separate FarGaze Export spreadsheet holds the whole history, one tab per year, in the year-tab layout (CJ record id, CK planned end); npm run export rewrites only the changed year tabs, nightly by a GitHub Action at 02:53 UTC, --all by hand; every row is read back through the migration’s reader (46,484 records exact). The Archive file’s 2026 tab is frozen as ~2026.11.13; Hyoje no longer repeats records in the sheet. The export file separates with • and ‖, so the app accepts commas, + and |. The sheet-repeating features are removed (Mark repeated, steps, counts); the change list stays as history with Undo. Also: Ended at start, = Start, Done by start time, Copy in the record pane, plans in Copy recent, + New ▾ on the Calendar, a one-row Food & drink, activities by the last 30 days, End follows Start (§15.7.10)"],
+  ["3.40","28 Nov 2026","Widget improvements done (Drinking Summary / Trend, Exercise cell pop-up, Interactions on the record as the unit with mixed slices, Count / Time, Relation filter and By activity; Design Doc v4.40 §15.11); one duration format for every page; new widget 77. Time Use, Summary and Trend (§15.12). The new widgets are now three: Time Use done, Frequencies and Since then next"],
   ["3.39","27 Nov 2026","Vercel Pro taken after the free CPU ran short; the background work cut (prefetch off on Today, rarer offline warm-ups, no middleware for /api) (Design Doc v4.39 §15.9.7). Daily-use items: the Repeat number boxes, Copy recent’s red / blue Now, swipe on the Calendar and Today’s side calendar, the side calendar’s height and its ☰ filters (§15.7.15, §15.10.2). Phase 5 being wrapped up: next the widget improvements, two new widgets, the Korean names as settings, a demo site with mock data, then marketing material"],
   ["3.38","26 Nov 2026","75 DONE: Google Calendar sync from the app — a tick on the form, one way to the Family calendar, a plan’s event moving to its record, old Apps Script events taken over when changed, nightly check (Design Doc v4.38 §15.9); tested by Hyoje on production. 76 DONE: the Calendar’s Hide list — ‘category – activity | All’ for records, plans or both, replacing the category ticks; hidden activities and colours moved to /admin/calendar-settings (§15.10). Waiting to send drops a refused press settled elsewhere (§15.7.15). The build kept under its memory limit (§15.9.6)"],
   ["3.37","25 Nov 2026","67.9 DONE: rename and merge for ingredients, alcohol items and bowel values, past records and open plans following (Design Doc v4.37 §15.5.12) — to be tried on the test site first. Entry app speed and weak signal (§15.7.14): in-app taps no longer hang, Copy recent’s results saved offline, the form’s lists kept so New / Edit open at once, Today’s reads together with two new indexes"],
@@ -547,7 +548,11 @@ C(
   bullet("\u2705 76. The Calendar’s Hide list — entries ‘category – activity’ or ‘category – All’ for records, plans or both, with the fixed switches (ticked = hidden), replacing the category ticks; Today’s Coming up unaffected; hidden activities and category colours on /admin/calendar-settings. Done 26 Nov (Design Doc §15.10)"),
   bullet("\u2705 Running on Vercel Pro (26 Nov) — the free plan’s 4 hours of Active CPU could not carry daily use; background work cut by half or more (Design Doc §15.9.7)"),
   bullet("\u2705 Daily-use improvements 27 Nov — Repeat number boxes, Copy recent’s red / blue Now, swipe on the Calendar (Day, 3 days, Week, Month, search Month) and Today’s side calendar, the side calendar’s height and ☰ filters (Design Doc §15.7.15, §15.10.2)"),
-  bullet("\u2B1C Wrapping up Phase 5 (Hyoje, 27 Nov): a restore rehearsal on fargaze-log-test; then improvements to the Drinking, Exercise and Interactions widgets; two new kinds of widget; then the demo and marketing below"),
+  bullet("\u2705 Widget improvements 27 Nov (Hyoje’s list) — Drinking Summary layout and Trend tabs; Exercise Trend cell pop-up by day; Interactions Summary and Trend on the RECORD as the unit (mixed slices “가족 + 친구”), rows lined up across, Count / Time, a Relation filter, By activity, 15 people; the shared pie legend to the right; one duration format (“2d 03h 05m”) for every page (Design Doc §15.11)"),
+  bullet("\u2705 77. Time Use (new widget, 28 Nov) — recorded hours of the period and what they went on: overlaps split evenly, 평일 업무 / 휴일 근무 as background → 일상 업무, meals by cross activity, 타인 / (기간) / quiet 음료 / Hidden activities left out; switches 수면, 일상 업무, Category | Activity; Trend in hours per day (stacked area), tap a point for its breakdown (Design Doc §15.12)"),
+  bullet("\u2B1C Frequencies (new widget, design next) — how often something is done (목욕, 손톱 깎기, 스쿼트, 라운드 …) over 5 years / 1 year / 6 / 3 / 1 months, the last time and days since against the averages; items added and removed by hand; today-based"),
+  bullet("\u2B1C Since then (new widget, name to be found) — days since something started (e.g. a medication, journaling) and since it was last done (금주, a call, a gathering …); items added and removed by hand"),
+  bullet("\u2B1C Wrapping up Phase 5 (Hyoje, 27 Nov): a restore rehearsal on fargaze-log-test (done 24 Nov, another queued 27 Nov); the widget improvements (done); three new kinds of widget (Time Use done; Frequencies, Since then); then the demo and marketing below"),
   bullet("\u2B1C Before English demo data: the activity and category names the code looks for (수면, 대변, 생리, 이동, 운동 …) move into a per-user setting read by the pages and the rename lock (agreed 25 Oct)"),
   bullet("DESCOPED from MVP: old item 3, custom fields per user (single user); old item 5, push reminders — after cutover"),
 );
@@ -662,7 +667,7 @@ C(
 );
 C(spacer());
 
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze — Service Concept & WBS v3.39 — 27 November 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze — Service Concept & WBS v3.40 — 28 November 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 const doc = new Document({
   styles: {
@@ -688,6 +693,6 @@ const doc = new Document({
   sections: [{ properties: { page: PAGE }, children }],
 });
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-WBS-v3.39.docx", buffer);
-  console.log("Wrote FarGaze-WBS-v3.39.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-WBS-v3.40.docx", buffer);
+  console.log("Wrote FarGaze-WBS-v3.40.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
