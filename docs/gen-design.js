@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.40  |  28 November 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.41  |  28 November 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -75,6 +75,7 @@ C(table(
     ["4.28","7 Nov 2026","67.8 PLACE DETAILS “A - B” DONE (pushed 7 Nov, §15.5.9) and PLACE POINTS PAGE TOOLS (§15.5.10), shaped by Hyoje’s testing the same day. A name uses the point of the longest name that has one (src/lib/places/details.ts); Place points counts each record once under the point it uses, ‘12 (5 with details)’, and the detail names open under the row; renaming a point carries everything under it — records, favourite periods and child points — with a regular-expression sheet step; refused: a child point landing on a name already taken (merge too) and a new name that starts with the old one and “ - ”. Journeys joins legs and finds workplaces by the point’s place. The page: Note out of the table, a Changed column, foldable parts (Places open, the rest folded, remembered per browser), Missing points (3 / 6 / 12 months or all; names with no point listed under A; + Add point, Exclude, Rename) and Excluded with Put back (admin_settings.pointExcluded, §6.13). Rename a name with no point: exact text in Place / From / To and favourite periods, preview, Undo (e.g. ‘Brooklands College 302’ → ‘Brooklands College - 302’). Hyoje does not want Location filled automatically for 이동 records"],
     ["4.29","8 Nov 2026","#70 DONE: STEP 4, THE FIND & REPLACE PAGE (§15.6.3), tested by Hyoje on fargaze-log-test and pushed (15b643a). /records/replace in the gear menu: field, match, Find with values already used, Replace with, optional dates and activity, a Preview button; rows show date · activity · before → after and open the record pane; a Saved screen with Mark repeated and Undo. Items (purchase item and unit, food and drink item) can now be replaced as part of the text; a food or drink part replace is refused when the text appears in any record’s ingredients, which the sheet cell also holds. The step-2 routes had not been saved as built (the preview code sat at /api/records/replace, apply was not routed); now /api/records/replace (fields, used values, apply) and /preview. SHEET STEPS everywhere: the counts to expect in bold, the text to find and to put copied with a click (src/app/_components/SheetSteps.tsx). THE MIDDAY RULE: all-day records resolve 집 / 회사 / 사이트 / 내차 at 12:00 on their date (§15.5.6). Place points Delete now counts records as the list does (a favourite label with the point’s own name no longer blocks it)"],
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
+    ["4.41","28 Nov 2026","HOW OFTEN AND SINCE THEN (new widgets, §15.13, §15.14; asked for by Hyoje on 27 Nov as Frequencies and Since then, designed and built on 28 Nov). Both pick their items with one shared Add pop-up: one search over category › activity › title, three kinds of item — an activity, a record title (whole, under its own activity) and Contains (an activity’s records whose title contains a keyword, any case: 구매 › 생활 + 장보기); cards are kept in a new collection insight_settings (§6.15) until ×; counted up to today, the global filters not used, 타인 records counted. HOW OFTEN: one card per item — last done and a bar chart of ‘every N days’ over 5y · 3y · 1y · 6m · 3m · 1m (window days ÷ days done) and the days since, each window bar drawing a dashed line across so it shows where ‘Since’ reached; counted by days, a record counting on its END day. SINCE THEN: First (since the earliest record started) or Last (since the latest one ended); ‘8y 8m 25d’, the days and the date, and a quiet note when a round number is within 7 days (‘1,000 days in 3 days’, ‘9 years today’). The Time Use group renamed ‘Time & Habits’ and holds all three."],
     ["4.40","28 Nov 2026","WIDGET IMPROVEMENTS (new §15.11, Hyoje’s list of 27 Nov): Drinking Summary — Relation joins the left column, People fills the right; Drinking Trend — the old Freq tab dropped, Rest renamed Freq and first, Amt(sum) / Amt(ave); Exercise Trend — a tap on a timeline cell opens that week / month by day with each day’s sets; Interactions Summary rebuilt on the RECORD as the unit (a record with 가족 and 친구 counts once, in a “가족 + 친구” slice), pies whose rows line up across Interactions and Unique people, Count / Time, a Relation filter, By activity (category → activity, folds to 6 lines), 15 people in 3 columns; the Interactions Trend on the same rule. SHARED: the pie’s legend to the right (10 px) and a 76 px pie; one duration format for every page (“2d 03h 05m” past a day). TIME USE (new widget, §15.12): recorded hours of the period, what they went on (overlaps split evenly; 평일 업무 / 휴일 근무 as background → 일상 업무; meals by cross activity; 타인, (기간), quiet 음료 and the Hidden activities left out), switches for 수면, 일상 업무 and Category / Activity, and a Trend (hours per day, stacked area; tap a point for its breakdown)."],
     ["4.39","27 Nov 2026","VERCEL CPU (new §15.9.7): the free plan’s 4 hours of Active CPU ran short after daily use began (10–18 min a day); Pro taken; Today’s links no longer prefetch, the offline warm-ups are rarer and skip fresh copies, the middleware no longer runs for /api (every route checks the sign-in itself; the old debug routes too), the Google library loads only when an event is sent. DAILY-USE FIXES (§15.7.15): the Repeat number boxes can be cleared; on a copy, Start’s Now is red when the copied start has passed and blue when it is still to come. SWIPE (new §15.10.2): on a phone, Day / 3 days / Week / Month, search’s Month mode and Today’s side calendar move to the next or previous period with a sideways swipe. THE SIDE CALENDAR: the right height when Today is scrolled, and ☰ for the Calendar’s filters."],
     ["4.38","26 Nov 2026","GOOGLE CALENDAR SYNC FROM THE APP (new §15.9; §13’s Apps Script retired): a ‘Google Calendar · Family’ tick on the form; one way, the app → Google, in the background after each save, on Today / Calendar loads and nightly (Vercel Cron); a plan’s event moves to its record; old Apps Script events taken over when their record changes; exact times with each point’s own zone. THE CALENDAR’S HIDE LIST (new §15.10): the category ticks replaced by entries ‘category – activity | All’ for records, plans or both, with the fixed switches, ticked = hidden; hidden activity names and category colours moved to /admin/calendar-settings. A refused press settled elsewhere leaves Waiting to send (§15.7.15). The build’s type check kept under its memory limit (§15.9.6)."],
@@ -738,6 +739,17 @@ C(table(["Field","Type","Notes"],[
   ["changeId","ObjectId","The change-list entry (master_change) of the delete"],
 ],[2400,2000,4960]));
 C(p("Model src/models/LogTrash.ts. Index { userId, record._id } for Undo."));
+C(spacer());
+
+C(h2("6.15 insight_settings (added v4.41)"));
+C(p("One document per user for Insights widgets that keep a list, so the phone and the desktop agree."));
+C(table(["Field","Type","Notes"],[
+  ["userId","String","Owner; unique index { userId }"],
+  ["howOften","{ kind, category, name, title, keyword }[]","How Often’s cards in the order added (§15.13). kind = activity (category + name) | title (title, with category + name; one saved before 28 Nov evening may hold the title alone and then matches it under any activity) | keyword (keyword + category + name)"],
+  ["sinceThen","{ kind, category, name, title, keyword, from }[]","Since Then’s cards (§15.14): the same, plus from = first | last"],
+  ["createdAt / updatedAt","Date","timestamps"],
+],[2400,2600,4360]));
+C(p("Model src/models/InsightSettings.ts (minimize: false). Every field an item can have must be listed in the model, or Mongoose drops it on save — on 28 Nov keyword was missing and the first Contains card came back broken, which hid the whole list. Since then a saved card that does not parse is left out and the rest are kept (readItems / readSinceItems)."));
 C(spacer());
 
 C(h1("7. Search — Index, API & UI"));
@@ -2872,6 +2884,46 @@ C(
   bullet("Tested on the computation alone (Hyoje’s examples, the work background, exclusions, zones, the cut at the period, the switches) and rendered with generated data at 344 / 884 px; not run against the real database by Claude"),
 );
 
+C(h2("15.13 How Often (new widget, v4.41)"));
+C(p("Hyoje, 27 Nov (asked for as “Frequencies”; named How Often on 28 Nov): how often something regular is done — 목욕, 손톱 깎기, 라운드, 조윤석 통화 — and how long it has been since the last time, against the averages. In the “Time & Habits” group (the Time Use group renamed), next to Time Use."));
+C(h3("15.13.1 Items and the Add pop-up (shared with Since Then)"));
+C(
+  bullet("Three kinds of item (Hyoje, 28 Nov): an ACTIVITY (category + activity); a TITLE — the third level, category › activity › title: the whole title must match (spaces at the ends ignored), under its own activity only; CONTAINS — the records of one activity whose title contains a keyword, any case (여행(기간) + BeatOffice → BeatOffice 속리산 등산 여행 …; 구매 › 생활 + 장보기 → Morrisons에서 장보기, Lidl에서 장보기 …), for titles that can’t be made the same the way 턱걸이 21개 became 턱걸이"),
+  bullet("One search box over the whole tree (finding an activity in the category list was hard): activities whose name or category contains the text; then, for each activity whose titles contain it, a Contains line — only when that means two or more different titles, otherwise it would equal the title; then the titles, each under its category › activity, most used first, with record counts. With the box empty, a category → activity pick still works. Already-added items show as added"),
+  bullet("Cards are kept in insight_settings (§6.15) until × removes them: an ad hoc card that can stay as long as he is interested"),
+  bullet("Counted up to today (the viewer’s local date); the global period and cross filters are not used (Hyoje: today matters here; a note under the cards says so). Records whose Relationship is 타인 COUNT — unlike Time Use, the question can be about someone else’s doing (윤희’s playdates)"),
+);
+C(h3("15.13.2 The numbers"));
+C(
+  bullet("Counted by days: two 목욕 on one day = one day done. A record counts on its END day (its start day when it has no end) — Hyoje, 28 Nov, for the (기간) records: a 독서(기간) from 3 to 20 Nov is done on 20 Nov. It applies to every record, not only (기간) names, so no name is hard-coded; a record crossing midnight counts on its second day"),
+  bullet("Windows ending today: 5y, 3y, 1y, 6m, 3m, 1m (5y was dropped for 3y, then both kept; seven bars still fit the Fold’s outer screen, so no 5y/3y toggle). A window of N months = the days after “today N months back” up to today (1y on 28 Nov 2026 = 29 Nov 2025 … 28 Nov 2026, 365 days). Every N days = the window’s days ÷ the days done; none done → “–”. A window reaching back before the user’s first record is cut there and marked *"),
+  bullet("Days since = today − the last day done (0 = today)"),
+);
+C(h3("15.13.3 The card"));
+C(
+  bullet("Like Exercise’s item blocks, two per row: the name (a Contains card shows the keyword in quotes), the category or category › activity, × to remove, “last 25 Nov 2026 · 3d ago”"),
+  bullet("A bar chart: the six window bars in a pale tint of the accent, then “Since” solid, set apart by a thin rule; slim bars with rounded tops; the numbers on a card-coloured chip (10 px; Since 11 px bold). Each window bar draws a thin dashed line from its top to the right edge, over the bars, so it is easy to see where “Since” reached (Hyoje’s idea). No overdue colours and no outer-screen variant (Hyoje). A tooltip per bar: “1y: 52 of 365 days → every 7.0 days”"),
+);
+C(h3("15.13.4 Code"));
+C(
+  bullet("src/lib/insights/how-often.ts (pure; the widget imports it): HowOftenItem, WINDOWS, computeCard(item, days, today, firstRecord), monthsBack, daysBetween, sameItem, itemLabel, itemPath, kindLabel, parseItems, readItems"),
+  bullet("src/lib/insights/how-often-db.ts (server): matchOf(userId, item), loadCards (one aggregate per item grouping by the end-or-start day; the user’s first record), searchItems (the picker’s search)"),
+  bullet("GET /api/insights/how-often ?today= → { items, cards }; ?q= → { hits }; ?options=1 → { activities } (the Activities list); PUT { items }"),
+  bullet("src/app/insights/_widgets/HowOftenWidget.tsx (Bars, ItemCard); src/app/insights/_components/ItemPicker.tsx (the shared Add pop-up; `top` holds extra controls); registered in insights/page.tsx (group id “time-use”, title “Time & Habits”)"),
+  bullet("Tested on the computation (month arithmetic, windows, the cut, dedupe, parsing) and rendered with generated data at 344 / 884 px, light and dark; not run against the real database by Claude"),
+);
+
+C(h2("15.14 Since Then (new widget, v4.41)"));
+C(p("Hyoje, 27 Nov: days since he started something (“8 years and x months and xx days since I started taking avodart”, since he started journaling) and days since he last did something (금주 = since the last 음주, 조윤석 통화, SENA OB 모임, 스크린, 라운드, 정원 물주기). No frequency — that is How Often; the same item can be in both."));
+C(
+  bullet("Items as How Often’s (§15.13.1: the shared Add pop-up, the three kinds, insight_settings, today-based, 타인 counted), plus First or Last, chosen at the top of the pop-up (Since last by default). First = the START day of the earliest record; Last = the day the latest record counts on — its end day, or its start day when it has no end. A day after today is skipped. The same item may be added twice, once each way. No own names for cards (Hyoje: keep it simple)"),
+  bullet("A card: the name, FIRST / LAST with the category › activity, the time since in calendar years, months and days (“8y 8m 25d”; zero parts left out; “Today” for 0), then “3,192 days · first 3 Mar 2018”. Whole months first, then the days left (31 Jan → 1 Mar = 1m 1d); 29 Feb + 1 year = 28 Feb"),
+  bullet("A quiet note (accent colour) when a round number is within 7 days, today included: every 100 days below 1,000, every 1,000 above; and each whole year (“1,000 days in 3 days”, “1 year in 3 days”, “9 years today”); the nearest one shows"),
+  bullet("Cards in the order added, two per row, three when the widget is wide (@container); “Facts” badge"),
+  bullet("Code: src/lib/insights/since-then.ts (pure: SinceItem, ymdBetween, noteFor, computeSinceCard, parseSinceItems, readSinceItems); since-then-db.ts (loadSinceCards, using how-often-db’s matchOf); GET / PUT /api/insights/since-then (the picker’s search comes from /api/insights/how-often); src/app/insights/_widgets/SinceThenWidget.tsx"),
+  bullet("Tested on the computation (16 checks: borrowing across months, leap days, round-number notes, parsing) and rendered with generated data at 344 / 884 / 1280 px; not run against the real database by Claude"),
+);
+
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3090,7 +3142,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.40 — 28 November 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.41 — 28 November 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3127,6 +3179,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.40.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.40.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.41.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.41.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
