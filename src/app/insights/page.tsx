@@ -19,6 +19,7 @@ import { ExerciseWidget } from './_widgets/ExerciseWidget';
 import { BowelWidget } from './_widgets/BowelWidget';
 import { JourneysWidget } from './_widgets/JourneysWidget';
 import { TimeUseWidget } from './_widgets/TimeUseWidget';
+import { HowOftenWidget } from './_widgets/HowOftenWidget';
 
 // ── Widget registry ───────────────────────────────────────────────────────────
 
@@ -43,7 +44,7 @@ interface GroupConfig {
 // Planned groups, added when their first widget exists:
 //   Hobbies & Interests (Reading, Study, Movies, Golf)
 //   Finances (Interest, Real-estate tax, Income, Income tax)
-//   Everyday Life (Bath, Haircut, Nail trim, Fuel, Purchases)
+//   (Everyday Life exists since 28 Nov: How Often; Fuel, Purchases later)
 const GROUPS: GroupConfig[] = [
   {
     id: 'health',
@@ -96,6 +97,17 @@ const GROUPS: GroupConfig[] = [
       {
         widgets: [
           { id: 'time-use', label: 'Time Use', size: 'md', component: TimeUseWidget },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'everyday-life',
+    title: 'Everyday Life',
+    subgroups: [
+      {
+        widgets: [
+          { id: 'how-often', label: 'How Often', size: 'md', component: HowOftenWidget },
         ],
       },
     ],
