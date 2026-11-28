@@ -102,6 +102,10 @@ export function parseItems(v: unknown): HowOftenItem[] | null {
   return out.filter((it, i) => out.findIndex(o => sameItem(o, it)) === i);
 }
 
+/** Reading a saved list: a card that doesn't parse is left out, the rest kept. */
+export const readItems = (v: unknown): HowOftenItem[] =>
+  Array.isArray(v) ? parseItems(v.flatMap(x => parseItems([x]) ?? [])) ?? [] : [];
+
 // ── Date helpers (YYYY-MM-DD, calendar arithmetic in UTC) ────────────────────
 
 const DAY = 86_400_000;

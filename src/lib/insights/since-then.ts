@@ -49,6 +49,10 @@ export function parseSinceItems(v: unknown): SinceItem[] | null {
   return out;
 }
 
+/** Reading a saved list: a card that doesn't parse is left out, the rest kept. */
+export const readSinceItems = (v: unknown): SinceItem[] =>
+  Array.isArray(v) ? parseSinceItems(v.flatMap(x => parseSinceItems([x]) ?? [])) ?? [] : [];
+
 const daysIn = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m = 1..12
 
 /** The same calendar day N months later; a missing day becomes the month's last (31 Jan + 1 → 28 Feb). */

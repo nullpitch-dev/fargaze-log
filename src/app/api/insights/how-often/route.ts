@@ -11,7 +11,7 @@ import { auth } from '@/auth';
 import connectDB from '@/lib/mongodb';
 import InsightSettings from '@/models/InsightSettings';
 import ActivityMaster from '@/models/ActivityMaster';
-import { parseItems, type HowOftenItem } from '@/lib/insights/how-often';
+import { parseItems, readItems, type HowOftenItem } from '@/lib/insights/how-often';
 import { loadCards, searchItems } from '@/lib/insights/how-often-db';
 
 async function userOf(): Promise<string | null> {
@@ -21,7 +21,7 @@ async function userOf(): Promise<string | null> {
 
 async function itemsOf(userId: string): Promise<HowOftenItem[]> {
   const doc: any = await InsightSettings.findOne({ userId }, { howOften: 1 }).lean();
-  return parseItems((doc?.howOften ?? []).map((x: any) => ({ ...x }))) ?? [];
+  return readItems((doc?.howOften ?? []).map((x: any) => ({ ...x })));
 }
 
 export async function GET(req: NextRequest) {

@@ -6,15 +6,17 @@ import { Schema, model, models } from 'mongoose';
 //             (src/lib/insights/how-often.ts). Kept until × removes it.
 //   sinceThen (28 Nov 2026) the Since Then widget's cards: the same, plus
 //             from: 'first' | 'last' (src/lib/insights/since-then.ts).
+// Every field an item can have must be listed here, or Mongoose drops it on save
+// (28 Nov: `keyword` was missing, and the Contains cards came back broken).
 const InsightSettingsSchema = new Schema(
   {
     userId:   { type: String, required: true },
     howOften: {
-      type: [{ _id: false, kind: String, category: String, name: String, title: String }],
+      type: [{ _id: false, kind: String, category: String, name: String, title: String, keyword: String }],
       default: [],
     },
     sinceThen: {
-      type: [{ _id: false, kind: String, category: String, name: String, title: String, from: String }],
+      type: [{ _id: false, kind: String, category: String, name: String, title: String, keyword: String, from: String }],
       default: [],
     },
   },

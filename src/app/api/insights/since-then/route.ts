@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import connectDB from '@/lib/mongodb';
 import InsightSettings from '@/models/InsightSettings';
-import { parseSinceItems } from '@/lib/insights/since-then';
+import { parseSinceItems, readSinceItems } from '@/lib/insights/since-then';
 import { loadSinceCards } from '@/lib/insights/since-then-db';
 
 async function userOf(): Promise<string | null> {
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   const t = req.nextUrl.searchParams.get('today') ?? '';
   const today = /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : new Date().toISOString().slice(0, 10);
   const doc: any = await InsightSettings.findOne({ userId }, { sinceThen: 1 }).lean();
-  const items = parseSinceItems((doc?.sinceThen ?? []).map((x: any) => ({ ...x }))) ?? [];
+  const items = readSinceItems((doc?.sinceThen ?? []).map((x: any) => ({ ...x })));
   const cards = await loadSinceCards(userId, items, today);
   return NextResponse.json({ items, cards });
 }
