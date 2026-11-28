@@ -4,8 +4,8 @@
 // How Often (28 Nov 2026, Hyoje; src/lib/insights/how-often.ts).
 //
 // One card per item (an activity or a record title), like Exercise's item blocks.
-// Each card: name · last done · a bar chart — "every N days" over 3y, 1y, 6m, 3m,
-// 1m, then the days since the last time. Every bar draws a thin dashed line from
+// Each card: name · last done · a bar chart — "every N days" over 5y, 3y, 1y, 6m,
+// 3m, 1m, then the days since the last time. Every bar draws a thin dashed line from
 // its top across to the right edge, so it is easy to see where "since" reached.
 // + adds a card (kept in the database until ×). The global filters are not used:
 // the windows always end today.
@@ -266,8 +266,8 @@ export function HowOftenWidget(_: WidgetProps) {
           </button>
         </div>
         <p className="text-[9px] text-stone-400 dark:text-zinc-500 leading-snug">
-          Bars = every N days over the last 3y · 1y · 6m · 3m · 1m (days ÷ days done), then the days since the
-          last time. Counted by days, up to today; the period and cross filters aren&apos;t used.
+          Bars = every N days over the last 5y · 3y · 1y · 6m · 3m · 1m (days ÷ days done), then the days since the
+          last time. Counted by days (a record counts on its end day), up to today; the period and cross filters aren&apos;t used.
           {anyCut && ' * cut at your first record.'}
         </p>
       </div>

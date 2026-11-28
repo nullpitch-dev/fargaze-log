@@ -7,11 +7,12 @@
 //   level: category › activity › title (Hyoje, 28 Nov). A title matches whole
 //   (trimmed). Items saved before 28 Nov evening may hold a title alone; those match
 //   the title under any activity. Exercise items may come later.
-// - Counted by days: two 목욕 on one day = one day done.
-// - Windows end today (the viewer's local date): 3y, 1y, 6m, 3m, 1m (5y → 3y, 28 Nov).
+// - Counted by days: two 목욕 on one day = one day done. A record counts on its END
+//   day (a long (기간) record is done when it finishes); no end → its start day.
+// - Windows end today (the viewer's local date): 5y, 3y, 1y, 6m, 3m, 1m (28 Nov).
 //   "Every N days" = the window's days ÷ the days done in it. No day done → null.
 //   A window reaching back before the user's first record is cut at that record
-//   (otherwise the 3-year bar would count years with no data as "not done").
+//   (otherwise the 5-year bar would count years with no data as "not done").
 // - Days since = today − the last day done (0 = done today).
 // - The global period / cross filters are not used: today matters here.
 // - Records whose Relationship is 타인 count too (Hyoje, 28 Nov): unlike Time Use, the
@@ -25,6 +26,7 @@ export type HowOftenItem =
   | { kind: 'title'; title: string; category?: string; name?: string };
 
 export const WINDOWS = [
+  { key: '5y', label: '5y', months: 60 },
   { key: '3y', label: '3y', months: 36 },
   { key: '1y', label: '1y', months: 12 },
   { key: '6m', label: '6m', months: 6 },

@@ -25,7 +25,14 @@ export async function loadCards(userId: string, items: HowOftenItem[], today: st
       .sort({ 'start.year': 1, 'start.month': 1, 'start.day': 1 }).lean(),
     ...items.map(it => Log.aggregate([
       { $match: matchOf(userId, it) },
-      { $group: { _id: { y: '$start.year', m: '$start.month', d: '$start.day' } } },
+      // The day a record counts on = its END day (Hyoje, 28 Nov: a 독서(기간) from 3 to
+      // 20 Nov is done on 20 Nov); a record with no end counts on its start day.
+      { $project: { e: { $gt: ['$end.year', 0] }, start: 1, end: 1 } },
+      { $group: { _id: {
+        y: { $cond: ['$e', '$end.year', '$start.year'] },
+        m: { $cond: ['$e', '$end.month', '$start.month'] },
+        d: { $cond: ['$e', '$end.day', '$start.day'] },
+      } } },
     ])),
   ]);
   const f: any = first;
