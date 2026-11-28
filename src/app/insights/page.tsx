@@ -44,7 +44,7 @@ interface GroupConfig {
 // Planned groups, added when their first widget exists:
 //   Hobbies & Interests (Reading, Study, Movies, Golf)
 //   Finances (Interest, Real-estate tax, Income, Income tax)
-//   (Everyday Life exists since 28 Nov: How Often; Fuel, Purchases later)
+//   Everyday Life (Fuel, Purchases)
 const GROUPS: GroupConfig[] = [
   {
     id: 'health',
@@ -91,22 +91,14 @@ const GROUPS: GroupConfig[] = [
     ],
   },
   {
+    // id kept as 'time-use' so the saved fold state still applies (renamed 28 Nov:
+    // Time Use, How Often and, later, Since Then sit together).
     id: 'time-use',
-    title: 'Time Use',
+    title: 'Time & Habits',
     subgroups: [
       {
         widgets: [
           { id: 'time-use', label: 'Time Use', size: 'md', component: TimeUseWidget },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'everyday-life',
-    title: 'Everyday Life',
-    subgroups: [
-      {
-        widgets: [
           { id: 'how-often', label: 'How Often', size: 'md', component: HowOftenWidget },
         ],
       },

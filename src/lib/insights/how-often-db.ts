@@ -5,9 +5,9 @@ import { computeCard, escapeRe, isoDate, type HowOftenCard, type HowOftenItem } 
 
 // ── Database ──────────────────────────────────────────────────────────────────
 
-/** The match for one item (the Relationship 타인 rule added). */
+/** The match for one item. 타인 records count (see how-often.ts). */
 export function matchOf(userId: string, it: HowOftenItem): Record<string, unknown> {
-  const base: Record<string, unknown> = { userId, 'activity.relationship': { $ne: '타인' } };
+  const base: Record<string, unknown> = { userId };
   return it.kind === 'activity'
     ? { ...base, 'activity.category': it.category, 'activity.name': it.name }
     : { ...base, 'activity.title': new RegExp(`^\\s*${escapeRe(it.title)}\\s*$`) };

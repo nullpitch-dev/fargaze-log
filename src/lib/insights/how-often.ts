@@ -12,8 +12,8 @@
 //   (otherwise the 5-year bar would count years with no data as "not done").
 // - Days since = today − the last day done (0 = done today).
 // - The global period / cross filters are not used: today matters here.
-// - Records whose Relationship is 타인 are someone else's doing and are left out
-//   (the same rule as Time Use).
+// - Records whose Relationship is 타인 count too (Hyoje, 28 Nov): unlike Time Use, the
+//   question here can be about someone else's doing (윤희's playdates).
 //
 // The list of items is kept per user in insight_settings.howOften. Pure (the widget
 // imports it); the database part is how-often-db.ts.
