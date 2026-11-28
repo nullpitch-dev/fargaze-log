@@ -5,7 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { ModalShell } from './ModalShell';
-import { itemLabel, itemPath, type HowOftenItem } from '@/lib/insights/how-often';
+import { itemLabel, itemPath, kindLabel, type HowOftenItem } from '@/lib/insights/how-often';
 
 // ── The Add picker ────────────────────────────────────────────────────────────
 //
@@ -72,8 +72,10 @@ export function ItemPicker({ title, isAdded, onAdd, onClose, top }: {
                   className="flex items-center gap-2 px-1 py-1.5 rounded text-left hover:bg-stone-50 dark:hover:bg-zinc-800 disabled:opacity-40">
                   <span className={`${tag} ${it.kind === 'activity'
                     ? 'border-blue-200 text-blue-700 dark:border-teal-800 dark:text-teal-400'
-                    : 'border-stone-200 text-stone-500 dark:border-zinc-700 dark:text-zinc-400'}`}>
-                    {it.kind === 'activity' ? 'Activity' : 'Title'}
+                    : it.kind === 'keyword'
+                      ? 'border-amber-200 text-amber-700 dark:border-amber-800 dark:text-amber-400'
+                      : 'border-stone-200 text-stone-500 dark:border-zinc-700 dark:text-zinc-400'}`}>
+                    {kindLabel(it)}
                   </span>
                   <span className="flex flex-col min-w-0 flex-1">
                     <span className="text-xs text-stone-700 dark:text-zinc-200 truncate">{itemLabel(it)}</span>
@@ -111,7 +113,7 @@ export function ItemPicker({ title, isAdded, onAdd, onClose, top }: {
           )}
         </div>
       )}
-      <p className="text-[10px] text-stone-400 dark:text-zinc-500">A title counts only under its own activity, and the whole title must match.</p>
+      <p className="text-[10px] text-stone-400 dark:text-zinc-500">Title: the whole title must match, under its own activity. Contains: any title of that activity with the text in it (any case).</p>
     </ModalShell>
   );
 }

@@ -9,6 +9,10 @@ import { computeCard, escapeRe, isoDate, type HowOftenCard, type HowOftenItem } 
 /** The match for one item. 타인 records count (see how-often.ts). */
 export function matchOf(userId: string, it: HowOftenItem): Record<string, unknown> {
   const base: Record<string, unknown> = { userId };
+  if (it.kind === 'keyword') {
+    return { ...base, 'activity.category': it.category, 'activity.name': it.name,
+      'activity.title': new RegExp(escapeRe(it.keyword), 'i') };
+  }
   return it.kind === 'activity'
     ? { ...base, 'activity.category': it.category, 'activity.name': it.name }
     : {
@@ -52,13 +56,15 @@ export interface SearchHit {
 
 /**
  * The Add picker's search (28 Nov): activities whose name or category contains the
- * text, then titles containing it, each under its category › activity, most used first.
+ * text; then, for each activity with titles containing it, "contains <text>" (the
+ * keyword item); then the titles themselves, each under its category › activity,
+ * most used first.
  */
 export async function searchItems(userId: string, q: string, limit = 40): Promise<SearchHit[]> {
   const text = q.trim();
   if (!text) return [];
   const re = new RegExp(escapeRe(text), 'i');
-  const [acts, rows] = await Promise.all([
+  const [acts, rows, perActivity] = await Promise.all([
     ActivityMaster.find({ userId, $or: [{ name: re }, { category: re }] }).select('name category -_id').lean(),
     Log.aggregate([
       { $match: { userId, 'activity.title': re } },
@@ -66,7 +72,18 @@ export async function searchItems(userId: string, q: string, limit = 40): Promis
       { $sort: { count: -1 } },
       { $limit: limit * 2 },
     ]),
+    Log.aggregate([
+      { $match: { userId, 'activity.title': re } },
+      { $group: { _id: { c: '$activity.category', n: '$activity.name' }, count: { $sum: 1 }, titles: { $addToSet: '$activity.title' } } },
+      { $sort: { count: -1 } },
+      { $limit: limit },
+    ]),
   ]);
+  // "Contains <text>" only where it means more than one title (else the title is the same thing).
+  const keywords: SearchHit[] = (perActivity as any[])
+    .filter(r => r._id?.c && r._id?.n
+      && new Set((r.titles as unknown[]).map(t => String(t ?? '').trim())).size > 1)
+    .map(r => ({ item: { kind: 'keyword' as const, keyword: text, category: String(r._id.c).trim(), name: String(r._id.n).trim() }, count: r.count }));
   const activities: SearchHit[] = (acts as any[]).filter(a => a.name && a.category)
     .map(a => ({ item: { kind: 'activity' as const, category: String(a.category), name: String(a.name) } }))
     // Name matches before category-only matches, then by name.
@@ -83,5 +100,5 @@ export async function searchItems(userId: string, q: string, limit = 40): Promis
     else merged.set(key, { item: { kind: 'title', title, category, name }, count: r.count });
   }
   const titles = [...merged.values()].sort((a, b) => (b.count ?? 0) - (a.count ?? 0));
-  return [...activities.slice(0, limit), ...titles.slice(0, limit)];
+  return [...activities.slice(0, limit), ...keywords, ...titles.slice(0, limit)];
 }
