@@ -20,6 +20,7 @@ import { BowelWidget } from './_widgets/BowelWidget';
 import { JourneysWidget } from './_widgets/JourneysWidget';
 import { TimeUseWidget } from './_widgets/TimeUseWidget';
 import { HowOftenWidget } from './_widgets/HowOftenWidget';
+import { SinceThenWidget } from './_widgets/SinceThenWidget';
 
 // ── Widget registry ───────────────────────────────────────────────────────────
 
@@ -92,7 +93,7 @@ const GROUPS: GroupConfig[] = [
   },
   {
     // id kept as 'time-use' so the saved fold state still applies (renamed 28 Nov:
-    // Time Use, How Often and, later, Since Then sit together).
+    // Time Use, How Often and Since Then sit together).
     id: 'time-use',
     title: 'Time & Habits',
     subgroups: [
@@ -100,6 +101,7 @@ const GROUPS: GroupConfig[] = [
         widgets: [
           { id: 'time-use', label: 'Time Use', size: 'md', component: TimeUseWidget },
           { id: 'how-often', label: 'How Often', size: 'md', component: HowOftenWidget },
+          { id: 'since-then', label: 'Since Then', size: 'md', component: SinceThenWidget },
         ],
       },
     ],
