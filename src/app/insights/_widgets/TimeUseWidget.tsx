@@ -23,6 +23,7 @@ import { WidgetCard, ViewToggle } from '../_components/WidgetCard';
 import { TimeUseTrendView, type TimeUseTrend } from './TimeUseTrendView';
 import { DEFAULT_BUCKETS } from './WeightTrendView';
 import type { TrendGrain } from '@/lib/insights/trend-window';
+import { ModalShell } from '../_components/ModalShell';
 import { Title } from '../_components/charts/bars';
 import { useIsDark } from '../_lib/hooks';
 import { buildParams } from '../_lib/date-helpers';
@@ -41,7 +42,7 @@ interface Summary {
   sleepSeconds: number;
   workSeconds: number;
   days: number;
-  records: number;
+  records?: number;
   categories: Category[];
 }
 
@@ -238,6 +239,10 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
   const [grain, setGrain] = useState<TrendGrain>('week');
   const [count, setCount] = useState<number>(DEFAULT_BUCKETS.week);
   const [trend, setTrend] = useState<TimeUseTrend | null>(null);
+  // (28 Nov) one Trend bucket's full breakdown — the Summary layout, in a pop-up
+  const [openBucket, setOpenBucket] = useState<number | null>(null);
+  useEffect(() => { setOpenBucket(null); }, [trend]);
+  const bucket = openBucket !== null ? trend?.buckets[openBucket] ?? null : null;
   const changeGrain = (g: TrendGrain) => { setGrain(g); setCount(DEFAULT_BUCKETS[g]); };
 
   useEffect(() => {
@@ -293,8 +298,32 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
           {viewMode === 'summary'
             ? data && <TimeUseSummaryView data={data} isDark={isDark} listBy={listBy} />
             : <TimeUseTrendView data={trend} isDark={isDark} byActivity={listBy === 'activity'}
-                grain={grain} onGrainChange={changeGrain} count={count} onCountChange={setCount} />}
+                grain={grain} onGrainChange={changeGrain} count={count} onCountChange={setCount}
+                onOpenBucket={setOpenBucket} />}
         </div>
+      )}
+      {bucket && (
+        <ModalShell title={`${bucket.label} · ${bucket.from === bucket.to ? bucket.from : `${bucket.from} → ${bucket.to}`}`}
+          onClose={() => setOpenBucket(null)}
+          actions={
+            <div className="flex items-center gap-1">
+              {[[-1, '‹', 'Previous'], [1, '›', 'Next']].map(([step, sign, name]) => {
+                const to = (openBucket ?? 0) + (step as number);
+                const ok = !!trend && to >= 0 && to < trend.buckets.length;
+                return (
+                  <button key={name as string} type="button" aria-label={name as string} disabled={!ok}
+                    onClick={() => ok && setOpenBucket(to)}
+                    className="w-7 h-7 rounded text-sm text-stone-500 dark:text-zinc-400 hover:bg-stone-100 dark:hover:bg-zinc-800 disabled:opacity-30">
+                    {sign}
+                  </button>
+                );
+              })}
+            </div>
+          }>
+          <div className="max-h-[70vh] overflow-y-auto -mx-1 px-1">
+            <TimeUseSummaryView data={bucket} isDark={isDark} listBy={listBy} />
+          </div>
+        </ModalShell>
       )}
     </WidgetCard>
   );

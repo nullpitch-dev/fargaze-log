@@ -47,8 +47,10 @@ function secondsOf(b: TimeUseTrendBucket, byActivity: boolean): Map<string, numb
   return m;
 }
 
-export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChange, count, onCountChange }: {
+export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChange, count, onCountChange, onOpenBucket }: {
   data: TimeUseTrend | null;
+  /** (28 Nov) tap a point → that bucket's full breakdown (the widget's pop-up) */
+  onOpenBucket?: (index: number) => void;
   isDark: boolean;
   byActivity: boolean;
   grain: TrendGrain;
@@ -108,9 +110,11 @@ export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChang
           · {days > 0 ? formatDuration(recorded / days) : '–'} / day
         </p>
       )}
-      <span className="text-[10px] uppercase tracking-wide text-stone-400 dark:text-zinc-500">Hours per day</span>
+      <span className="text-[10px] uppercase tracking-wide text-stone-400 dark:text-zinc-500">
+        Hours per day <span className="normal-case tracking-normal">· tap a point for its full breakdown</span>
+      </span>
       <CssStackedAreaChart points={points} segmentDefs={series} isDark={isDark} mode="absolute"
-        baselineZero highlightable maxXLabels={12} height={190} totalLabel="Recorded"
+        baselineZero highlightable maxXLabels={12} height={190} totalLabel="Recorded" onPointClick={onOpenBucket}
         formatY={v => formatDuration(v * 3600)} />
     </div>
   );

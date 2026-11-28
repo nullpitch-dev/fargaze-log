@@ -1738,6 +1738,9 @@ interface CssStackedAreaChartProps {
   /** (28 Nov, optional) the total line's name in the legend — Time use calls
    *  it "Recorded". Default "Total". */
   totalLabel?:    string;
+  /** (28 Nov, optional) a click / tap on a point calls this instead of only
+   *  toggling the tooltip — Time use opens that bucket's breakdown. */
+  onPointClick?:  (index: number) => void;
 }
 
 const AREA_H = 150;
@@ -1759,6 +1762,7 @@ export function CssStackedAreaChart({
   points, segmentDefs, isDark, mode = 'absolute', formatY = String,
   height = AREA_H, baselineZero = false, yPadPct = 8, maxXLabels = 8,
   highlightable = false, rightLine, formatYRight, zeroIsValue = false, totalLabel = 'Total',
+  onPointClick,
 }: CssStackedAreaChartProps) {
 	const [activeIdx, setActiveIdx] = useState<number | null>(null);
   // One highlight state driven from two places — the legend and the plot —
@@ -2062,7 +2066,7 @@ export function CssStackedAreaChart({
                   setActiveKey(hit);
                 }}
                 onMouseLeave={() => { setActiveIdx(null); setActiveKey(null); }}
-                onClick={() => setActiveIdx(isActive ? null : i)}>
+                onClick={() => { if (onPointClick) { if (!empty) onPointClick(i); } else setActiveIdx(isActive ? null : i); }}>
 
                 {isActive && (
                   <>
