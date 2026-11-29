@@ -255,13 +255,15 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // phone's own checks; the server checks it again when it is sent.
   const [checkOffline, setCheckOffline] = useState(false);
   const [entryOpts, setEntryOpts] = useState<EntryOptions | null>(null);
-  // A clock for the Now button's colour on a copy (27 Nov): moves on every 20 s.
+  // A clock for the Now button's colour on a copy (27 Nov) and on a plan (29 Nov). Every 5 s
+  // (was 20 s), so it turns red within seconds of the start minute passing.
+  const colourNow = (mode === 'new' && !!copied) || mode === 'plan';
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
-    if (mode !== 'new' || !copied) return;
-    const t = setInterval(() => setClock(Date.now()), 20_000);
+    if (!colourNow) return;
+    const t = setInterval(() => setClock(Date.now()), 5_000);
     return () => clearInterval(t);
-  }, [mode, copied]);
+  }, [colourNow]);
   const [laterOpen, setLaterOpen] = useState(false);
   // Planned end (Hyoje, 10 Nov): shown read-only ("Planned until 12:00 ✎ ×") until ✎.
   const [plannedOpen, setPlannedOpen] = useState(false);
@@ -580,7 +582,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
       name: fm.activity.title.trim() || fm.activity.name.trim(), form: rest,
       allDay: !fm.start.hour, startTime: fm.start.hour || null, minutes, iana,
       freq: sc.freq, interval: sc.interval, weekdays: sc.weekdays, monthDay: sc.monthDay,
-      monthWeek: sc.monthWeek, monthWeekday: sc.monthWeekday, monthShift: sc.monthShift,
+      monthWeek: sc.monthWeek, monthWeekday: sc.monthWeekday, monthShift: sc.monthShift, monthShort: sc.monthShort,
       lunar: sc.lunar, lunarMonth: sc.lunarMonth, lunarDay: sc.lunarDay,
       from, until: sc.until, count: sc.count, mode: sc.mode,
     };
@@ -897,9 +899,11 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // Now / Later / End now (Hyoje, 9 Nov): the phone's time, in the list's zone code for it.
   // Copy recent (Hyoje, 27 Nov): the copied start keeps the source's time, so Start's Now
   // stands out until the start is now — red when that time has passed (a plan needs a later
-  // date), blue when it is still to come (fine for a plan). The same minute as now: plain.
+  // date), blue when it is still to come (fine for a plan). The same minute as now: plain
+  // (a start is kept to the minute, so 10:30 is "now" until 10:31:00, then red).
+  // A plan opened in its form (Hyoje, 29 Nov) is coloured the same way.
   const startVsNow = ((): 'past' | 'future' | null => {   // not a hook: after the early returns
-    if (mode !== 'new' || !copied || !form?.start?.date) return null;
+    if (!colourNow || !form?.start?.date) return null;
     const [y, mo, d] = form.start.date.split('-').map(Number);
     if (!y || !mo || !d) return null;
     const hm = /^(\d{1,2}):(\d{2})/.exec(form.start.hour ?? '');
@@ -1017,8 +1021,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           aria-label="End at the start time (no duration)" title="End at the start time (no duration)">= Start</button>
       )}
       <button type="button" className={which === 'start' ? `${addBtn} ${startNowCls}` : addBtn}
-        title={which === 'start' && startVsNow === 'past' ? 'The copied start has passed: Now starts it now; a plan needs a later date'
-          : which === 'start' && startVsNow === 'future' ? 'The copied start is still to come: Now starts it now' : undefined}
+        title={which === 'start' && startVsNow === 'past' ? `The ${mode === 'plan' ? 'planned' : 'copied'} start has passed: Now sets it to now`
+          : which === 'start' && startVsNow === 'future' ? `The ${mode === 'plan' ? 'planned' : 'copied'} start is still to come: Now sets it to now` : undefined}
         onClick={() => (which === 'start' ? setStart(nowPoint()) : setPoint('end', nowPoint()))}>Now</button>
       {which === 'start' && (
         <span className="relative">

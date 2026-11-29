@@ -106,7 +106,9 @@ function CalendarInner() {
   const params = useSearchParams();
   const isDark = useIsDark();
 
-  // ── Display zone: this device's, switchable, not remembered ──
+  // ── Display zone: this device's, switchable — and remembered (Hyoje, 29 Nov) in the
+  // account's calendar settings until changed; the amber "Shown in …" tag still says when it
+  // isn't this device's. Choosing this device's zone again goes back to following the device. ──
   const [deviceTz, setDeviceTz] = useState('Europe/London');
   const [tz, setTz] = useState('Europe/London');
   useEffect(() => {
@@ -221,10 +223,22 @@ function CalendarInner() {
       if (o.firstYear) setFirstYear(o.firstYear);
     }).catch(() => {});
     fetch('/api/calendar/settings').then(r => r.json()).then(s => {
-      if (s && !s.error) setFilters({ ...DEFAULT_FILTERS, ...s });
+      if (s && !s.error) {
+        const { timeZone, ...rest } = s;
+        setFilters({ ...DEFAULT_FILTERS, ...rest });
+        if (typeof timeZone === 'string' && timeZone) setTz(timeZone);
+      }
       settingsLoaded.current = !s?.error;
     }).catch(() => {});
   }, []);
+
+  const chooseTz = useCallback((z: string) => {
+    setTz(z);
+    fetch('/api/calendar/settings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ timeZone: z === deviceTz ? null : z }),
+    }).catch(() => {});
+  }, [deviceTz]);
 
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Only what was changed here is sent (26 Nov): colours and hidden names are kept on
@@ -478,7 +492,7 @@ function CalendarInner() {
         compact={isCompact} onOpenDay={setOpenDay} onOpenDate={openDate} onOpenEvent={openEvent} />;
 
   const filterPanel = (
-    <CalendarFilters tz={tz} deviceTz={deviceTz} onTz={setTz}
+    <CalendarFilters tz={tz} deviceTz={deviceTz} onTz={chooseTz}
       categories={categories} activities={activities} crossActivities={crossActivities}
       state={filters} onChange={updateFilters} />
   );

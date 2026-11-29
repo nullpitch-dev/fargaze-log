@@ -19,6 +19,7 @@ interface CalendarSettingsDTO {
   hiddenRows: string[];
   hiddenNames: string[];
   hides: HideEntry[];
+  timeZone: string | null;
 }
 
 const DEFAULTS: CalendarSettingsDTO = {
@@ -26,6 +27,7 @@ const DEFAULTS: CalendarSettingsDTO = {
   // Starting list until the first change is saved (Hyoje, 28 Sep 2026).
   hiddenNames: ['정식 운동', '약식 운동'],
   hides: [],
+  timeZone: null,
 };
 
 function toDTO(doc: any): CalendarSettingsDTO {
@@ -38,8 +40,14 @@ function toDTO(doc: any): CalendarSettingsDTO {
     hiddenNames:           doc?.hiddenNames ?? DEFAULTS.hiddenNames,
     // The Hide list replaced the category ticks (26 Nov): until it is first saved, the
     // categories ticked off become "<category> – All · Both".
+    timeZone:              typeof doc?.timeZone === 'string' && isZone(doc.timeZone) ? doc.timeZone : null,
     hides:                 Array.isArray(doc?.hides) ? doc.hides.map((h: any) => ({ category: h.category, name: h.name ?? null, scope: h.scope, on: h.on !== false })) : hidesFrom(doc?.hiddenCategories),
   };
+}
+
+/** A time zone this server knows (IANA name). */
+function isZone(z: string): boolean {
+  try { new Intl.DateTimeFormat('en', { timeZone: z }); return z.length <= 64; } catch { return false; }
 }
 
 const isStrings = (v: unknown): v is string[] =>
@@ -94,6 +102,10 @@ export async function PUT(req: NextRequest) {
     const h = parseHides(body.hides);
     if (!h) return NextResponse.json({ error: 'hides' }, { status: 400 });
     set.hides = h;
+  }
+  if ('timeZone' in body) {
+    if (body.timeZone !== null && (typeof body.timeZone !== 'string' || !isZone(body.timeZone))) return NextResponse.json({ error: 'timeZone' }, { status: 400 });
+    set.timeZone = body.timeZone;
   }
   if ('showReading' in body) {
     if (typeof body.showReading !== 'boolean') return NextResponse.json({ error: 'showReading' }, { status: 400 });

@@ -8,10 +8,11 @@
 import React from 'react';
 
 export function WidgetGroup({
-  title, widgetNames, folded, onToggle, children,
+  title, widgetNames, plannedNames = [], folded, onToggle, children,
 }: {
   title: string;
   widgetNames: string[];     // shown in grey while folded
+  plannedNames?: string[];   // placeholders (29 Nov): listed after, not counted
   folded: boolean;
   onToggle: () => void;
   children: React.ReactNode; // rendered only when unfolded
@@ -29,7 +30,9 @@ export function WidgetGroup({
         </span>
         <span className="shrink-0 text-sm font-semibold text-stone-900 dark:text-zinc-50">{title}</span>
         <span className="text-xs text-stone-400 dark:text-zinc-500 truncate">
-          {folded ? widgetNames.join(', ') : `${widgetNames.length}`}
+          {folded
+            ? [widgetNames.join(', '), plannedNames.length ? `planned: ${plannedNames.join(', ')}` : ''].filter(Boolean).join(' · ')
+            : [widgetNames.length ? `${widgetNames.length}` : '', plannedNames.length ? `${plannedNames.length} planned` : ''].filter(Boolean).join(' · ')}
         </span>
       </button>
       {!folded && <div className="pt-4">{children}</div>}

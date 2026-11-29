@@ -18,6 +18,12 @@
 //   • Recorded = time covered by at least one record (overlaps not counted twice).
 //   • Overlaps split evenly, moment by moment: 저녁 준비 18:00–19:00 with
 //     공부 봐주기 18:30–19:15 → 45 min and 30 min.
+//   • But a record lying wholly INSIDE another one (Hyoje, 29 Nov) takes that time in
+//     full, and the outer one gets none of it — the 일상 업무 way: 대변 during
+//     fargaze-log 개발 → 대변 keeps all its minutes, 개발 loses them. Judged on the
+//     records' whole real times (not the piece in the period); two records with the
+//     same times are not inside each other and split. Nested deeper, the innermost
+//     wins; what is left over among the inner ones splits evenly as before.
 //   • 평일 업무 and 휴일 근무 are BACKGROUND: whenever anything else runs, the
 //     others take that time in full (sharing evenly among themselves) and the
 //     work record gets none. What is left of the work record is "일상 업무".
@@ -65,6 +71,15 @@ export interface TimeUseRecord {
   /** hours east of UTC at start / end */
   startOffset: number;
   endOffset: number;
+}
+
+/** Real start / end (ms): wall clock − offset. */
+const realSpan = (r: TimeUseRecord) => ({ s: r.startWall - r.startOffset * 3_600_000, e: r.endWall - r.endOffset * 3_600_000 });
+
+/** `outer` holds `inner` wholly, and they are not the same span. */
+export function holds(outer: TimeUseRecord, inner: TimeUseRecord): boolean {
+  const o = realSpan(outer), i = realSpan(inner);
+  return o.s <= i.s && o.e >= i.e && (o.s < i.s || o.e > i.e);
 }
 
 // ── Labels and exclusions ───────────────────────────────────────────────────
@@ -168,7 +183,9 @@ export function computeTimeUse(
         continue;
       }
       covered += len;
-      const takers = front.length ? front : active;
+      // A record holding another running one gives way to it (29 Nov).
+      const inner = front.filter(i => !front.some(j => j !== i && holds(records[i], records[j])));
+      const takers = inner.length ? inner : front.length ? front : active;
       const each = len / takers.length;
       for (const i of takers) {
         const rec = records[i];

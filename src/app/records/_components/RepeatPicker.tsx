@@ -27,6 +27,7 @@ export interface Schedule {
   monthWeek: number | null;         // monthly by weekday: 1–4, -1 = last
   monthWeekday: number | null;
   monthShift: 'before' | 'after' | null;   // monthly by day: off a weekend
+  monthShort: 'last' | 'next' | null;      // monthly on day 29–31 in a shorter month (29 Nov): null = skip
   lunar: boolean;                   // yearly on a lunar date
   lunarMonth: number | null;
   lunarDay: number | null;
@@ -48,8 +49,9 @@ const parts = (date: string) => {
   return { y, m, d, wd, nth: Math.ceil(d / 7), isLast: d + 7 > last };
 };
 
-const base = (freq: Freq): Schedule => ({ freq, interval: 1, weekdays: null, monthDay: null, monthWeek: null, monthWeekday: null, monthShift: null, lunar: false, lunarMonth: null, lunarDay: null, until: null, count: null, mode: 'ask' });
+const base = (freq: Freq): Schedule => ({ freq, interval: 1, weekdays: null, monthDay: null, monthWeek: null, monthWeekday: null, monthShift: null, monthShort: null, lunar: false, lunarMonth: null, lunarDay: null, until: null, count: null, mode: 'ask' });
 const SHIFT_TEXT = { before: 'or the Friday before at a weekend', after: 'or the Monday after at a weekend' } as const;
+const SHORT_TEXT = { last: 'or the last day in a shorter month', next: 'or the 1st of the next month in a shorter month' } as const;
 
 /** Google's list for this start date. */
 export function presets(date: string): { label: string; s: Schedule }[] {
@@ -86,7 +88,7 @@ export function describe(s: Schedule | null, date: string): string {
   } else if (s.freq === 'monthly') {
     const on = s.monthWeek != null && s.monthWeekday != null
       ? `the ${s.monthWeek === -1 ? 'last' : NTH[s.monthWeek]} ${DAY[s.monthWeekday]}`
-      : `day ${s.monthDay ?? p?.d ?? ''}${s.monthShift ? `, ${SHIFT_TEXT[s.monthShift]}` : ''}`;
+      : `day ${s.monthDay ?? p?.d ?? ''}${s.monthShort ? `, ${SHORT_TEXT[s.monthShort]}` : ''}${s.monthShift ? `, ${SHIFT_TEXT[s.monthShift]}` : ''}`;
     t = `${n === 1 ? 'Monthly' : `Every ${n} months`} on ${on}`;
   } else if (s.lunar && s.lunarMonth && s.lunarDay) t = `${n === 1 ? 'Annually' : `Every ${n} years`} on ${lunarText(s.lunarMonth, s.lunarDay)}`;
   else t = `${n === 1 ? 'Annually' : `Every ${n} years`}${p ? ` on ${p.d} ${MONTH[p.m - 1]}` : ''}`;
@@ -98,7 +100,7 @@ export function describe(s: Schedule | null, date: string): string {
 /** The same schedule? (decides whether "This event" can be offered: Google only offers
  *  "This and following" / "All events" once the repeat itself changed). */
 export function sameSchedule(a: Schedule | null, b: Schedule | null): boolean {
-  const k = (s: Schedule | null) => s ? JSON.stringify([s.freq, s.interval, [...(s.weekdays ?? [])].sort(), s.monthDay, s.monthWeek, s.monthWeekday, s.monthShift ?? null, !!s.lunar, s.lunar ? s.lunarMonth : null, s.lunar ? s.lunarDay : null, s.until, s.count]) : '';
+  const k = (s: Schedule | null) => s ? JSON.stringify([s.freq, s.interval, [...(s.weekdays ?? [])].sort(), s.monthDay, s.monthWeek, s.monthWeekday, s.monthShift ?? null, s.monthShort ?? null, !!s.lunar, s.lunar ? s.lunarMonth : null, s.lunar ? s.lunarDay : null, s.until, s.count]) : '';
   return k(a) === k(b);
 }
 
@@ -107,7 +109,7 @@ export function scheduleOf(rule: any): Schedule | null {
   if (!rule) return null;
   return {
     freq: rule.freq, interval: rule.interval ?? 1, weekdays: rule.weekdays ?? null, monthDay: rule.monthDay ?? null,
-    monthWeek: rule.monthWeek ?? null, monthWeekday: rule.monthWeekday ?? null, monthShift: rule.monthShift ?? null,
+    monthWeek: rule.monthWeek ?? null, monthWeekday: rule.monthWeekday ?? null, monthShift: rule.monthShift ?? null, monthShort: rule.monthShort ?? null,
     lunar: !!rule.lunar, lunarMonth: rule.lunarMonth ?? null, lunarDay: rule.lunarDay ?? null, until: rule.until ?? null, count: rule.count ?? null,
     mode: rule.mode === 'auto' ? 'auto' : 'ask',
   };
@@ -163,6 +165,7 @@ function RepeatSheet({ value, date, onPick, onClose }: { value: Schedule | null;
     if (s.freq !== 'weekly') s.weekdays = null;
     if (s.freq !== 'monthly') { s.monthDay = null; s.monthWeek = null; s.monthWeekday = null; }
     if (s.freq !== 'monthly' || s.monthWeek != null) s.monthShift = null;
+    if (s.freq !== 'monthly' || s.monthWeek != null || (s.monthDay ?? p.d) < 29) s.monthShort = null;
     if (s.freq !== 'yearly' || !s.lunar || !s.lunarMonth || !s.lunarDay) { s.lunar = false; s.lunarMonth = null; s.lunarDay = null; }
     pick(s);
   };
@@ -218,6 +221,15 @@ function RepeatSheet({ value, date, onPick, onClose }: { value: Schedule | null;
                         <option value="">keep the day</option>
                         <option value="before">the Friday before</option>
                         <option value="after">the Monday after</option>
+                      </select></label>
+                  )}
+                  {/* Day 29–31 (Hyoje, 29 Nov): where it goes in a month without that day. */}
+                  {c.monthWeek == null && (c.monthDay ?? p.d) >= 29 && (
+                    <label className="flex items-center gap-2 pl-6">In a shorter month
+                      <select value={c.monthShort ?? ''} onChange={e => setC({ monthShort: (e.target.value || null) as Schedule['monthShort'] })} className={`${inputCls} !w-auto`}>
+                        <option value="">skip it</option>
+                        <option value="last">the last day</option>
+                        <option value="next">the 1st of the next month</option>
                       </select></label>
                   )}
                   {p.nth <= 4 && <label className="flex items-center gap-2"><input type="radio" checked={c.monthWeek === p.nth} onChange={() => setC({ monthWeek: p.nth, monthWeekday: p.wd, monthDay: null })} />Monthly on the {NTH[p.nth]} {DAY[p.wd]}</label>}

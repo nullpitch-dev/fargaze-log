@@ -223,7 +223,9 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
     }
   }
   if (how === 'nowDone') form.end = { ...form.start };
-  else if (how === 'done') form.end = { ...form.plannedEnd };   // Done as planned: it ended when planned
+  // Done as planned: it ended when planned. With no planned end it ends at its start — for an
+  // all-day plan (Hyoje, 29 Nov: "Done" on Today) an all-day record on that day.
+  else if (how === 'done') form.end = form.plannedEnd.date || form.plannedEnd.hour ? { ...form.plannedEnd } : { ...form.start };
   else form.end = { date: '', hour: '', timezone: '' };            // started: the planned end stays on the record
   if (!atNow && kindOf(p) === 'plan') return fail(409, 'This plan has not started yet: use Start now.');
   // The lists may have changed since it was planned (a rename, a merge): check again.

@@ -42,23 +42,31 @@ export interface RuleInput {
   freq: 'daily' | 'weekly' | 'monthly' | 'yearly'; interval?: number; weekdays?: number[] | null; monthDay?: number | null;
   monthWeek?: number | null; monthWeekday?: number | null;
   monthShift?: 'before' | 'after' | null;
+  monthShort?: 'last' | 'next' | null;
   lunar?: boolean; lunarMonth?: number | null; lunarDay?: number | null;
   from: string; until?: string | null; count?: number | null; mode?: 'ask' | 'auto';
 }
 
 // ── Dates ────────────────────────────────────────────────────────────────────
 
-type DatesOf = Pick<RuleInput, 'freq' | 'interval' | 'weekdays' | 'monthDay' | 'monthWeek' | 'monthWeekday' | 'monthShift' | 'lunar' | 'lunarMonth' | 'lunarDay' | 'from' | 'until' | 'count'>;
+type DatesOf = Pick<RuleInput, 'freq' | 'interval' | 'weekdays' | 'monthDay' | 'monthWeek' | 'monthWeekday' | 'monthShift' | 'monthShort' | 'lunar' | 'lunarMonth' | 'lunarDay' | 'from' | 'until' | 'count'>;
 
 const ymd = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
 
 /** Monthly "on day N, or the Friday before / the Monday after when it's a weekend" (25 Nov:
  *  salary on the 21st, phone bill on the 21st). The date for month index `mi` (y*12 + m-1),
- *  or null when that month has no day N. */
-function shiftedDay(mi: number, day: number, shift: 'before' | 'after'): string | null {
+ *  or null when that month has no day N. A month without day N (29–31; Hyoje, 29 Nov) is
+ *  skipped, or takes its last day ('last'), or the 1st of the next month ('next'); then the
+ *  weekend move. */
+export function shiftedDay(mi: number, day: number, shift: 'before' | 'after' | null, short: 'last' | 'next' | null = null): string | null {
   const y = Math.floor(mi / 12), m = (mi % 12) + 1;
-  if (day > new Date(Date.UTC(y, m, 0)).getUTCDate()) return null;
-  const d = ymd(y, m, day);
+  const len = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  let d: string;
+  if (day <= len) d = ymd(y, m, day);
+  else if (short === 'last') d = ymd(y, m, len);
+  else if (short === 'next') d = ymd(y, m + 1, 1);
+  else return null;
+  if (!shift) return d;
   const wd = weekdayOfDate(d);
   if (wd !== 0 && wd !== 6) return d;
   return shift === 'before' ? addDays(d, wd === 6 ? -1 : -2) : addDays(d, wd === 6 ? 2 : 1);
@@ -81,7 +89,9 @@ export function occurrences(rule: DatesOf, upTo: string): string[] {
     return month && day ? { month, day, fromYear: l?.year ?? fy } : null;
   })() : null;
   if (rule.freq === 'yearly' && rule.lunar && !lunar) return out;   // no lunar calendar here
-  const shift = rule.freq === 'monthly' && rule.monthWeek == null && rule.monthShift ? rule.monthShift : null;
+  const byDay = rule.freq === 'monthly' && rule.monthWeek == null;
+  const shift = byDay && rule.monthShift ? rule.monthShift : null;
+  const short = byDay && rule.monthShort ? rule.monthShort : null;
   for (let d = rule.from; d <= last; d = addDays(d, 1)) {
     let hit = false;
     if (rule.freq === 'daily') hit = daysBetween(rule.from, d) % every === 0;
@@ -96,13 +106,13 @@ export function occurrences(rule: DatesOf, upTo: string): string[] {
       // Every N years on the first date's day and month (29 Feb: leap years only).
       const [y, , dd] = d.split('-').map(Number);
       hit = (y - fy) % every === 0 && d.slice(5) === rule.from.slice(5) && dd > 0;
-    } else if (shift) {
+    } else if (shift || short) {
       // The day may have moved into the month before or after its own.
       const [y, m] = d.split('-').map(Number);
       const mi = y * 12 + m - 1;
       for (const k of [mi - 1, mi, mi + 1]) {
         if (k < fromMonth || (k - fromMonth) % every !== 0) continue;
-        if (shiftedDay(k, monthDay, shift) === d) { hit = true; break; }
+        if (shiftedDay(k, monthDay, shift, short) === d) { hit = true; break; }
       }
     } else {
       const [y, m, dd] = d.split('-').map(Number);
@@ -236,6 +246,7 @@ function validate(b: any): { ok: true; rule: RuleInput } | Fail {
   const count = b?.count == null || b.count === '' ? null : Number(b.count);
   if (count != null && (!Number.isInteger(count) || count < 1)) return fail(400, 'Times: a whole number, 1 or more.');
   const monthShift = b?.monthShift === 'before' || b?.monthShift === 'after' ? b.monthShift : null;
+  const monthShort = b?.monthShort === 'last' || b?.monthShort === 'next' ? b.monthShort : null;
   const lunar = b.freq === 'yearly' && !!b?.lunar;
   let lunarMonth: number | null = null, lunarDay: number | null = null;
   if (lunar) {
@@ -256,6 +267,7 @@ function validate(b: any): { ok: true; rule: RuleInput } | Fail {
       monthWeek: b.freq === 'monthly' ? monthWeek : null,
       monthWeekday: b.freq === 'monthly' && monthWeek != null ? monthWeekday : null,
       monthShift: b.freq === 'monthly' && monthWeek == null ? monthShift : null,
+      monthShort: b.freq === 'monthly' && monthWeek == null ? monthShort : null,
       lunar, lunarMonth, lunarDay,
       from: b.from, until: b.until || null, count, mode: b?.mode === 'auto' ? 'auto' : 'ask',
     },

@@ -30,6 +30,10 @@ const RepeatRuleSchema = new Schema({
   // monthly on day N, moved off a weekend (25 Nov): 'before' — the Friday before (salary);
   // 'after' — the Monday after (a bill); null = day N whatever the weekday
   monthShift: { type: String, enum: ['before', 'after', null], default: null },
+  // monthly on day 29–31 in a month without that day (Hyoje, 29 Nov): 'last' — the month's
+  // last day (28 Feb); 'next' — the 1st of the next month (1 Mar); null = skip that month.
+  // The weekend move above applies after this.
+  monthShort: { type: String, enum: ['last', 'next', null], default: null },
   // yearly on a lunar date (25 Nov: birthdays, 제사, 설, 추석): the lunar month / day (an
   // ordinary month; day 30 falls on the 29th in a short month). See lib/entry/lunar.ts.
   lunar: { type: Boolean, default: false },

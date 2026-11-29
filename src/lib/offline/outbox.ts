@@ -24,7 +24,7 @@ export interface OutboxItem {
   problems?: string[];
   /** An action (slice 3): what it does, for Today to show it before it is sent.
    *  op start / onTime / nowDone on a plan (target), giving recordId; end on a record. */
-  meta?: { op: 'start' | 'onTime' | 'nowDone' | 'end'; target: string; recordId?: string; at: any; item: any };
+  meta?: { op: 'start' | 'onTime' | 'nowDone' | 'done' | 'end'; target: string; recordId?: string; at: any; item: any };
 }
 
 const KEY = 'fg-outbox-v1';

@@ -31,9 +31,20 @@ interface WidgetConfig {
   component: React.ComponentType<WidgetProps>;
 }
 
+/** A widget still to be built (Hyoje, 29 Nov: so none is forgotten) — a slim card. */
+interface PlaceholderConfig {
+  id: string;
+  label: string;
+  placeholder: true;
+}
+
+type Entry = WidgetConfig | PlaceholderConfig;
+const isPlaceholder = (w: Entry): w is PlaceholderConfig => 'placeholder' in w;
+const soon = (id: string, label: string): PlaceholderConfig => ({ id, label, placeholder: true });
+
 interface SubgroupConfig {
   label?: string;  // omit for a group without sub-groups
-  widgets: WidgetConfig[];
+  widgets: Entry[];
 }
 
 interface GroupConfig {
@@ -42,9 +53,8 @@ interface GroupConfig {
   subgroups: SubgroupConfig[];
 }
 
-// Planned groups, added when their first widget exists:
-//   Hobbies & Interests (Reading, Study, Movies, Golf)
-//   Finances (Interest, Real-estate tax, Income, Income tax)
+// Planned widgets show as slim placeholder cards (29 Nov). Still only in this note:
+//   Financial Status (Interest, Real-estate tax, Income, Income tax) — the group is there, empty
 //   Everyday Life (Fuel, Purchases)
 const GROUPS: GroupConfig[] = [
   {
@@ -70,23 +80,14 @@ const GROUPS: GroupConfig[] = [
     ],
   },
   {
-    id: 'work-social',
-    title: 'Work & Social',
-    subgroups: [
-      {
-        widgets: [
-          { id: 'interactions', label: 'Interactions', size: 'md', component: InteractionsWidget },
-        ],
-      },
-    ],
-  },
-  {
     id: 'places-travel',
     title: 'Places & Travel',
     subgroups: [
       {
         widgets: [
           { id: 'journeys', label: 'Journeys', size: 'md', component: JourneysWidget },
+          soon('place', 'Place'),
+          soon('travel', 'Travel & Business Trip'),
         ],
       },
     ],
@@ -102,9 +103,23 @@ const GROUPS: GroupConfig[] = [
           { id: 'time-use', label: 'Time Use', size: 'md', component: TimeUseWidget },
           { id: 'how-often', label: 'How Often', size: 'md', component: HowOftenWidget },
           { id: 'since-then', label: 'Since Then', size: 'md', component: SinceThenWidget },
+          // Moved from Work & Social (29 Nov), which had nothing else.
+          { id: 'interactions', label: 'Interactions', size: 'md', component: InteractionsWidget },
         ],
       },
     ],
+  },
+  {
+    id: 'hobbies',
+    title: 'Hobbies & Interests',
+    subgroups: [
+      { widgets: [soon('golf', 'Golf'), soon('reading', 'Reading'), soon('study', 'Study'), soon('movie', 'Movie')] },
+    ],
+  },
+  {
+    id: 'finance',
+    title: 'Financial Status',
+    subgroups: [],
   },
 ];
 
@@ -198,17 +213,28 @@ export default function InsightsPage() {
         <WidgetGroup
           key={group.id}
           title={group.title}
-          widgetNames={group.subgroups.flatMap(s => s.widgets.map(w => w.label))}
+          widgetNames={group.subgroups.flatMap(s => s.widgets.filter(w => !isPlaceholder(w)).map(w => w.label))}
+          plannedNames={group.subgroups.flatMap(s => s.widgets.filter(isPlaceholder).map(w => w.label))}
           folded={folded?.has(group.id) ?? false}
           onToggle={() => toggleGroup(group.id)}
         >
+          {folded !== null && !group.subgroups.length && (
+            <p className="text-xs text-stone-400 dark:text-zinc-500">No widgets planned yet.</p>
+          )}
           {folded !== null && group.subgroups.map((sub, i) => (
             <div key={sub.label ?? i} className={i > 0 ? 'mt-6' : ''}>
               {sub.label && <WidgetSubgroupLabel>{sub.label}</WidgetSubgroupLabel>}
               <div className="columns-1 md:columns-2 lg:columns-3 gap-4">
-                {sub.widgets.map(({ id, size, component: Widget }) => (
-                  <div key={id} className={`${SIZE_BREAK[size]} mb-4`}>
-                    <Widget globalFilter={appliedFilter} />
+                {sub.widgets.map(w => isPlaceholder(w) ? (
+                  <div key={w.id} className="break-inside-avoid mb-4">
+                    <div className="flex items-baseline justify-between gap-2 rounded-xl border border-dashed border-stone-300 dark:border-zinc-700 px-4 py-2.5">
+                      <span className="text-sm text-stone-500 dark:text-zinc-400">{w.label}</span>
+                      <span className="text-[10px] uppercase tracking-wide text-stone-400 dark:text-zinc-500">Planned</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div key={w.id} className={`${SIZE_BREAK[w.size]} mb-4`}>
+                    <w.component globalFilter={appliedFilter} />
                   </div>
                 ))}
               </div>

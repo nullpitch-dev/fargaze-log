@@ -15,6 +15,8 @@ import mongoose, { Schema, model, models } from 'mongoose';
 //   hiddenNames            activity names never shown (e.g. 정식 운동; /admin/calendar-settings). No
 //                          schema default on purpose: while the field is
 //                          absent the API supplies the starting list.
+//   timeZone               the zone the Calendar is shown in (Hyoje, 29 Nov: kept until changed,
+//                          like the other settings); null = this device's zone
 const CalendarSettingsSchema = new Schema(
   {
     userId:                { type: String, required: true },
@@ -25,6 +27,7 @@ const CalendarSettingsSchema = new Schema(
     hiddenRows:            { type: [String], default: [] },
     hiddenNames:           { type: [String], default: undefined },
     hides:                 { type: [{ _id: false, category: String, name: { type: String, default: null }, scope: String, on: Boolean }], default: undefined },
+    timeZone:              { type: String, default: null },
   },
   { timestamps: true, collection: 'calendar_settings', minimize: false }
 );

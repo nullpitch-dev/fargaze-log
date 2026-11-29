@@ -107,8 +107,12 @@ function withOutbox(h: Home, ob: OutboxItem[], sending: Set<string> = new Set())
     comingUp = comingUp.filter(x => x.id !== m.target);
     if (!plan || !m.recordId || [...inProgress, ...done].some(x => x.id === m.recordId)) continue;
     const start = m.op === 'onTime' ? plan.start : m.at;
-    const rec: Item = { ...plan, id: m.recordId, start, end: m.op === 'nowDone' ? start : NO_POINT, updatedAt: '', started: true, local: true, sending: sending.has(a.id) };
-    if (m.op === 'nowDone') done = [rec, ...done]; else inProgress = [rec, ...inProgress];
+    // Done (an all-day plan, 29 Nov): ends at its planned end, else at its start.
+    const finished = m.op === 'done'
+      ? (plan.plannedEnd && (plan.plannedEnd.date || plan.plannedEnd.hour) ? { ...plan.plannedEnd, timezone: plan.plannedEnd.timezone ?? '' } : start)
+      : m.op === 'nowDone' ? start : NO_POINT;
+    const rec: Item = { ...plan, id: m.recordId, start, end: finished, updatedAt: '', started: true, local: true, sending: sending.has(a.id) };
+    if (m.op === 'nowDone' || m.op === 'done') done = [rec, ...done]; else inProgress = [rec, ...inProgress];
   }
   // Done by start time, newest first (13 Nov), the phone's rows included.
   const k = (p: Point) => `${p.date} ${(p.hour || '0:00').padStart(5, '0')}`;
@@ -231,6 +235,12 @@ function EntryHome() {
   // banner shows only once that second ask fails too; meanwhile a quiet "Updating…".
   const [checking, setChecking] = useState(false);
   const loadRef = useRef<((fresh?: boolean) => Promise<void>) | null>(null);
+  // Sent, but the Home shown since is the phone's saved copy, from before (29 Nov: on a slow
+  // signal End now went Done → In progress → Done: the send worked, then the reload took too
+  // long and the service worker answered with the copy saved earlier, where the record was
+  // still going). Kept over Home until a fresh one arrives.
+  const lastSaved = useRef(false);
+  const [sentWait, setSentWait] = useState<OutboxItem[]>([]);
   const load = useCallback(async (fresh = false) => {
     try {
       if (fresh) setChecking(true);
@@ -246,8 +256,9 @@ function EntryHome() {
       // Offline (#71 step 3): the service worker answered with the copy it saved last.
       const saved = h.headers.get('x-offline-from-cache') ? Number(h.headers.get('x-offline-saved')) : 0;
       setSavedAt(saved || null);
+      lastSaved.current = !!saved;
       setData(hb); setError('');
-      if (!saved) { warmItems(hb); dropSettled(hb); setChecking(false); }
+      if (!saved) { warmItems(hb); dropSettled(hb); setChecking(false); setSentWait([]); }
       else if (!fresh && navigator.onLine !== false) void loadRef.current?.(true);
       else setChecking(false);
     } catch (e: any) {
@@ -338,7 +349,7 @@ function EntryHome() {
   }
 
   /** Queue a button pressed with no signal (slice 3). The time is the press's, not the send's. */
-  function queueAction(it: Item, op: 'start' | 'onTime' | 'nowDone' | 'end', at: Point, url: string, body: any, label: string, recordId?: string) {
+  function queueAction(it: Item, op: 'start' | 'onTime' | 'nowDone' | 'done' | 'end', at: Point, url: string, body: any, label: string, recordId?: string) {
     putOutbox({
       id: newEntryId(), kind: 'action', url, method: 'POST', body,
       label: `${label} · ${name(it)}`, when: `${(at.date || it.start.date)} ${at.hour || it.start.hour}`.trim(),
@@ -353,7 +364,7 @@ function EntryHome() {
   // A refusal puts it back and says why.
   const [pending, setPending] = useState<OutboxItem[]>([]);
   const inFlight = useRef(new Map<string, Promise<'sent' | 'queued' | 'failed'>>());   // by record ID
-  async function fly(it: Item, op: 'start' | 'onTime' | 'nowDone' | 'end', at: Point, url: string, body: any, label: string, done: Toast, recordId?: string): Promise<'sent' | 'queued' | 'failed'> {
+  async function fly(it: Item, op: 'start' | 'onTime' | 'nowDone' | 'done' | 'end', at: Point, url: string, body: any, label: string, done: Toast, recordId?: string): Promise<'sent' | 'queued' | 'failed'> {
     const item: OutboxItem = {
       id: newEntryId(), kind: 'action', url, method: 'POST', body, state: 'waiting', at: Date.now(),
       label: `${label} · ${name(it)}`, when: `${(at.date || it.start.date)} ${at.hour || it.start.hour}`.trim(),
@@ -375,7 +386,8 @@ function EntryHome() {
         else setToast({ text: why });
         load(); return 'failed';
       }
-      load().finally(drop);                    // the new Home first, then the stand-in goes
+      // The new Home first, then the stand-in goes — unless that Home was the saved copy.
+      load().finally(() => { if (lastSaved.current) setSentWait(xs => [...xs, item]); drop(); });
       return 'sent';
     } catch (e) {
       drop();
@@ -385,11 +397,11 @@ function EntryHome() {
     }
   }
   /** A plan happens. The phone names the record, so End now can follow before it is sent. */
-  function confirm(it: Item, how: 'now' | 'onTime' | 'nowDone', label: string, done: Toast) {
-    const at = how === 'onTime' ? it.start : nowPoint();
+  function confirm(it: Item, how: 'now' | 'onTime' | 'nowDone' | 'done', label: string, done: Toast) {
+    const at = how === 'onTime' || how === 'done' ? it.start : nowPoint();
     const op = how === 'now' ? 'start' : how;
     const recordId = newEntryId();
-    const body = { updatedAt: it.updatedAt, how, ...(how === 'onTime' ? {} : { now: at }), recordId };
+    const body = { updatedAt: it.updatedAt, how, ...(how === 'onTime' || how === 'done' ? {} : { now: at }), recordId };
     const p = fly(it, op, at, `/api/entry/plans/${it.id}/confirm`, body, label, done, recordId);
     inFlight.current.set(recordId, p);
     p.finally(() => inFlight.current.delete(recordId));
@@ -437,6 +449,8 @@ function EntryHome() {
     undo: async () => { const r = await call(`/api/admin/changes/${b.changeId}/undo`, 'POST'); return r.ok ? null : r.b.error ?? 'Undo failed'; },
   }));
   const doneNow = (it: Item) => confirm(it, 'nowDone', 'Ended', { text: `${it.activity} done` });
+  // An all-day plan (Hyoje, 29 Nov): Done makes it an all-day record on its own day.
+  const doneAllDay = (it: Item) => confirm(it, 'done', 'Done', { text: `${it.activity} done (all day)` });
   // Stamps.
   /** A stamp saved on the phone (no signal): sent later under its own ID. */
   function stampLocal(start: Point) {
@@ -533,7 +547,7 @@ function EntryHome() {
     ...(data.stamps ?? []),
   ].filter(st => !usedStamps.has(st.id));
   const waiting = outbox.filter(x => x.kind === 'entry' || x.kind === 'action');
-  const view = withOutbox(data, [...outbox, ...pending], new Set(pending.map(x => x.id)));
+  const view = withOutbox(data, [...outbox, ...pending, ...sentWait], new Set(pending.map(x => x.id)));
   const discard = (x: OutboxItem) => { if (window.confirm(`Discard “${x.label}”? It was never sent, so it is lost.`)) dropOutbox(x.id); };
   const newHref = (extra: Record<string, string> = {}) => `/entry/new?${new URLSearchParams(extra)}`;
   const recent = copyQ.trim() ? (found ?? data.recent.filter(r => name(r).toLowerCase().includes(copyQ.trim().toLowerCase()))) : data.recent;
@@ -560,6 +574,7 @@ function EntryHome() {
     : [];
   // A long press on Start now: Done now, for things with no length.
   const startMenu = (it: Item) => press(() => setMenu({ title: name(it), actions: [
+    ...(!it.start.hour ? [{ label: 'Done (all day)', hint: 'An all-day record on its own day', run: () => doneAllDay(it) }] : []),
     { label: 'Done now', hint: 'Starts and ends now — for things with no length, like paying a bill', run: () => doneNow(it) },
     ...startedAsPlanned(it),
     { label: 'Start now', hint: 'Starts now; End now later', run: () => startNow(it) },
@@ -717,7 +732,10 @@ function EntryHome() {
           {view.comingUp.length > 0 ? (
             <ul className={card}>
               {view.comingUp.map(it => row(it,
-                <button onClick={() => startNow(it)} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>Start now</button>,
+                // An all-day plan's button is Done (29 Nov); a long press still offers Start now.
+                !it.start.hour
+                  ? <button onClick={() => doneAllDay(it)} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>Done</button>
+                  : <button onClick={() => startNow(it)} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>Start now</button>,
                 `/entry/plan/${it.id}`,
                 `${when(it, today)}${it.repeat ? ' · repeats' : ''}`, true))}
             </ul>
