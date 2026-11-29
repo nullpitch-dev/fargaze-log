@@ -31,7 +31,7 @@ import { getArchiveUntil } from '../archiveYear';
 import { buildRecord, calendarChanged, fromRecord, type FormContext, type RecordForm } from './form';
 import { sheetChange, deleteRowLines, addRowLines, findRowText, type ChangeLine, type PlainChange } from './sheetCells';
 import { isOpen, missingRequired } from '../entry/groups';
-import { endAheadToPlanned, plannedEndChanged, relaxOpen, tightenOnEnd, NO_END_NOTE } from '../entry/drafts';
+import { allowUnfinished, endAheadToPlanned, plannedEndChanged, relaxOpen, tightenOnEnd, NO_END_NOTE } from '../entry/drafts';
 
 const APP_ONLY = ['Nothing to do in the sheet.'];
 /** No sheet step: made in the app, or any record once the sheet is frozen. */
@@ -141,7 +141,7 @@ async function prepare(userId: string, id: string, form: RecordForm): Promise<{ 
 
   // An open record, or one ended here: its activity's required groups (#71). While it
   // stays open they only warn (drafts.ts); ending it needs them.
-  if ((isOpen(base) || isOpen(doc)) && doc.activity?.name) {
+  if ((isOpen(base) || isOpen(doc) || base?.needsDetails) && doc.activity?.name) {
     const acts = await ActivityMaster.find({ userId }).select('name category groups').lean() as any[];
     for (const label of missingRequired(doc, acts)) problems.push(`${label} is required for ${doc.activity.name}`);
   }
@@ -150,7 +150,9 @@ async function prepare(userId: string, id: string, form: RecordForm): Promise<{ 
   const change = sheetChange(base, doc, yearTabFor(base, archiveUntil), yearTabFor(doc, archiveUntil));
   if (!change.lines.length && !plannedEndChanged(base, doc) && !calendarChanged(base, doc)) problems.push('Nothing changed');
   const tight = tightenOnEnd(base, doc, [...new Set(problems)], warnings);
-  const relaxed = relaxOpen(doc, tight.problems, tight.warnings);
+  let relaxed = relaxOpen(doc, tight.problems, tight.warnings);
+  // Ended with details still to come (29 Nov): an open or already-marked record only.
+  relaxed = allowUnfinished(base, doc, relaxed.problems, relaxed.warnings, !!toPlan);
   if (toPlan) {
     relaxed.warnings = relaxed.warnings.filter(w => !NO_END_NOTE.test(w));   // not an open record any more: a plan
     relaxed.warnings.unshift('The start is still to come: saving moves it back to Coming up as a plan.');

@@ -71,6 +71,8 @@ export interface TimeUseRecord {
   /** hours east of UTC at start / end */
   startOffset: number;
   endOffset: number;
+  /** For the records pop-up (29 Nov): the record itself. */
+  ref?: { id: string; title: string; place: string; start: { date: string; hour: string }; end: { date: string; hour: string } };
 }
 
 /** Real start / end (ms): wall clock − offset. */
@@ -109,7 +111,10 @@ export function toRecord(doc: any): TimeUseRecord | null {
   const startWall = new Date(s).getTime(), endWall = new Date(e).getTime();
   if (!Number.isFinite(startWall) || !Number.isFinite(endWall) || endWall <= startWall) return null;
   const name = String(doc.activity?.name ?? '').trim() || '기타';
+  const pad = (x: unknown) => String(x ?? '').padStart(2, '0');
+  const point = (p: any) => ({ date: p?.year ? `${p.year}-${pad(p.month)}-${pad(p.day)}` : '', hour: String(p?.hour ?? '') });
   return {
+    ref: doc._id ? { id: String(doc._id), title: String(doc.activity?.title ?? '').trim(), place: String(doc.location?.activity ?? '').trim(), start: point(doc.start), end: point(doc.end) } : undefined,
     category: categoryLabel(doc),
     name,
     background: BACKGROUND_NAMES.has(name),
@@ -130,6 +135,8 @@ const H = 3_600_000;
  */
 export function computeTimeUse(
   records: TimeUseRecord[], fromWall: number, toWall: number, withSleep = true, withWork = true,
+  /** Told each share as it is given (the records pop-up, 29 Nov). */
+  onGive?: (record: number, ms: number) => void,
 ): Omit<TimeUseSummary, 'from' | 'to'> {
   const periodSeconds = Math.max(0, (toWall - fromWall) / 1000);
   let slept = 0, worked = 0;
@@ -190,6 +197,7 @@ export function computeTimeUse(
       for (const i of takers) {
         const rec = records[i];
         give(rec.category, rec.background ? ROUTINE_WORK : rec.name, each);
+        onGive?.(i, each);
         used.add(i);
       }
     }
@@ -235,8 +243,10 @@ async function loadRecords(
   if (crossActivities.length) filter['activity.crossActivity'] = { $in: crossActivities };
   const docs = await Log.find(filter, {
     'activity.category': 1, 'activity.name': 1, 'activity.relationship': 1, 'activity.crossActivity': 1,
-    'location.activity': 1,
+    'activity.title': 1, 'location.activity': 1,
     'start.datetime': 1, 'start.timezoneOffset': 1, 'end.datetime': 1, 'end.timezoneOffset': 1,
+    'start.year': 1, 'start.month': 1, 'start.day': 1, 'start.hour': 1,
+    'end.year': 1, 'end.month': 1, 'end.day': 1, 'end.hour': 1,
   }).lean();
 
   // Hidden activities (/admin → Calendar settings). No saved settings → the
@@ -266,6 +276,56 @@ export async function computeTimeUseSummary(
   const records = await loadRecords(userId, fromWall, toWall, crossActivities);
   const result = computeTimeUse(records, fromWall, toWall, withSleep, withWork);
   return { from: ymd(fromWall), to: ymd(toWall - 1), ...result };
+}
+
+// ── The records behind one line (29 Nov) ───────────────────────────────────
+// A tap on an activity in the list (Hyoje: "a pop-up like Search results"): the records
+// that gave it time in the period, with how much each gave (overlaps and nesting split it,
+// so it can be less than the record's length) — the same calculation as the Summary.
+
+/** The line a record lands on: in Category view `category` + `name`; in Activity view the
+ *  name with a split category's cross activity passed on ("점심 · 업무"). */
+export function lineOf(rec: TimeUseRecord): { category: string; name: string; flat: string } {
+  const name = rec.background ? ROUTINE_WORK : rec.name;
+  const cut = rec.category.indexOf(' · ');
+  return { category: rec.category, name, flat: cut >= 0 ? `${name}${rec.category.slice(cut)}` : name };
+}
+
+export interface TimeUseRecordRow {
+  id: string; title: string; place: string;
+  start: { date: string; hour: string }; end: { date: string; hour: string };
+  /** the record's own length, and what it gave this line in the period */
+  seconds: number; counted: number;
+}
+
+export async function computeTimeUseRecords(
+  userId: string, start: Date, end: Date, nowWall: number, crossActivities: string[],
+  withSleep: boolean, withWork: boolean, line: { category?: string; name: string },
+): Promise<{ rows: TimeUseRecordRow[]; counted: number; more: number }> {
+  const fromWall = start.getTime();
+  const toWall = Math.min(end.getTime() + 1, nowWall);
+  if (toWall <= fromWall) return { rows: [], counted: 0, more: 0 };
+  const records = await loadRecords(userId, fromWall, toWall, crossActivities);
+  const wanted = records.map(r => {
+    const l = lineOf(r);
+    return line.category != null ? l.category === line.category && l.name === line.name : l.flat === line.name;
+  });
+  const got = new Map<number, number>();
+  computeTimeUse(records, fromWall, toWall, withSleep, withWork, (i, ms) => {
+    if (wanted[i]) got.set(i, (got.get(i) ?? 0) + ms);
+  });
+  const all = [...got.entries()].map(([i, ms]) => {
+    const r = records[i];
+    return {
+      id: r.ref?.id ?? '', title: r.ref?.title ?? '', place: r.ref?.place ?? '',
+      start: r.ref?.start ?? { date: '', hour: '' }, end: r.ref?.end ?? { date: '', hour: '' },
+      seconds: Math.round((r.endWall - r.startWall - (r.endOffset - r.startOffset) * H) / 1000),
+      counted: Math.round(ms / 1000),
+    };
+  }).filter(x => x.counted > 0)
+    .sort((a, b) => `${b.start.date} ${b.start.hour.padStart(5, '0')}`.localeCompare(`${a.start.date} ${a.start.hour.padStart(5, '0')}`));
+  const LIMIT = 500;
+  return { rows: all.slice(0, LIMIT), counted: all.reduce((t, x) => t + x.counted, 0), more: Math.max(0, all.length - LIMIT) };
 }
 
 // ── Trend (28 Nov) ──────────────────────────────────────────────────────────

@@ -58,7 +58,7 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
   const [y, m, d] = today.split('-').map(Number);
 
   const t1 = Date.now();
-  const [plans, open, ended, latest, openPlanItems, stamps, presets] = await Promise.all([
+  const [plans, open, ended, latest, openPlanItems, stamps, presets, unfinished] = await Promise.all([
     // Coming up: open plans whose start day is today or earlier.
     LogPlan.find({
       userId, 'plan.state': 'open',
@@ -74,6 +74,8 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     openPlans(userId),
     listStamps(userId),
     listPresets(userId),
+    // Ended but needing details (29 Nov): shown with the open ones.
+    Log.find({ userId, needsDetails: true }).sort({ 'start.datetime': -1 }).limit(100).lean(),
   ]);
   lap.push(`reads ${Date.now() - t1}`);
   const comingUp = plans
@@ -97,13 +99,19 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     else if (day < today) ongoing.push(it);
     else inProgress.push(it);           // started later today (a time set ahead by hand)
   }
+  for (const r of unfinished as any[]) {
+    if ((open as any[]).some(o => String(o._id) === String(r._id))) continue;
+    const day = dateOf(r.start);
+    const it = item(r, { needsDetails: true });
+    if (day < today && !(day === yesterday && r.activity?.name === SLEEP)) ongoing.push(it); else inProgress.push(it);
+  }
   // Newest first in every list (Hyoje, 9 Nov): the older, the lower.
   inProgress.sort((a, b) => key(b.start).localeCompare(key(a.start)));
   ongoing.sort((a, b) => key(b.start).localeCompare(key(a.start)));
 
   // Done: ended today, whenever they started; newest START first, like the other lists
   // (Hyoje, 13 Nov; it was by end time).
-  const done = (ended as any[]).filter(r => !isOpenRec(r)).map(r => item(r))
+  const done = (ended as any[]).filter(r => !isOpenRec(r) && !r.needsDetails).map(r => item(r))
     .sort((a, b) => key(b.start).localeCompare(key(a.start)));
 
   // Copy recent: open plans first (soonest first, 13 Nov), then the latest record of each

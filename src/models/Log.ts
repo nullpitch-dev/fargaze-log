@@ -5,6 +5,8 @@ export interface ILog extends Document {
   /** 'app' = made in the entry app (#71): not in the sheet, so its edits need no sheet step. */
   origin?: string;
   allDay?: boolean;
+  /** Ended, required details still to come (29 Nov). */
+  needsDetails?: boolean;
   sync?: {
     status?: string;
     eventId?: string;
@@ -160,6 +162,9 @@ const LogSchema = new Schema<ILog>({
   userId: { type: String, required: true, index: true },
   origin: String,
   allDay: Boolean,
+  // Ended, but required details are still to come (29 Nov; entry/drafts.ts allowUnfinished):
+  // Today keeps it in In progress until a save with everything clears it.
+  needsDetails: Boolean,
   sync: {
     status: String,
     eventId: String,
@@ -303,6 +308,7 @@ LogSchema.index({ userId: 1, 'end.hour': 1 });
 // Google Calendar sync (§15.9, 26 Nov): records and plans changed since the last sync, and
 // who holds an old Google event (sync.eventId, from the Apps Script days). Both collections.
 LogSchema.index({ userId: 1, updatedAt: 1 });
+LogSchema.index({ userId: 1, needsDetails: 1 }, { partialFilterExpression: { needsDetails: true } });
 LogSchema.index({ userId: 1, 'sync.eventId': 1 }, { partialFilterExpression: { 'sync.eventId': { $type: 'string' } } });
 
 // The entry app's plans (log_plan, #71) are records of the same shape.

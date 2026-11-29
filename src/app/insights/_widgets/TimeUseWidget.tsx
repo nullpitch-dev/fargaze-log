@@ -14,11 +14,17 @@
 // List     one row per category: hours, % of recorded, per day; tap a category
 //          for its activities; the first 6 lines show, the arrow by the title
 //          unfolds the rest (as Interactions' By activity)
+// Records  (29 Nov) a tap on an activity opens its records in a pop-up — how much of the
+//          period each gave that line (less than its length when it overlapped); a tap
+//          on a record opens it in the detail pane, as on Search
 //
 // All rules (exclusions, the even split, 평일 업무 / 휴일 근무 as background →
 // 일상 업무, meals by cross activity) live in src/lib/insights/time-use.ts.
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { DetailPanel, type LogEntry } from '@/app/_components/LogDetailPanel';
+import type { GlobalFilter } from '../_lib/types';
 import { WidgetCard, ViewToggle } from '../_components/WidgetCard';
 import { TimeUseTrendView, type TimeUseTrend } from './TimeUseTrendView';
 import { DEFAULT_BUCKETS } from './WeightTrendView';
@@ -103,7 +109,10 @@ function flatItems(cats: Category[]): { name: string; seconds: number; category:
   return [...by.values()].sort((a, b) => b.seconds - a.seconds);
 }
 
-function TimeUseSummaryView({ data, isDark, listBy }: { data: Summary; isDark: boolean; listBy: ListBy }) {
+/** One line of the list, for its records pop-up. */
+interface Line { category?: string; name: string; label: string }
+
+function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; isDark: boolean; listBy: ListBy; onPick?: (l: Line) => void }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [allRows, setAllRows] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
@@ -131,7 +140,8 @@ function TimeUseSummaryView({ data, isDark, listBy }: { data: Summary; isDark: b
   const lines = listBy === 'activity'
     ? flat.map(f => (
         <Row key={f.name} label={f.name} seconds={f.seconds} recorded={data.recordedSeconds}
-          days={data.days} frac={f.seconds / flatMax} color={colors[f.category]} isDark={isDark} />
+          days={data.days} frac={f.seconds / flatMax} color={colors[f.category]} isDark={isDark}
+          onClick={onPick && (() => onPick({ name: f.name, label: f.name }))} />
       ))
     : data.categories.flatMap(c => {
     const isOpen = open.has(c.category);
@@ -142,7 +152,8 @@ function TimeUseSummaryView({ data, isDark, listBy }: { data: Summary; isDark: b
       ...(isOpen ? c.items.map(i => (
         <Row key={`${c.category}/${i.name}`} label={i.name} seconds={i.seconds}
           recorded={data.recordedSeconds} days={data.days} frac={i.seconds / max}
-          color={neutral} isDark={isDark} indent />
+          color={neutral} isDark={isDark} indent
+          onClick={onPick && (() => onPick({ category: c.category, name: i.name, label: `${c.category} › ${i.name}` }))} />
       )) : []),
     ];
   });
@@ -211,6 +222,86 @@ function TimeUseSummaryView({ data, isDark, listBy }: { data: Summary; isDark: b
   );
 }
 
+// ── The records behind a line (29 Nov) ───────────────────────────────────────
+
+interface RecordRow {
+  id: string; title: string; place: string;
+  start: { date: string; hour: string }; end: { date: string; hour: string };
+  seconds: number; counted: number;
+}
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayText = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y) return '';
+  return `${WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MON[m - 1]} ${y}`;
+};
+const timesText = (r: RecordRow) => {
+  const s = r.start.hour || 'All day';
+  const e = r.end.date && r.end.date !== r.start.date ? `${dayText(r.end.date)} ${r.end.hour}`.trim() : r.end.hour;
+  return e && e !== r.start.hour ? `${s}–${e}` : s;
+};
+
+function RecordsModal({ line, filter, withSleep, withWork, onClose }: {
+  line: Line; filter: GlobalFilter; withSleep: boolean; withWork: boolean; onClose: () => void;
+}) {
+  const [data, setData] = useState<{ rows: RecordRow[]; counted: number; more: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pane, setPane] = useState<LogEntry | null>(null);
+  useEffect(() => {
+    const extra: Record<string, string> = { metric: 'timeUse.records', now: nowLocal(), name: line.name };
+    if (line.category != null) extra.category = line.category;
+    if (!withSleep) extra.sleep = '0';
+    if (!withWork) extra.work = '0';
+    fetch(`/api/insights/stats?${buildParams(extra, filter)}`)
+      .then(r => r.json())
+      .then(d => { if (d.error) setError(d.error); else setData(d); })
+      .catch(() => setError('Failed to load'));
+  }, [line, filter, withSleep, withWork]);
+  const open = (id: string) => {
+    fetch(`/api/calendar/record?id=${encodeURIComponent(id)}`)
+      .then(r => r.json()).then(d => { if (!d.error) setPane(d); else setError(d.error); })
+      .catch(() => setError('Could not open the record'));
+  };
+  return (
+    <ModalShell title={line.label} onClose={onClose}>
+      {error ? <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+        : !data ? <p className="text-xs text-stone-400 dark:text-zinc-500">Loading…</p>
+        : (
+          <div className="flex flex-col gap-2">
+            <p className="text-[11px] text-stone-500 dark:text-zinc-400">
+              {data.rows.length + data.more} {data.rows.length + data.more === 1 ? 'record' : 'records'} · {formatDuration(data.counted)} counted
+              {data.more ? ` · newest ${data.rows.length} shown` : ''}
+            </p>
+            <div className="max-h-[60vh] overflow-y-auto -mx-1">
+              {data.rows.map(r => (
+                <button key={r.id} type="button" onClick={() => open(r.id)}
+                  className="w-full flex items-start justify-between gap-3 px-1 py-1.5 rounded text-left border-t first:border-t-0 border-stone-100 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-800">
+                  <span className="flex flex-col min-w-0">
+                    <span className="text-xs text-stone-700 dark:text-zinc-200 truncate">{r.title || line.name}</span>
+                    <span className="text-[10px] text-stone-400 dark:text-zinc-500 truncate">
+                      {dayText(r.start.date)} · {timesText(r)}{r.place ? ` · ${r.place}` : ''}
+                    </span>
+                  </span>
+                  <span className="shrink-0 flex flex-col items-end font-mono">
+                    <span className="text-[11px] text-stone-700 dark:text-zinc-200">{formatDuration(r.counted)}</span>
+                    {Math.abs(r.seconds - r.counted) >= 60 && (
+                      <span className="text-[10px] text-stone-400 dark:text-zinc-500">of {formatDuration(r.seconds)}</span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <p className="text-[10px] text-stone-400 dark:text-zinc-500">
+              Counted = what the record gave this line in the period: less than its length when it ran past the period or overlapped other records.
+            </p>
+          </div>
+        )}
+      {pane && typeof document !== 'undefined' && createPortal(<DetailPanel entry={pane} onClose={() => setPane(null)} />, document.body)}
+    </ModalShell>
+  );
+}
+
 // The two switches are remembered on this device.
 const KEEP = 'fg-time-use-view';
 function kept(): { listBy: ListBy; sleep: boolean; work: boolean } {
@@ -244,6 +335,8 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
   useEffect(() => { setOpenBucket(null); }, [trend]);
   const bucket = openBucket !== null ? trend?.buckets[openBucket] ?? null : null;
   const changeGrain = (g: TrendGrain) => { setGrain(g); setCount(DEFAULT_BUCKETS[g]); };
+  // (29 Nov) the records behind a line, for the period shown (a Trend bucket's own dates)
+  const [picked, setPicked] = useState<{ line: Line; filter: GlobalFilter } | null>(null);
 
   useEffect(() => {
     if (!ready || viewMode !== 'summary') return;
@@ -296,7 +389,8 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
             </div>
           </div>
           {viewMode === 'summary'
-            ? data && <TimeUseSummaryView data={data} isDark={isDark} listBy={listBy} />
+            ? data && <TimeUseSummaryView data={data} isDark={isDark} listBy={listBy}
+                onPick={line => setPicked({ line, filter: globalFilter })} />
             : <TimeUseTrendView data={trend} isDark={isDark} byActivity={listBy === 'activity'}
                 grain={grain} onGrainChange={changeGrain} count={count} onCountChange={setCount}
                 onOpenBucket={setOpenBucket} />}
@@ -321,9 +415,14 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
             </div>
           }>
           <div className="max-h-[70vh] overflow-y-auto -mx-1 px-1">
-            <TimeUseSummaryView data={bucket} isDark={isDark} listBy={listBy} />
+            <TimeUseSummaryView data={bucket} isDark={isDark} listBy={listBy}
+              onPick={line => setPicked({ line, filter: { ...globalFilter, timeMode: 'period', timePeriod: '', dateFrom: bucket.from, dateTo: bucket.to } })} />
           </div>
         </ModalShell>
+      )}
+      {picked && (
+        <RecordsModal line={picked.line} filter={picked.filter} withSleep={withSleep} withWork={withWork}
+          onClose={() => setPicked(null)} />
       )}
     </WidgetCard>
   );

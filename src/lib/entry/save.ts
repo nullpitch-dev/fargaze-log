@@ -27,7 +27,7 @@ import { missingIngredients, describeMissing } from '../records/ingredients';
 import { loadFormContext } from '../records/edit';
 import { buildRecord, fromRecord, type RecordForm } from '../records/form';
 import { isOpen, missingRequired } from './groups';
-import { endAheadToPlanned, relaxOpen, tightenOnEnd } from './drafts';
+import { allowUnfinished, endAheadToPlanned, relaxOpen, tightenOnEnd, TO_FINISH } from './drafts';
 import { instantOf, addMinutes, daysBetween } from './time';
 
 type Fail = { ok: false; status: number; error: string; problems?: string[] };
@@ -87,7 +87,8 @@ export async function checkEntry(userId: string, form: RecordForm, opts: { base?
   // An open record may wait for what it lacks (drafts.ts); ending it needs everything.
   const tight = tightenOnEnd(opts.base, doc, [...new Set(problems)], warnings);
   const relaxed = relaxOpen(doc, tight.problems, tight.warnings);
-  return { doc, kind, problems: relaxed.problems, warnings: relaxed.warnings };
+  const done = allowUnfinished(opts.base ?? null, doc, relaxed.problems, relaxed.warnings, kind === 'plan');
+  return { doc, kind, problems: done.problems, warnings: done.warnings };
 }
 
 // ── New ──────────────────────────────────────────────────────────────────────
@@ -322,7 +323,7 @@ export async function endRecord(userId: string, id: string, end: { date: string;
   const { _id: _i, createdAt: _c, ...fields } = c.doc;
   const res = await Log.replaceOne({ _id: base._id, userId, updatedAt: base.updatedAt }, { ...fields, _id: base._id, ...(base.origin ? { origin: base.origin } : {}), createdAt: base.createdAt, updatedAt: now }, { timestamps: false } as any);
   if (!res.matchedCount) return fail(409, 'This record was changed since. Reload and try again.');
-  return { ok: true as const, updatedAt: now.toISOString() };
+  return { ok: true as const, updatedAt: now.toISOString(), ...(c.doc.needsDetails ? { needsDetails: true, missing: c.warnings.filter(w => w.endsWith(TO_FINISH)) } : {}) };
 }
 
 const UNDO_MINUTES = 15;

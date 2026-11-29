@@ -21,7 +21,7 @@ import type { ExerciseTrendGrain } from '@/lib/insights/exercise-trend';
 import { computeBowelSummary, computeBowelTrend } from '@/lib/insights/bowel';
 import { computeTransportSummary } from '@/lib/insights/transport';
 import { computeTransportTrend } from '@/lib/insights/transport-trend';
-import { computeTimeUseSummary, computeTimeUseTrend } from '@/lib/insights/time-use';
+import { computeTimeUseRecords, computeTimeUseSummary, computeTimeUseTrend } from '@/lib/insights/time-use';
 
 // ── Main route ────────────────────────────────────────────────────────────────
 
@@ -392,6 +392,21 @@ export async function GET(req: NextRequest) {
     const summary = await computeTimeUseSummary(userId, start, end, nowWall, crossActivities,
       sp.get('sleep') !== '0', sp.get('work') !== '0');
     return NextResponse.json({ summary });
+  }
+
+  // ── timeUse.records (29 Nov) — the records behind one line of the list ───
+  // `name` (+ `category` in Category view); the period, now and switches as the Summary.
+  if (metric === 'timeUse.records') {
+    const { start, end } = buildDateRange(timeMode, timePeriod, dateFrom, dateTo);
+    const nowParam = sp.get('now') ?? '';
+    const nowWall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(nowParam)
+      ? new Date(`${nowParam}:00Z`).getTime() : end.getTime() + 1;
+    const name = sp.get('name') ?? '';
+    if (!name) return NextResponse.json({ error: 'name is required' }, { status: 400 });
+    const category = sp.get('category');
+    const out = await computeTimeUseRecords(userId, start, end, nowWall, crossActivities,
+      sp.get('sleep') !== '0', sp.get('work') !== '0', { name, ...(category != null ? { category } : {}) });
+    return NextResponse.json(out);
   }
 
   // ── timeUse.trend (28 Nov) ────────────────────────────────────────────────

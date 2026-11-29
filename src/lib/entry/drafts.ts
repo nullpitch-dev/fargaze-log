@@ -40,6 +40,26 @@ export function tightenOnEnd(base: any, doc: any, problems: string[], warnings: 
   return { problems: [...problems, ...now], warnings: keep };
 }
 
+// ── Ended, details still to come (Hyoje, 29 Nov) ────────────────────────────
+// A 식사 often ends before its foods can be filled in. The end is a fact, so it is kept:
+// the record ends with its real time and is marked needsDetails; Today shows it in In
+// progress ("ended 12:40 · needs details") until a save with everything clears the mark.
+// Only from Today's ways in — a new entry, an open record or plan being ended, or a record
+// already marked — never an ordinary edit of an older record (that still refuses).
+
+export const TO_FINISH = ' — needed to finish it';
+
+/** Lets an ended record save without what CAN_WAIT; sets or clears doc.needsDetails (in place). */
+export function allowUnfinished(base: any, doc: any, problems: string[], warnings: string[], plan: boolean): { problems: string[]; warnings: string[] } {
+  delete doc.needsDetails;
+  if (plan || isOpen(doc)) return { problems, warnings };
+  if (base && !isOpen(base) && !base.needsDetails) return { problems, warnings };
+  const keep: string[] = [], wait: string[] = [];
+  for (const p of problems) (CAN_WAIT.some(re => re.test(p)) ? wait : keep).push(p);
+  if (wait.length) doc.needsDetails = true;
+  return { problems: keep, warnings: [...warnings, ...wait.map(p => p + TO_FINISH)] };
+}
+
 // ── Planned end (Hyoje, 10 Nov) ──────────────────────────────────────────────
 // End is when it actually ended; a plan, and anything still going, has only a planned
 // end. So an End that hasn't come yet — on a plan, or a record ending later — becomes the

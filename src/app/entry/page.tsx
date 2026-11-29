@@ -25,7 +25,7 @@ import { dropOutbox, fetchWithin, flushOutbox, isNoSignal, keepRefused, retryOut
 import { newEntryId } from '@/lib/entry/forms';
 
 interface Point { date: string; hour: string; timezone: string }
-interface Item { plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
+interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
   /** changed on the phone, not sent yet (offline slice 3) */ local?: boolean;
   /** pressed with a signal, being sent now (22 Nov) */ sending?: boolean }
 interface Preset { id: string; name: string; order: number; time: { kind: 'open' | 'moment' | 'length'; minutes: number | null } }
@@ -386,6 +386,8 @@ function EntryHome() {
         else setToast({ text: why });
         load(); return 'failed';
       }
+      // Ended, but details are still to come (29 Nov): it stays in In progress to be filled in.
+      if (b.needsDetails) setToast({ text: `${label} — ${name(it)} needs details: tap it to fill them in` });
       // The new Home first, then the stand-in goes — unless that Home was the saved copy.
       load().finally(() => { if (lastSaved.current) setSentWait(xs => [...xs, item]); drop(); });
       return 'sent';
@@ -610,6 +612,12 @@ function EntryHome() {
     </li>
   );
 
+  // Ended, details still to come (29 Nov): the end is kept; Fill in opens the record.
+  const unfinishedRow = (it: Item) => row(it,
+    <Link href={`/records/${it.id}`} prefetch={false} className={`${small} select-none !border-amber-500 !text-amber-700 dark:!border-amber-400 dark:!text-amber-300`}>Fill in</Link>,
+    `/records/${it.id}`,
+    `ended ${when({ ...it, start: it.end }, today, true, false).replace(/^(Today|Yesterday|Tomorrow)/, m => m.toLowerCase())} · needs details`);
+
   return (
     <div className="flex flex-1 w-full min-w-0">
     <div className="flex flex-col flex-1 min-w-0 pb-24">
@@ -746,7 +754,7 @@ function EntryHome() {
           <h2 className={heading}>In progress</h2>
           {view.inProgress.length > 0 ? (
             <ul className={card}>
-              {view.inProgress.map(it => row(it,
+              {view.inProgress.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
                 <button onClick={() => endNow(it)} {...endMenu(it)} disabled={busy !== null} className={`${small} select-none`}>End now</button>,
                 `/records/${it.id}`,
                 `since ${when(it, today, true, false).replace(/^(Today|Yesterday|Tomorrow)/, m => m.toLowerCase())}${until(it, today)}`))}
@@ -769,7 +777,7 @@ function EntryHome() {
               <span className="inline-block transition-transform group-open:rotate-90">›</span> Ongoing <span className="normal-case tracking-normal font-normal">({view.ongoing.length})</span>
             </summary>
             <ul className={`${card} mt-2`}>
-              {view.ongoing.map(it => row(it,
+              {view.ongoing.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
                 <button onClick={() => endNow(it)} {...endMenu(it)} disabled={busy !== null} className={`${small} select-none`}>End now</button>,
                 `/records/${it.id}`, `since ${when(it, today, true, false)}${until(it, today)}`))}
             </ul>
