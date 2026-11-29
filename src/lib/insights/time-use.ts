@@ -9,6 +9,9 @@
 //     whatever the Calendar switch says); records whose Relationship is 타인
 //     (someone else's doing, not Hyoje's — 28 Nov); records with no end;
 //     zero-length ones.
+//   • Also left out (29 Nov): every record in the categories 기록 and 기념 — notes and
+//     anniversaries, not time spent (Hyoje keeps doings out of 기록 from now on, e.g.
+//     일식 관찰 under 야외에서 놀기, the old 기록 renamed 일식 발생).
 //   • Also left out (28 Nov): the Hidden activities set in /admin → Calendar
 //     settings (exact activity names; the Calendar's own default when unset).
 //   • Switches (28 Nov): with 수면 off, the time any 수면 record covers is
@@ -27,7 +30,7 @@
 //   • 평일 업무 and 휴일 근무 are BACKGROUND: whenever anything else runs, the
 //     others take that time in full (sharing evenly among themselves) and the
 //     work record gets none. What is left of the work record is "일상 업무".
-//   • 식사 / 음료 / 음주 are split by EVERY cross activity, no exceptions
+//   • 식사 / 음료 / 음주 / 간식 (29 Nov) are split by EVERY cross activity, no exceptions
 //     ("식사 · 업무", "식사 · 평시", "식사 · 여행" … — Hyoje, 28 Nov).
 //   • Times: each record is cut to the period by its own wall clock, then the
 //     pieces are laid on real time (datetime − offset) so records logged in
@@ -41,7 +44,8 @@ import { buildBucketStarts, bucketLabel, type TrendGrain } from '@/lib/insights/
 
 export const BACKGROUND_NAMES = new Set(['평일 업무', '휴일 근무']);
 export const ROUTINE_WORK = '일상 업무';
-const MEAL_WORDS = new Set(['식사', '음료', '음주']);
+const MEAL_WORDS = new Set(['식사', '음료', '음주', '간식']);   // 간식 (식음) since 29 Nov
+const NOT_TIME_CATEGORIES = new Set(['기록', '기념']);          // 29 Nov
 const SLEEP_NAME = '수면';
 const QUIET_DRINK_PLACES = new Set(['집', '회사', '사이트', '2단지']);
 
@@ -89,6 +93,7 @@ export function holds(outer: TimeUseRecord, inner: TimeUseRecord): boolean {
 export function isExcluded(doc: any, hiddenNames: Set<string> = new Set()): boolean {
   const name = String(doc.activity?.name ?? '').trim();
   if (hiddenNames.has(name)) return true;
+  if (NOT_TIME_CATEGORIES.has(String(doc.activity?.category ?? '').trim())) return true;
   if (name.endsWith('(기간)')) return true;
   if (String(doc.activity?.relationship ?? '').trim() === '타인') return true;
   if (name === '음료'
