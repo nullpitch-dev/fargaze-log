@@ -66,16 +66,20 @@ export function presetForm(p: { form: any; time: PresetTime }, now: FormPointVal
  *  the Exchange rates list's rate by the form. `zoneAt` gives the zone code for a time today.
  *  The planned end travels (Hyoje, 10 Nov): the source's, moved to today with the start —
  *  ESOL 수업 copies as 9:30, until 12:00; a commute that never had one copies without.
- *  `fromPlan`: a plan saved before planned ends existed has its plan in End. */
+ *  `fromPlan`: a plan saved before planned ends existed has its plan in End.
+ *  A copy of a FUTURE plan (Hyoje, 29 Nov) keeps the plan's own start date instead of today,
+ *  so a plan copied to a later one starts in its month, not today's; a plan for today or
+ *  overdue copies to today as before. */
 export function copyForm(src: RecordForm, now: FormPointValue, zoneAt?: (date: string, hour: string) => string | null, fromPlan = false): RecordForm {
   const f: RecordForm = JSON.parse(JSON.stringify(src));
   const hour = src.start.hour || '';
-  f.start = { date: now.date, hour, timezone: (hour && zoneAt?.(now.date, hour)) || now.timezone };
+  const day = fromPlan && src.start.date && src.start.date > now.date ? src.start.date : now.date;
+  f.start = { date: day, hour, timezone: (hour && zoneAt?.(day, hour)) || now.timezone };
   f.end = { date: '', hour: '', timezone: '' };
   f.plannedEnd = { date: '', hour: '', timezone: '' };
   const planned = src.plannedEnd?.date || src.plannedEnd?.hour ? src.plannedEnd : fromPlan ? src.end : null;
   if (planned && (planned.date || planned.hour) && src.start.date) {
-    const date = addDays(now.date, daysBetween(src.start.date, planned.date || src.start.date));
+    const date = addDays(day, daysBetween(src.start.date, planned.date || src.start.date));
     f.plannedEnd = { date, hour: planned.hour, timezone: (planned.hour && zoneAt?.(date, planned.hour)) || planned.timezone || f.start.timezone };
   }
   return f;
