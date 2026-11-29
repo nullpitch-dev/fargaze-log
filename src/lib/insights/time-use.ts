@@ -61,6 +61,9 @@ export interface TimeUseSummary {
   days: number;            // totalSeconds / 86 400 (for "per day")
   records: number;         // records that added time
   categories: TimeUseCategory[];
+  /** (29 Nov) seconds per category and per Activity-view line AS IF 수면 and 일상 업무 were both
+   *  on — only to rank the colours, so they stay put when a switch is turned off (Hyoje). */
+  colourSeconds: { categories: Record<string, number>; activities: Record<string, number> };
 }
 
 /** One record, already filtered, as the calculation needs it. */
@@ -168,6 +171,8 @@ export function computeTimeUse(
     let m = share.get(cat); if (!m) { m = new Map(); share.set(cat, m); }
     m.set(name, (m.get(name) ?? 0) + ms);
   };
+  // The same shares as if both switches were on (29 Nov): ranks the colours only.
+  const colourCat: Record<string, number> = {}, colourAct: Record<string, number> = {};
   const running = new Map<number, number>();   // record → how many of its pieces run (1)
   let covered = 0;
   const used = new Set<number>();
@@ -177,6 +182,16 @@ export function computeTimeUse(
     const len = ev.t - prev;
     if (len > 0 && running.size) {
       const active = [...running.keys()];
+      {
+        const front0 = active.filter(i => !records[i].background);
+        const inner0 = front0.filter(i => !front0.some(j => j !== i && holds(records[i], records[j])));
+        const takers0 = inner0.length ? inner0 : front0.length ? front0 : active;
+        for (const i of takers0) {
+          const l = lineOf(records[i]), each = len / takers0.length / 1000;
+          colourCat[l.category] = (colourCat[l.category] ?? 0) + each;
+          colourAct[l.flat] = (colourAct[l.flat] ?? 0) + each;
+        }
+      }
       // 수면 off: the time is taken out of the period, whatever else ran then.
       if (!withSleep && active.some(i => records[i].sleep)) {
         slept += len;
@@ -227,6 +242,7 @@ export function computeTimeUse(
     days: periodSeconds / 86_400,
     records: used.size,
     categories,
+    colourSeconds: { categories: colourCat, activities: colourAct },
   };
 }
 
@@ -275,7 +291,7 @@ export async function computeTimeUseSummary(
   const fromWall = start.getTime();
   const toWall = Math.min(end.getTime() + 1, nowWall);
   if (toWall <= fromWall) {
-    return { from: ymd(fromWall), to: ymd(fromWall), totalSeconds: 0, recordedSeconds: 0, sleepSeconds: 0, workSeconds: 0, days: 0, records: 0, categories: [] };
+    return { from: ymd(fromWall), to: ymd(fromWall), totalSeconds: 0, recordedSeconds: 0, sleepSeconds: 0, workSeconds: 0, days: 0, records: 0, categories: [], colourSeconds: { categories: {}, activities: {} } };
   }
 
   const records = await loadRecords(userId, fromWall, toWall, crossActivities);

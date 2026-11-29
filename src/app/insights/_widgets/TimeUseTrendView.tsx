@@ -14,6 +14,7 @@ import { CssStackedAreaChart, type StackedAreaPoint, type StackedAreaSegmentDef 
 import { Segmented } from '../_components/Segmented';
 import { BUCKET_OPTIONS } from './WeightTrendView';
 import { autoColorMap } from '../_lib/chart-colors';
+import { colourOrder, type ColourSeconds } from '../_lib/time-use-colours';
 import { formatDuration } from '../_lib/format';
 import type { TrendGrain } from '@/lib/insights/trend-window';
 
@@ -27,6 +28,7 @@ export interface TimeUseTrendBucket {
   workSeconds: number;
   days: number;
   categories: { category: string; seconds: number; items: { name: string; seconds: number }[] }[];
+  colourSeconds?: ColourSeconds;
 }
 export interface TimeUseTrend { grain: TrendGrain; buckets: TimeUseTrendBucket[] }
 
@@ -74,7 +76,13 @@ export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChang
   const ranked = [...totals.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   const top = ranked.slice(0, TOP);
   const hasOthers = ranked.length > TOP;
-  const colors = autoColorMap(top, isDark);
+  // Colours ranked as if 수면 and 일상 업무 were both on (29 Nov), over the whole window.
+  const colourTotals: Record<string, number> = {};
+  for (const b of data.buckets) {
+    const m = byActivity ? b.colourSeconds?.activities : b.colourSeconds?.categories;
+    for (const [k, v] of Object.entries(m ?? {})) colourTotals[k] = (colourTotals[k] ?? 0) + (v as number);
+  }
+  const colors = autoColorMap(colourOrder(colourTotals, top), isDark);
 
   const series: StackedAreaSegmentDef[] = [
     ...top.map(k => ({ key: k, label: k, color: colors[k] })),

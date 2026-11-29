@@ -34,6 +34,7 @@ import { Title } from '../_components/charts/bars';
 import { useIsDark } from '../_lib/hooks';
 import { buildParams } from '../_lib/date-helpers';
 import { autoColorMap } from '../_lib/chart-colors';
+import { colourOrder, type ColourSeconds } from '../_lib/time-use-colours';
 import { formatDuration } from '../_lib/format';
 import { Segmented } from '../_components/Segmented';
 import type { WidgetProps, WidgetViewMode } from '../_lib/types';
@@ -50,6 +51,7 @@ interface Summary {
   days: number;
   records?: number;
   categories: Category[];
+  colourSeconds?: ColourSeconds;
 }
 
 const SHOWN_ROWS = 6;
@@ -117,7 +119,8 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
   const [allRows, setAllRows] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
 
-  const colors = autoColorMap(data.categories.map(c => c.category), isDark);
+  // Ranked as if 수면 and 일상 업무 were both on (29 Nov), so a switch doesn't move the colours.
+  const colors = autoColorMap(colourOrder(data.colourSeconds?.categories, data.categories.map(c => c.category)), isDark);
   const unrecorded = Math.max(0, data.totalSeconds - data.recordedSeconds);
   const grey = isDark ? '#3f3f46' : '#e7e5e4';
   const neutral = isDark ? '#52525b' : '#a8a29e';
