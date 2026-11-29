@@ -12,8 +12,8 @@
 //          time out of the period too, so the figures are of waking hours;
 //          일상 업무 on / off — the same for the time only work was running.
 // List     one row per category: hours, % of recorded, per day; tap a category
-//          for its activities; the first 6 lines show, the arrow by the title
-//          unfolds the rest (as Interactions' By activity)
+//          for its activities; 80% | 90% | 100% by the title (Hyoje, 29 Nov; was the first
+//          6 lines + ▾): the top lines that make up that share of the recorded time
 // Records  (29 Nov) a tap on an activity opens its records in a pop-up — how much of the
 //          period each gave that line (less than its length when it overlapped); a tap
 //          on a record opens it in the detail pane, as on Search
@@ -54,7 +54,17 @@ interface Summary {
   colourSeconds?: ColourSeconds;
 }
 
-const SHOWN_ROWS = 6;
+/** How much of the recorded time the list shows (29 Nov): the top lines up to that share. */
+type Share = 80 | 90 | 100;
+const SHARES: [Share, string][] = [[80, '80%'], [90, '90%'], [100, '100%']];
+/** How many of the lines (largest first) it takes to reach `pct` % of their total. */
+export function linesFor(seconds: number[], pct: number): number {
+  if (pct >= 100) return seconds.length;
+  const total = seconds.reduce((t, x) => t + x, 0), goal = total * pct / 100;
+  let sum = 0;
+  for (let i = 0; i < seconds.length; i++) { sum += seconds[i]; if (sum >= goal - 1e-6) return i + 1; }
+  return seconds.length;
+}
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
 /** The viewer's local wall clock, as the API wants it. */
@@ -116,7 +126,7 @@ interface Line { category?: string; name: string; label: string }
 
 function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; isDark: boolean; listBy: ListBy; onPick?: (l: Line) => void }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [allRows, setAllRows] = useState(false);
+  const [shareShown, setShareShown] = useState<Share>(80);
   const [hover, setHover] = useState<string | null>(null);
 
   // Ranked as if 수면 and 일상 업무 were both on (29 Nov), so a switch doesn't move the colours.
@@ -140,13 +150,16 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
 
   const flat = listBy === 'activity' ? flatItems(data.categories) : [];
   const flatMax = Math.max(1, ...flat.map(f => f.seconds));
+  const groupSeconds = listBy === 'activity' ? flat.map(f => f.seconds) : data.categories.map(c => c.seconds);
+  const shownGroups = linesFor(groupSeconds, shareShown);
+  const hiddenGroups = groupSeconds.length - shownGroups;
   const lines = listBy === 'activity'
-    ? flat.map(f => (
+    ? flat.slice(0, shownGroups).map(f => (
         <Row key={f.name} label={f.name} seconds={f.seconds} recorded={data.recordedSeconds}
           days={data.days} frac={f.seconds / flatMax} color={colors[f.category]} isDark={isDark}
           onClick={onPick && (() => onPick({ name: f.name, label: f.name }))} />
       ))
-    : data.categories.flatMap(c => {
+    : data.categories.slice(0, shownGroups).flatMap(c => {
     const isOpen = open.has(c.category);
     return [
       <Row key={c.category} label={`${isOpen ? '▾' : '▸'} ${c.category}`} seconds={c.seconds}
@@ -203,19 +216,17 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
       {data.categories.length > 0 && (
         <div className="flex flex-col gap-1 min-w-0">
           <div className="flex items-center gap-2 pb-0.5">
-            <div className="flex-1 flex items-center gap-1 min-w-0">
+            <div className="shrink-0 whitespace-nowrap">
               <Title>Recorded time</Title>
-              {lines.length > SHOWN_ROWS && (
-                <button type="button" onClick={() => setAllRows(v => !v)}
-                  aria-label={allRows ? 'Show fewer' : 'Show all'}
-                  className="text-[10px] leading-none px-1 rounded text-stone-400 dark:text-zinc-500 hover:bg-stone-100 dark:hover:bg-zinc-800">
-                  {allRows ? '▴' : '▾'}
-                </button>
-              )}
             </div>
+            <Segmented<Share> value={shareShown} onChange={setShareShown} options={SHARES} compact />
+            <span className="flex-1" />
             <span className="w-14 shrink-0 text-right text-[10px] text-stone-400 dark:text-zinc-500">per day</span>
           </div>
-          {lines.slice(0, allRows ? undefined : SHOWN_ROWS)}
+          {lines}
+          {hiddenGroups > 0 && (
+            <p className="text-[10px] text-stone-400 dark:text-zinc-500">+{hiddenGroups} more ({100 - shareShown}% or less)</p>
+          )}
         </div>
       )}
       {data.categories.length === 0 && (
