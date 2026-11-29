@@ -269,6 +269,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const [plannedOpen, setPlannedOpen] = useState(false);
   // What it was when ✎ opened it: ↶ puts it back and closes (Hyoje, 10 Nov).
   const [plannedSnap, setPlannedSnap] = useState<RecordForm['plannedEnd'] | null>(null);
+  // The last start date that looked real (29 Nov): see setPoint.
+  const goodStart = useRef<string | null>(null);
   const [bowelMore, setBowelMore] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const ingredientCache = useRef(new Map<string, string[]>());
@@ -956,8 +958,19 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     // Dates follow the start (Hyoje, 14 Nov): a new start date moves End's and Planned end's
     // dates by the same number of days; a time typed into an End with no date takes the
     // start's date (the next day when that would end before the start, e.g. 23:00 → 1:00).
+    // Typing a date by keyboard (Hyoje, 29 Nov) hands over a date at every key, with years such
+    // as 0002, 0020, 0202 on the way to 2027, and the ends jumped by each of those. So the ends
+    // follow only a real-looking date (1900–2199), measured from the last real-looking start.
     if (which === 'start' && p.date && p.date !== f.start.date) {
-      const shift = f.start.date ? daysBetween(f.start.date, p.date) : null;
+      const real = (d: string) => /^(19|20|21)\d\d-\d\d-\d\d$/.test(d);
+      const from = real(f.start.date) ? f.start.date : goodStart.current;
+      if (!real(p.date)) {
+        if (from) goodStart.current = from;
+        setForm({ ...f, start: { ...f.start, ...p } });
+        return;
+      }
+      goodStart.current = p.date;
+      const shift = from ? daysBetween(from, p.date) : null;
       const follow = (x: RecordForm['end']) =>
         x.date && shift != null ? { ...x, date: addDays(x.date, shift) }
         : !x.date && x.hour ? { ...x, date: p.date! }
