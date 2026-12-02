@@ -32,7 +32,7 @@ import { RepeatField, ScopeDialog, describe, sameSchedule, scheduleOf, type Sche
 import { ChangeTable, type Line, type Plain } from './ChangeTable';
 import { relationshipOf } from '@/lib/records/relationship';
 import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
-import { addMinutes, localNow, zoneCodeFor, type ZoneRow } from '@/lib/entry/time';
+import { addMinutes, localNow, offsetAt, zoneCodeFor, type ZoneRow } from '@/lib/entry/time';
 import { RESETTABLE, resetSection, HOME_CURRENCY, type ResettableSection } from '@/lib/entry/forms';
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
 import { dropOutbox, fetchWithin, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
@@ -183,6 +183,8 @@ const addDays = (date: string, n: number) => {
   return d.toISOString().slice(0, 10);
 };
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400_000);
+/** A date that looks finished (1900–2199): not 0002 on the way to 2027 (29 Nov). */
+const realDate = (d: string) => /^(19|20|21)\d\d-\d\d-\d\d$/.test(d);
 const minutesOf = (hour: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(hour); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
 /** JSON without the page-only portions. */
@@ -271,6 +273,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const [plannedSnap, setPlannedSnap] = useState<RecordForm['plannedEnd'] | null>(null);
   // The last start date that looked real (29 Nov): see setPoint.
   const goodStart = useRef<string | null>(null);
+  // End / Planned end dates the app filled in from a typed time (2 Dec): worked out again
+  // while the time changes. A date chosen by hand, or a loaded record's, is never touched.
+  const autoDate = useRef<{ end: boolean; plannedEnd: boolean }>({ end: false, plannedEnd: false });
   const [bowelMore, setBowelMore] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const ingredientCache = useRef(new Map<string, string[]>());
@@ -961,10 +966,13 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     // Typing a date by keyboard (Hyoje, 29 Nov) hands over a date at every key, with years such
     // as 0002, 0020, 0202 on the way to 2027, and the ends jumped by each of those. So the ends
     // follow only a real-looking date (1900–2199), measured from the last real-looking start.
+    // (2 Dec) A date the app filled in is worked out again at every change of the time: Chrome
+    // hands over 15:02 on the way to 15:22, and against a 15:20 start that made it tomorrow.
+    // (2 Dec) A zone code that can't be right on the new date or time takes its summer / winter
+    // partner (GMT ↔ BST); one that fits is left alone (`fitZone`).
     if (which === 'start' && p.date && p.date !== f.start.date) {
-      const real = (d: string) => /^(19|20|21)\d\d-\d\d-\d\d$/.test(d);
-      const from = real(f.start.date) ? f.start.date : goodStart.current;
-      if (!real(p.date)) {
+      const from = realDate(f.start.date) ? f.start.date : goodStart.current;
+      if (!realDate(p.date)) {
         if (from) goodStart.current = from;
         setForm({ ...f, start: { ...f.start, ...p } });
         return;
@@ -972,25 +980,55 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
       goodStart.current = p.date;
       const shift = from ? daysBetween(from, p.date) : null;
       const follow = (x: RecordForm['end']) =>
-        x.date && shift != null ? { ...x, date: addDays(x.date, shift) }
-        : !x.date && x.hour ? { ...x, date: p.date! }
+        x.date && shift != null ? fitZone({ ...x, date: addDays(x.date, shift) })
+        : !x.date && x.hour ? fitZone({ ...x, date: p.date! })
         : x;
-      setForm({ ...f, start: { ...f.start, ...p }, end: follow(f.end), plannedEnd: follow(f.plannedEnd) });
+      setForm({ ...f, start: fitZone({ ...f.start, ...p }), end: follow(f.end), plannedEnd: follow(f.plannedEnd) });
+      return;
+    }
+    if (which === 'start') {
+      const start = fitZone({ ...f.start, ...p });
+      // A new start time: an end date the app filled in is worked out again.
+      const again = (k: 'end' | 'plannedEnd', x: RecordForm['end']) =>
+        autoDate.current[k] && x.hour && start.date ? fitZone({ ...x, date: endDateFor(start, x.hour) }) : x;
+      setForm({ ...f, start, end: again('end', f.end), plannedEnd: again('plannedEnd', f.plannedEnd) });
       return;
     }
     let q = p;
-    if (which !== 'start' && p.hour && !f[which].date && !p.date && f.start.date) {
-      const before = f.start.hour && minutesOf(p.hour) != null && minutesOf(f.start.hour) != null && minutesOf(p.hour)! < minutesOf(f.start.hour)!;
-      q = { ...q, date: before ? addDays(f.start.date, 1) : f.start.date };
+    if (p.date) autoDate.current[which] = false;           // a date chosen by hand stays
+    else if (p.hour && f.start.date && (!f[which].date || autoDate.current[which])) {
+      q = { ...q, date: endDateFor(f.start, p.hour) };
+      autoDate.current[which] = true;
     }
-    const next = which !== 'start' && !f[which].timezone && f.start.timezone && (q.date || q.hour) ? { ...q, timezone: f.start.timezone } : q;
+    const zoned = !f[which].timezone && f.start.timezone && (q.date || q.hour) ? { ...q, timezone: f.start.timezone } : q;
+    const point = fitZone({ ...f[which], ...zoned });
     // An End typed in takes the planned end away (Hyoje, 24 Nov): it has done its job.
-    if (which === 'end' && (next.date || next.hour) && (f.plannedEnd.date || f.plannedEnd.hour) && !planning) {
-      setForm({ ...f, end: { ...f.end, ...next }, plannedEnd: { date: '', hour: '', timezone: '' } });
+    if (which === 'end' && (point.date || point.hour) && (f.plannedEnd.date || f.plannedEnd.hour) && !planning) {
+      setForm({ ...f, end: point, plannedEnd: { date: '', hour: '', timezone: '' } });
       setPlannedOpen(false);
       return;
     }
-    patch(which, next);
+    setForm({ ...f, [which]: point });
+  };
+  /** An end time's date: the start's, or the next day when it would end before the start. */
+  const endDateFor = (start: RecordForm['start'], hour: string) => {
+    const a = minutesOf(start.hour), b = minutesOf(hour);
+    return start.hour && a != null && b != null && b < a ? addDays(start.date, 1) : start.date;
+  };
+  /** (2 Dec) Summer time: a point whose zone code can't be right on its date and time (GMT on
+   *  a July day in London) takes the code of the same place that is (BST). A code that fits —
+   *  either of the two in the hour the clocks go back — is kept. Codes are as in Zones. */
+  const fitZone = (x: RecordForm['start']): RecordForm['start'] => {
+    const zones = entryOpts?.zones;
+    const row = zones?.find(z => z.code === x.timezone);
+    if (!zones || !row?.ianaTimezone || !realDate(x.date)) return x;
+    const hour = minutesOf(x.hour) != null ? x.hour : '12:00';
+    const [y, mo, d] = x.date.split('-').map(Number), [h, mi] = hour.split(':').map(Number);
+    let fits = true;
+    try { fits = offsetAt(row.ianaTimezone, Date.UTC(y, mo - 1, d, h, mi) - row.offsetUTC * 3_600_000) === row.offsetUTC; } catch { return x; }
+    if (fits) return x;
+    const code = zoneCodeFor(row.ianaTimezone, x.date, hour, zones);
+    return code ? { ...x, timezone: code } : x;
   };
   const clearPlanned = () => { patch('plannedEnd', { date: '', hour: '', timezone: '' }); setPlannedOpen(false); };
   const openPlanned = () => { setPlannedSnap({ ...f.plannedEnd }); setPlannedOpen(true); };
