@@ -36,6 +36,16 @@ export function offsetAtLocal(iana: string, date: string, hour: string): number 
   return offsetAt(iana, naive - first * 3_600_000);
 }
 
+/** (2 Dec) Whether a zone code's offset is the real one in its place at a local date and time
+ *  (GMT fits London in winter, BST in summer; in the hour the clocks go back, both fit).
+ *  A time that isn't H:mm is read as 12:00. */
+export function zoneFits(iana: string, date: string, hour: string, offset: number): boolean {
+  const [y, mo, d] = date.split('-').map(Number);
+  const m = /^(\d{1,2}):(\d{2})/.exec(hour || '');
+  const [h, mi] = m ? [Number(m[1]), Number(m[2])] : [12, 0];
+  return offsetAt(iana, Date.UTC(y, mo - 1, d, h, mi) - offset * 3_600_000) === offset;
+}
+
 /** The zone code for an IANA zone on a day: the list row with that zone and that day's offset. */
 export function zoneCodeFor(iana: string, date: string, hour: string, zones: ZoneRow[]): string | null {
   const off = offsetAtLocal(iana, date, hour);

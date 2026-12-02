@@ -32,7 +32,7 @@ import { RepeatField, ScopeDialog, describe, sameSchedule, scheduleOf, type Sche
 import { ChangeTable, type Line, type Plain } from './ChangeTable';
 import { relationshipOf } from '@/lib/records/relationship';
 import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
-import { addMinutes, localNow, offsetAt, zoneCodeFor, type ZoneRow } from '@/lib/entry/time';
+import { addMinutes, localNow, zoneCodeFor, zoneFits, type ZoneRow } from '@/lib/entry/time';
 import { RESETTABLE, resetSection, HOME_CURRENCY, type ResettableSection } from '@/lib/entry/forms';
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
 import { dropOutbox, fetchWithin, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
@@ -1023,10 +1023,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     const row = zones?.find(z => z.code === x.timezone);
     if (!zones || !row?.ianaTimezone || !realDate(x.date)) return x;
     const hour = minutesOf(x.hour) != null ? x.hour : '12:00';
-    const [y, mo, d] = x.date.split('-').map(Number), [h, mi] = hour.split(':').map(Number);
-    let fits = true;
-    try { fits = offsetAt(row.ianaTimezone, Date.UTC(y, mo - 1, d, h, mi) - row.offsetUTC * 3_600_000) === row.offsetUTC; } catch { return x; }
-    if (fits) return x;
+    try { if (zoneFits(row.ianaTimezone, x.date, hour, row.offsetUTC)) return x; } catch { return x; }
     const code = zoneCodeFor(row.ianaTimezone, x.date, hour, zones);
     return code ? { ...x, timezone: code } : x;
   };

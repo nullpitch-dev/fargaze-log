@@ -10,6 +10,7 @@
 // works out what the sheet calculates: the category from the activity, weekdays,
 // offsets, all-day and the duration. Empty lists are [] (the database's array default).
 
+import { zoneCodeFor, zoneFits } from '@/lib/entry/time';
 import { tidyPlace } from '../places/details';
 import { relationshipOf } from './relationship';
 import { computeTotalSeconds, weekdayOf } from '../migration/transform';
@@ -58,7 +59,7 @@ export interface FormContext {
   /** activity name → category (names are unique across categories) */
   activityCategory: Map<string, string>;
   /** zone code → the list's offset. Each code has one offset: GMT and BST are separate codes. */
-  zones: Map<string, { offset: number }>;
+  zones: Map<string, { offset: number; iana?: string }>;
   /** Until cutover the sheet is the truth, so text must survive its comma lists. */
   sheetIsTruth: boolean;
 }
@@ -244,6 +245,13 @@ export function buildRecord(form: RecordForm, base: any | null, ctx: FormContext
       const z = ctx.zones.get(zone);
       if (!z) msgs.push(`${label} time zone '${zone}' is not in Time zones (/admin/timezone)`);
       else offset = z.offset;
+      // (2 Dec) A code that isn't the real time there on that day (BST on 2 Dec in London):
+      // a warning, not a refusal (Hyoje). Only on a point the form changed.
+      if (z?.iana && !unchanged && !zoneFits(z.iana, date, hour ?? '', z.offset)) {
+        const rows = [...ctx.zones].map(([code, x]) => ({ code, offsetUTC: x.offset, ianaTimezone: x.iana ?? '' }));
+        const right = zoneCodeFor(z.iana, date, hour ?? '12:00', rows);
+        warnings.push(`${label} zone ${zone} is wrong for ${date}${right && right !== zone ? ` (${z.iana} uses ${right} then)` : ''}`);
+      }
     }
 
     return done({ timezone: str(zone), datetime, year: d.y, month: d.m, day: d.d, weekday: weekdayOf(d.y, d.m, d.d), hour, timezoneOffset: offset, _ms: localMs });

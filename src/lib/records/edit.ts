@@ -51,11 +51,11 @@ const fail = (status: number, error: string, problems?: string[]): Fail => ({ ok
 export async function loadFormContext(userId: string): Promise<FormContext> {
   const [acts, zones] = await Promise.all([
     ActivityMaster.find({ userId }).select('name category').lean(),
-    TimezoneMaster.find({ userId }).select('code offsetUTC').lean(),
+    TimezoneMaster.find({ userId }).select('code offsetUTC ianaTimezone').lean(),
   ]);
   return {
     activityCategory: new Map((acts as any[]).map(a => [a.name, a.category])),
-    zones: new Map((zones as any[]).map(z => [z.code, { offset: z.offsetUTC }])),
+    zones: new Map((zones as any[]).map(z => [z.code, { offset: z.offsetUTC, iana: z.ianaTimezone || undefined }])),
     sheetIsTruth: SHEET_IS_TRUTH,
   };
 }
