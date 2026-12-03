@@ -71,6 +71,16 @@ const keepable = res => res && res.ok && !res.redirected && res.type === 'basic'
 // only WEAK_WAIT; any answer from the network clears it.
 const WEAK_FOR = 60000, WEAK_WAIT = 400;
 let weakUntil = 0;
+/** The network's answer, or an error once `limit` ms pass first (then the signal counts as
+ *  weak for WEAK_FOR). (3 Dec) The timer is cleared when the answer comes: it used to fire
+ *  anyway, 3.5 s after every answer, and set "weak" for a minute — so on good wifi Today's
+ *  reload after End now got 0.4 s, lost, and showed the saved copy ("On phone") for a moment. */
+async function within(net, limit) {
+  let timer;
+  const slow = new Promise((_, no) => { timer = setTimeout(() => { weakUntil = Date.now() + WEAK_FOR; no(new Error('slow')); }, limit); });
+  try { return await Promise.race([net, slow]); }
+  finally { clearTimeout(timer); }
+}
 
 async function networkFirst(event, cacheName, key, wait, nothing) {
   const cache = await caches.open(cacheName);
@@ -88,10 +98,7 @@ async function networkFirst(event, cacheName, key, wait, nothing) {
   const limit = self.navigator.onLine === false ? 0 : Date.now() < weakUntil ? Math.min(wait, WEAK_WAIT) : wait;
   try {
     if (fresh) return await net;
-    return await Promise.race([
-      net,
-      new Promise((_, no) => setTimeout(() => { weakUntil = Date.now() + WEAK_FOR; no(new Error('slow')); }, limit)),
-    ]);
+    return await within(net, limit);
   } catch (e) {
     const hit = await saved();
     if (hit) return fromCache(hit);
@@ -106,10 +113,7 @@ async function rscWithin(event) {
   net.catch(() => { weakUntil = Date.now() + WEAK_FOR; });
   const limit = self.navigator.onLine === false ? 0 : Date.now() < weakUntil ? WEAK_WAIT : PAGE_WAIT;
   try {
-    return await Promise.race([
-      net,
-      new Promise((_, no) => setTimeout(() => { weakUntil = Date.now() + WEAK_FOR; no(new Error('slow')); }, limit)),
-    ]);
+    return await within(net, limit);
   } catch {
     return Response.error();
   }
