@@ -14,7 +14,7 @@ export interface OutboxItem {
   id: string;               // the phone's ID for the record / plan / stamp
   kind: OutboxKind;
   url: string;
-  method: 'POST';
+  method: 'POST' | 'PUT';   // PUT: a change to something already sent (a stamp's note / end, 3 Dec)
   body: any;
   label: string;            // what Home shows
   when: string;             // its start, "2026-11-11 9:30"

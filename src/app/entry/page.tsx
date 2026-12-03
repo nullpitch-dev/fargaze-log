@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { localNow, zoneCodeFor, type ZoneRow } from '@/lib/entry/time';
 import { DetailPanel, formatDuration, type LogEntry } from '@/app/_components/LogDetailPanel';
 import { ActionSheet, useLongPress, type SheetAction } from './_components/LongPress';
-import { dropOutbox, fetchWithin, flushOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
+import { dropOutbox, fetchWithin, flushOutbox, getOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
 import { newEntryId } from '@/lib/entry/forms';
 
 interface Point { date: string; hour: string; timezone: string }
@@ -454,21 +454,24 @@ function EntryHome() {
   // An all-day plan (Hyoje, 29 Nov): Done makes it an all-day record on its own day.
   const doneAllDay = (it: Item) => confirm(it, 'done', 'Done', { text: `${it.activity} done (all day)` });
   // Stamps.
+  // (3 Dec) The phone makes the stamp's ID before the first try, and the phone copy keeps it:
+  // with a weak signal the first try can reach the server and still run out of time here, and
+  // a new ID then made a second stamp (two "Stamp · since 16:42"). The server returns the
+  // stamp it already has for an ID it has seen.
   /** A stamp saved on the phone (no signal): sent later under its own ID. */
-  function stampLocal(start: Point) {
-    const id = newEntryId();
+  function stampLocal(start: Point, id: string) {
     putOutbox({ id, kind: 'stamp', url: '/api/entry/stamps', method: 'POST', body: { id, start, note: '' }, label: 'Stamp', when: `${start.date} ${start.hour}` });
     setNoteFor(id); setNoteText('');
     setToast({ text: `Stamped ${start.hour} on the phone`, undo: async () => { dropOutbox(id); return null; } });
   }
   async function stamp() {
-    const start = nowPoint();
-    if (outboxOn() && navigator.onLine === false) { stampLocal(start); return; }
+    const start = nowPoint(), id = newEntryId();
+    if (outboxOn() && navigator.onLine === false) { stampLocal(start, id); return; }
     setBusy('stamp');
     try {
       let r: { ok: boolean; b: any };
-      try { r = await call('/api/entry/stamps', 'POST', { start }); }
-      catch (e) { if (outboxOn() && isNoSignal(e)) { stampLocal(start); return; } throw e; }
+      try { r = await call('/api/entry/stamps', 'POST', { start, id }); }
+      catch (e) { if (outboxOn() && isNoSignal(e)) { stampLocal(start, id); return; } throw e; }
       if (!r.ok) { setToast({ text: r.b.error ?? 'Stamp failed' }); return; }
       const s: Stamp = r.b.stamp;
       setData(d => d ? { ...d, stamps: [s, ...(d.stamps ?? [])] } : d);
@@ -476,21 +479,46 @@ function EntryHome() {
       setToast({ text: `Stamped ${s.start.hour}`, undo: async () => { const x = await call(`/api/entry/stamps/${s.id}`, 'DELETE'); return x.ok ? null : x.b.error ?? 'Undo failed'; } });
     } finally { setBusy(null); }
   }
+  // (3 Dec) A note or an End on a stamp. Whether the stamp is still on the phone is asked at
+  // the moment of saving, not from the list the note box was opened from: the phone copy is
+  // sent within seconds of the stamp, and a note written into a copy already sent was lost.
+  // A change the server can't be reached for waits on the phone as its own PUT (shown on the
+  // stamp meanwhile), instead of showing for now and being gone after the next reload.
+  async function changeStamp(s: Stamp, change: { note?: string; end?: Point }, done: string) {
+    const kept = getOutbox(s.id);
+    if (kept && kept.state === 'waiting' && kept.kind === 'stamp') {
+      updateOutbox(s.id, x => ({ ...x, body: { ...x.body, ...change } }));
+      if (done) setToast({ text: `${done} (on the phone)` });
+      return;
+    }
+    setData(d => d ? { ...d, stamps: d.stamps.map(x => x.id === s.id ? { ...x, ...change } : x) } : d);
+    const queue = () => {
+      const key = `${change.end ? 'end' : 'note'}-${s.id}`;
+      const prev = getOutbox(key);
+      putOutbox({ id: key, kind: 'action', url: `/api/entry/stamps/${s.id}`, method: 'PUT', body: { ...(prev?.body ?? {}), ...change },
+        label: change.end ? 'Stamp ended' : `Stamp note: ${change.note || '(none)'}`, when: `${s.start.date} ${s.start.hour}` });
+      setToast({ text: `${done || 'Note saved'} (on the phone)` });
+    };
+    try {
+      const r = await call(`/api/entry/stamps/${s.id}`, 'PUT', change);
+      if (!r.ok) { setToast({ text: r.b.error ?? 'Could not save it' }); await load(); return; }
+      if (done) setToast({ text: done });
+    } catch (e) {
+      if (outboxOn() && isNoSignal(e)) { queue(); return; }
+      setToast({ text: isNoSignal(e) ? NO_SIGNAL : String((e as any)?.message ?? e) });
+      await load();
+    }
+  }
   async function saveNote(s: Stamp) {
     setNoteFor(null);
     const text = noteText.trim();
     if (text === s.note) return;
-    if (s.local) { updateOutbox(s.id, x => ({ ...x, body: { ...x.body, note: text } })); return; }
-    setData(d => d ? { ...d, stamps: d.stamps.map(x => x.id === s.id ? { ...x, note: text } : x) } : d);
-    const r = await call(`/api/entry/stamps/${s.id}`, 'PUT', { note: text });
-    if (!r.ok) { setToast({ text: r.b.error ?? 'Could not save the note' }); await load(); }
+    await changeStamp(s, { note: text }, '');
   }
-  const endStamp = (s: Stamp) => s.local
-    ? (updateOutbox(s.id, x => ({ ...x, body: { ...x.body, end: nowPoint() } })), setToast({ text: 'Stamp ended (on the phone)' }))
-    : act(`e${s.id}`, () => call(`/api/entry/stamps/${s.id}`, 'PUT', { end: nowPoint() }), { text: 'Stamp ended' });
-  const deleteStamp = (s: Stamp) => s.local
+  const endStamp = (s: Stamp) => changeStamp(s, { end: nowPoint() }, 'Stamp ended');
+  const deleteStamp = (s: Stamp) => getOutbox(s.id)?.kind === 'stamp'
     ? (() => { const keep = listOutbox().find(x => x.id === s.id); dropOutbox(s.id); setToast({ text: 'Stamp deleted', undo: async () => { if (keep) putOutbox(keep); return null; } }); })()
-    : act(`x${s.id}`, () => call(`/api/entry/stamps/${s.id}`, 'DELETE'), b => ({
+    : act(`x${s.id}`, () => call(`/api/entry/stamps/${s.id}`, 'DELETE'), b => (dropOutbox(`note-${s.id}`), dropOutbox(`end-${s.id}`), {
     text: 'Stamp deleted',
     undo: async () => { const x = await call('/api/entry/stamps', 'POST', { restore: b.stamp }); return x.ok ? null : x.b.error ?? 'Undo failed'; },
   }));
@@ -544,9 +572,14 @@ function EntryHome() {
   // Offline (#71 step 3): stamps still on the phone first; a stamp a waiting entry was made
   // from is used already.
   const usedStamps = new Set(outbox.filter(x => x.kind === 'entry' && x.body?.stampId).map(x => x.body.stampId));
+  // A note / End waiting to be sent (3 Dec) shows on its stamp.
+  const waitingChange = (st: Stamp): Stamp => {
+    const ch = outbox.filter(x => x.kind === 'action' && x.method === 'PUT' && x.url === `/api/entry/stamps/${st.id}`);
+    return ch.length ? ch.reduce((a, x) => ({ ...a, ...x.body, local: true }), st) : st;
+  };
   const stamps: Stamp[] = [
     ...outbox.filter(x => x.kind === 'stamp').map(x => ({ id: x.id, note: x.body.note ?? '', start: x.body.start, end: x.body.end ?? { date: '', hour: '', timezone: '' }, updatedAt: '', local: true })).reverse(),
-    ...(data.stamps ?? []),
+    ...(data.stamps ?? []).filter(st => !outbox.some(x => x.kind === 'stamp' && x.id === st.id)).map(waitingChange),
   ].filter(st => !usedStamps.has(st.id));
   const waiting = outbox.filter(x => x.kind === 'entry' || x.kind === 'action');
   const view = withOutbox(data, [...outbox, ...pending, ...sentWait], new Set(pending.map(x => x.id)));
