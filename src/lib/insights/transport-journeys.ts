@@ -10,7 +10,10 @@
 // journey's last leg — so the journey takes the last leg's ReturnType.
 
 export const JOIN_GAP_MIN = 30;
-export const HOME = '집';
+/** Hyoje's home label, for his own scripts (scripts/*). The app takes names.home. */
+import { DEFAULT_NAMES, type Names } from '@/lib/names/names';
+
+export const HOME = DEFAULT_NAMES.home;
 
 export interface Person {
   name: string;
@@ -52,20 +55,20 @@ export interface Journey {
   durationMin: number;      // first start → last end, transfer waits included
 }
 
-export function canJoin(a: Leg, b: Leg): boolean {
+export function canJoin(a: Leg, b: Leg, home: string): boolean {
   const gapMin = (b.startAt - a.endAt) / 60000;
   return gapMin >= 0 && gapMin <= JOIN_GAP_MIN
     && a.to !== '' && a.to === b.from
     && a.purpose === b.purpose
-    && a.to !== HOME;
+    && a.to !== home;
 }
 
 /** Legs must be sorted by startAt. */
-export function buildJourneys(legs: Leg[]): Journey[] {
+export function buildJourneys(legs: Leg[], home: string): Journey[] {
   const groups: Leg[][] = [];
   for (const leg of legs) {
     const cur = groups[groups.length - 1];
-    if (cur && canJoin(cur[cur.length - 1], leg)) cur.push(leg);
+    if (cur && canJoin(cur[cur.length - 1], leg, home)) cur.push(leg);
     else groups.push([leg]);
   }
   return groups.map(g => {
@@ -100,7 +103,7 @@ export function trueInstant(dt: Date | undefined, offsetHours: number | undefine
 }
 
 /** Raw 이동 documents → legs sorted by start. Rows without start or end are dropped. */
-export function legsFromDocs(docs: any[]): Leg[] {
+export function legsFromDocs(docs: any[], names: Pick<Names, 'placeholderPerson'>): Leg[] {
   return docs
     .filter(d => d.start?.datetime && d.end?.datetime)
     .map(d => ({
@@ -120,7 +123,7 @@ export function legsFromDocs(docs: any[]): Leg[] {
       crossActivity: s(d.activity?.crossActivity),
       people: (d.people ?? [])
         .map((p: any) => ({ name: s(p.target), category: s(p.category) || '기타' }))
-        .filter((p: Person) => p.name && p.name !== '등'),
+        .filter((p: Person) => p.name && p.name !== names.placeholderPerson),
       km: null,
     }))
     .sort((a, b) => a.startAt - b.startAt);

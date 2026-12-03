@@ -29,6 +29,8 @@
 
 import Log from '@/models/Log';
 import BowelScore from '@/models/BowelScore';
+import type { Names } from '@/lib/names/names';
+import { loadNames } from '@/lib/names/names-db';
 import {
   type TrendGrain, ymd, fromYMD, buildBucketStarts, bucketDayCount, bucketLabel,
 } from './trend-window';
@@ -38,7 +40,6 @@ export const BAD_DAY_BELOW = -3;
 
 // The three mutually exclusive "how it went" values. Every other characteristic
 // is an "other sign" — not exclusive, so it is listed, never put in a pie.
-export const HOW_IT_WENT = ['편하게', '급하게', '힘들게'] as const;
 export const HOW_NOT_RECORDED = 'Not recorded';
 
 const GAP_SCORES = [-1, -3, -5, -7];          // 1st..4th empty day
@@ -193,10 +194,11 @@ export async function computeBowelSummary(
   periodStart: Date,
   periodEnd: Date,
 ): Promise<BowelSummary> {
+  const names = await loadNames(userId);
   const [scoreRows, docs] = await Promise.all([
     BowelScore.find({ userId }).lean(),
     Log.find(
-      { userId, 'activity.category': '생리', 'activity.name': '대변' },
+      { userId, 'activity.category': names.bowel.category, 'activity.name': names.bowel.name },
       { start: 1, bowel: 1, 'duration.totalSeconds': 1 },
     ).lean(),
   ]);
@@ -204,7 +206,7 @@ export async function computeBowelSummary(
   if (!scores.quality.size) {
     throw new Error('bowel_score is empty. Run `npm run migrate-bowel` first.');
   }
-  return buildBowelSummary(docs as any[], scores, utcDateStr(periodStart), utcDateStr(periodEnd), localToday());
+  return buildBowelSummary(docs as any[], scores, utcDateStr(periodStart), utcDateStr(periodEnd), localToday(), names);
 }
 
 // Pure: every rule lives here, so it can be run against an export without a database.
@@ -215,7 +217,9 @@ export function buildBowelSummary(
   startStr: string,
   rawEnd: string,
   today: string,
+  names: Names,
 ): BowelSummary {
+  const HOW_IT_WENT = names.bowelHow;   // how it went, easiest first
   const yesterday = addDays(today, -1);
   const endStr    = rawEnd < yesterday ? rawEnd : yesterday;
   const dates     = endStr < startStr ? [] : eachDate(startStr, endStr);
@@ -324,10 +328,10 @@ export function buildBowelSummary(
   const howAcc = new Map<string, number>();
   const signAcc = new Map<string, number>();
   for (const m of charMvs) {
-    const how = m.characteristics.find(c => (HOW_IT_WENT as readonly string[]).includes(c)) ?? HOW_NOT_RECORDED;
+    const how = m.characteristics.find(c => HOW_IT_WENT.includes(c)) ?? HOW_NOT_RECORDED;
     howAcc.set(how, (howAcc.get(how) ?? 0) + 1);
     for (const c of new Set(m.characteristics)) {
-      if ((HOW_IT_WENT as readonly string[]).includes(c)) continue;
+      if (HOW_IT_WENT.includes(c)) continue;
       signAcc.set(c, (signAcc.get(c) ?? 0) + 1);
     }
   }
@@ -407,7 +411,6 @@ export const TREND_SIGN_OTHER = 'Other';
 // Quality bands, bottom → top: hard → normal → loose. An ordinal scale, so the
 // view keeps this order rather than sorting by size. A value not listed here
 // (new in the Bowel sheet) is appended after 설사 rather than dropped.
-export const QUALITY_ORDER = ['토끼똥', '딱딱함', '푸석함', '가늠', '좋음', '보통', '무름', '묽음', '설사'] as const;
 
 export interface BowelTrendBucket {
   label:        string;
@@ -452,10 +455,11 @@ export async function computeBowelTrend(
   windowStart: Date,
   windowEnd: Date,
 ): Promise<BowelTrend> {
+  const names = await loadNames(userId);
   const [scoreRows, docs] = await Promise.all([
     BowelScore.find({ userId }).lean(),
     Log.find(
-      { userId, 'activity.category': '생리', 'activity.name': '대변' },
+      { userId, 'activity.category': names.bowel.category, 'activity.name': names.bowel.name },
       { start: 1, bowel: 1, 'duration.totalSeconds': 1 },
     ).lean(),
   ]);
@@ -463,7 +467,7 @@ export async function computeBowelTrend(
   if (!scores.quality.size) {
     throw new Error('bowel_score is empty. Run `npm run migrate-bowel` first.');
   }
-  return buildBowelTrend(docs as any[], scores, grain, ymd(windowStart), ymd(windowEnd), localToday());
+  return buildBowelTrend(docs as any[], scores, grain, ymd(windowStart), ymd(windowEnd), localToday(), names);
 }
 
 // Pure, like buildBowelSummary: runs against an export without a database.
@@ -474,18 +478,19 @@ export function buildBowelTrend(
   startStr: string,
   endStr: string,
   today: string,
+  names: Names,
 ): BowelTrend {
   const toDate = (s: string) => { const [y, m, d] = s.split('-').map(Number); return fromYMD(y, m, d); };
   const ws = toDate(startStr);
   const we = toDate(endStr);
 
   // Other signs bands: fixed over the whole window
-  const whole = buildBowelSummary(docs, scores, startStr, endStr, today);
+  const whole = buildBowelSummary(docs, scores, startStr, endStr, today, names);
   const topSigns = whole.otherSigns.rows.slice(0, TREND_SIGN_TOP).map(r => r.value);
   const hasOther = whole.otherSigns.rows.length > TREND_SIGN_TOP;
   const signKeys = hasOther ? [...topSigns, TREND_SIGN_OTHER] : topSigns;
 
-  const qualityOrder: string[] = [...QUALITY_ORDER];
+  const qualityOrder: string[] = [...names.bowelQuality];
   for (const q of whole.quality) if (!qualityOrder.includes(q.value)) qualityOrder.push(q.value);
 
   const buckets: BowelTrendBucket[] = buildBucketStarts(grain, ws, we).map(bs => {
@@ -494,7 +499,7 @@ export function buildBowelTrend(
     else if (grain === 'month') { be.setUTCMonth(be.getUTCMonth() + 1); be.setUTCDate(be.getUTCDate() - 1); }
     const bEnd = be > we ? we : be;
 
-    const s = buildBowelSummary(docs, scores, ymd(bs), ymd(bEnd), today);
+    const s = buildBowelSummary(docs, scores, ymd(bs), ymd(bEnd), today, names);
 
     let worst: { date: string; score: number } | null = null;
     for (const d of s.days) {

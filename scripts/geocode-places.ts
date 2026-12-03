@@ -32,6 +32,7 @@ import { legsFromDocs, HOME } from '../src/lib/insights/transport-journeys';
 import { resolveFavoritePlace } from '../src/lib/migration/favoritePlace';
 import { buildPlaceCoords, sheetNames } from '../src/lib/migration/placeCoord';
 
+import { DEFAULT_NAMES } from '../src/lib/names/names';
 const USER = 'hyoje';
 const MIN_USES = Number(process.argv[2] ?? 3);
 const EMAIL = process.env.NOMINATIM_EMAIL;
@@ -180,7 +181,7 @@ async function main() {
   type Use = { n: number; tz: Map<string, number>; home: Map<string, number> };
   const uses = new Map<string, Use>();
   const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
-  for (const l of legsFromDocs(docs)) {
+  for (const l of legsFromDocs(docs, DEFAULT_NAMES)) {
     for (const [raw, tz, at] of [[l.from, l.startTz, l.startAt], [l.to, l.endTz, l.endAt]] as const) {
       if (!raw) continue;
       const name = labels.has(raw) ? resolveFavoritePlace(fav as any, raw, new Date(at)) : raw;

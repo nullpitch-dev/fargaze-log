@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import * as dotenv from 'dotenv';
 import { buildJourneys, legsFromDocs, Leg, HOME } from '../src/lib/insights/transport-journeys';
 
+import { DEFAULT_NAMES } from '../src/lib/names/names';
 dotenv.config({ path: '.env.local' });
 
 type Rec = {
@@ -146,8 +147,8 @@ async function main() {
 
   // ════ PART C — journeys preview ════════════════════════════════════════════
   console.log('\n════════ PART C — journeys preview (30-min rule) ════════');
-  const legs: Leg[] = legsFromDocs(recs);
-  const journeys = buildJourneys(legs);
+  const legs: Leg[] = legsFromDocs(recs, DEFAULT_NAMES);
+  const journeys = buildJourneys(legs, HOME);
   const multi = journeys.filter(j => j.legs.length > 1);
   console.log(`  ${legs.length} legs → ${journeys.length} journeys (${multi.length} with 2+ legs; longest ${Math.max(...journeys.map(j => j.legs.length))} legs)`);
   const legHist = new Map<number, number>();

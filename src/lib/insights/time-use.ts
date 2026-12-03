@@ -42,12 +42,12 @@ import CalendarSettings from '@/models/CalendarSettings';
 import { placeOf } from '@/lib/calendar/quietRows';
 import { buildBucketStarts, bucketLabel, type TrendGrain } from '@/lib/insights/trend-window';
 
-export const BACKGROUND_NAMES = new Set(['평일 업무', '휴일 근무']);
-export const ROUTINE_WORK = '일상 업무';
-const MEAL_WORDS = new Set(['식사', '음료', '음주', '간식']);   // 간식 (식음) since 29 Nov
-const NOT_TIME_CATEGORIES = new Set(['기록', '기념']);          // 29 Nov
-const SLEEP_NAME = '수면';
-const QUIET_DRINK_PLACES = new Set(['집', '회사', '사이트', '2단지']);
+import type { Names } from '@/lib/names/names';
+import { loadNames } from '@/lib/names/names-db';
+// The names it looks for are the user's (names.ts, 2 Dec): background work (평일 업무, 휴일 근무)
+// and its routine-work line (일상 업무), the meal words split by cross activity (식사, 음료,
+// 음주, 간식 — 간식 since 29 Nov), the categories that aren't time (기록, 기념, 29 Nov), sleep,
+// the period suffix, someone else's doing (타인) and a drink alone at a quiet place.
 
 export interface TimeUseItem { name: string; seconds: number }
 export interface TimeUseCategory { category: string; seconds: number; items: TimeUseItem[] }
@@ -70,6 +70,8 @@ export interface TimeUseSummary {
 export interface TimeUseRecord {
   category: string;
   name: string;
+  /** (2 Dec) the line it gives time to: its name, or the routine-work name when background */
+  line: string;
   background: boolean;
   sleep: boolean;
   /** naive wall clock, ms (datetime as stored) */
@@ -93,27 +95,28 @@ export function holds(outer: TimeUseRecord, inner: TimeUseRecord): boolean {
 
 // ── Labels and exclusions ───────────────────────────────────────────────────
 
-export function isExcluded(doc: any, hiddenNames: Set<string> = new Set()): boolean {
+export function isExcluded(doc: any, names: Names, hiddenNames: Set<string> = new Set()): boolean {
   const name = String(doc.activity?.name ?? '').trim();
+  const relationship = String(doc.activity?.relationship ?? '').trim();
   if (hiddenNames.has(name)) return true;
-  if (NOT_TIME_CATEGORIES.has(String(doc.activity?.category ?? '').trim())) return true;
-  if (name.endsWith('(기간)')) return true;
-  if (String(doc.activity?.relationship ?? '').trim() === '타인') return true;
-  if (name === '음료'
-    && String(doc.activity?.relationship ?? '').trim() === '혼자'
-    && QUIET_DRINK_PLACES.has(placeOf(doc.location?.activity))) return true;
+  if (names.notTimeCategories.includes(String(doc.activity?.category ?? '').trim())) return true;
+  if (names.periodSuffix && name.endsWith(names.periodSuffix)) return true;
+  if (relationship === names.relationship.others) return true;
+  if (name === names.quietDrink
+    && relationship === names.relationship.alone
+    && names.quietPlaces.includes(placeOf(doc.location?.activity))) return true;
   return false;
 }
 
-export function categoryLabel(doc: any): string {
+export function categoryLabel(doc: any, names: Names): string {
   const category = String(doc.activity?.category ?? '').trim() || '기타';
   const name = String(doc.activity?.name ?? '').trim();
-  if (!MEAL_WORDS.has(category) && !MEAL_WORDS.has(name)) return category;
-  const cross = String(doc.activity?.crossActivity ?? '').trim() || '평시';
+  if (!names.mealWords.includes(category) && !names.mealWords.includes(name)) return category;
+  const cross = String(doc.activity?.crossActivity ?? '').trim() || names.defaultCross;
   return `${category} · ${cross}`;
 }
 
-export function toRecord(doc: any): TimeUseRecord | null {
+export function toRecord(doc: any, names: Names): TimeUseRecord | null {
   const s = doc.start?.datetime, e = doc.end?.datetime;
   if (!s || !e) return null;
   const startWall = new Date(s).getTime(), endWall = new Date(e).getTime();
@@ -123,10 +126,12 @@ export function toRecord(doc: any): TimeUseRecord | null {
   const point = (p: any) => ({ date: p?.year ? `${p.year}-${pad(p.month)}-${pad(p.day)}` : '', hour: String(p?.hour ?? '') });
   return {
     ref: doc._id ? { id: String(doc._id), title: String(doc.activity?.title ?? '').trim(), place: String(doc.location?.activity ?? '').trim(), start: point(doc.start), end: point(doc.end) } : undefined,
-    category: categoryLabel(doc),
+    category: categoryLabel(doc, names),
     name,
-    background: BACKGROUND_NAMES.has(name),
-    sleep: name === SLEEP_NAME || String(doc.activity?.category ?? '').trim() === SLEEP_NAME,
+    line: names.backgroundWork.includes(name) ? names.routineWork : name,
+    background: names.backgroundWork.includes(name),
+    // as before 2 Dec: the sleep NAME, as an activity or as a category
+    sleep: name === names.sleep.name || String(doc.activity?.category ?? '').trim() === names.sleep.name,
     startWall, endWall,
     startOffset: Number(doc.start?.timezoneOffset) || 0,
     endOffset: Number(doc.end?.timezoneOffset ?? doc.start?.timezoneOffset) || 0,
@@ -216,7 +221,7 @@ export function computeTimeUse(
       const each = len / takers.length;
       for (const i of takers) {
         const rec = records[i];
-        give(rec.category, rec.background ? ROUTINE_WORK : rec.name, each);
+        give(rec.category, rec.line, each);
         onGive?.(i, each);
         used.add(i);
       }
@@ -275,7 +280,8 @@ async function loadRecords(
   const settings = await CalendarSettings.findOne({ userId }, { hiddenNames: 1 }).lean() as any;
   const hidden = new Set<string>(settings?.hiddenNames ?? ['정식 운동', '약식 운동']);
 
-  return (docs as any[]).filter(d => !isExcluded(d, hidden)).map(toRecord)
+  const names = await loadNames(userId);
+  return (docs as any[]).filter(d => !isExcluded(d, names, hidden)).map(d => toRecord(d, names))
     .filter((r): r is TimeUseRecord => r !== null);
 }
 
@@ -307,7 +313,7 @@ export async function computeTimeUseSummary(
 /** The line a record lands on: in Category view `category` + `name`; in Activity view the
  *  name with a split category's cross activity passed on ("점심 · 업무"). */
 export function lineOf(rec: TimeUseRecord): { category: string; name: string; flat: string } {
-  const name = rec.background ? ROUTINE_WORK : rec.name;
+  const name = rec.line;
   const cut = rec.category.indexOf(' · ');
   return { category: rec.category, name, flat: cut >= 0 ? `${name}${rec.category.slice(cut)}` : name };
 }

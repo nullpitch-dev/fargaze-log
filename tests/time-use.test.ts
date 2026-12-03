@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeTimeUse, toRecord } from '@/lib/insights/time-use';
+import { DEFAULT_NAMES } from '@/lib/names/names';
 
 const day = (h: number, m = 0) => Date.UTC(2026, 10, 2, h, m);
 const rec = (name: string, from: number, to: number, category = 'X') => toRecord({
   activity: { category, name, crossActivity: '평시' },
   start: { datetime: new Date(from), timezoneOffset: 0 }, end: { datetime: new Date(to), timezoneOffset: 0 },
-})!;
+}, DEFAULT_NAMES)!;
 const minutes = (r: ReturnType<typeof computeTimeUse>) => Object.fromEntries(
   r.categories.flatMap(c => c.items.map(a => [a.name, Math.round(a.seconds / 60)])));
 

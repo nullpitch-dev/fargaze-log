@@ -3,6 +3,8 @@ import Log from '@/models/Log';
 import AlcoholConversion from '@/models/AlcoholConversion';
 import { SLEEP_THRESHOLD_HOUR, hourStringToMinutes, assignDrinkingDate, diffDays, yesterdayStr } from './dates';
 import { percentile } from './util';
+import type { Names } from '@/lib/names/names';
+import { loadNames } from '@/lib/names/names-db';
 import {
   TrendGrain,
   buildBucketStarts,
@@ -25,11 +27,12 @@ function hourStrToDecimal(hourStr: string | null | undefined): number | null {
 function classifyOccasion(
   foodType: string | null | undefined,
   startHour: string | null | undefined,
+  names: Names,
 ): string {
   const type = foodType ?? '';
-  if (type === '아침') return '아침술';
-  if (type === '점심') return '점심술';
-  if (type === '저녁') return '저녁술';
+  if (type === names.meals.breakfast) return '아침술';
+  if (type === names.meals.lunch) return '점심술';
+  if (type === names.meals.dinner) return '저녁술';
   const h = hourStrToDecimal(startHour);
   if (h !== null && h < 18) return '낮술';
   return 'After/No dinner';
@@ -177,6 +180,7 @@ export async function computeDrinkingSummary(
   periodEnd: Date,
   crossActivities: string[],
 ): Promise<any> {
+  const names = await loadNames(userId);
  
   // ── Step 1: load conversion table ───────────────────────────────────────────
   const conversionDocs = await AlcoholConversion.find({ userId }).lean();
@@ -384,7 +388,7 @@ export async function computeDrinkingSummary(
     '아침술': 0, '점심술': 0, '저녁술': 0, '낮술': 0, 'After/No dinner': 0,
   };
   for (const doc of docs) {
-    const label = classifyOccasion((doc as any).food?.type, (doc as any).start?.hour);
+    const label = classifyOccasion((doc as any).food?.type, (doc as any).start?.hour, names);
     occasions[label] = (occasions[label] ?? 0) + 1;
   }
  
@@ -435,7 +439,7 @@ export async function computeDrinkingSummary(
         ? group.targets
         : typeof group.target === 'string' ? [group.target] : [];
       for (const name of targets) {
-        if (!name || name === '등' || eventPeople.has(name)) continue;
+        if (!name || name === names.placeholderPerson || eventPeople.has(name)) continue;
         eventPeople.add(name);
         if (!personMap[name]) personMap[name] = { categories: {}, total: 0 };
         personMap[name].categories[category] = (personMap[name].categories[category] ?? 0) + 1;
@@ -534,6 +538,7 @@ export async function computeDrinkingTrendBucket(
   avgEndMins: number | null;
   avgDurationSeconds: number | null;
 }> {
+  const names = await loadNames(userId);
   // Load conversion table
   const conversionDocs = await AlcoholConversion.find({ userId }).lean();
   const convMap = new Map<string, number>();
@@ -632,7 +637,7 @@ export async function computeDrinkingTrendBucket(
     }
 
     // Occasions
-    const occ = classifyOccasion((doc as any).food?.type, (doc as any).start?.hour);
+    const occ = classifyOccasion((doc as any).food?.type, (doc as any).start?.hour, names);
     occasions[occ] = (occasions[occ] ?? 0) + 1;
 
     // Companions (by relation type)
@@ -641,7 +646,7 @@ export async function computeDrinkingTrendBucket(
       companions[cat] = (companions[cat] ?? 0) + 1;
     }
     if (!((doc as any).people?.length)) {
-      companions['혼자'] = (companions['혼자'] ?? 0) + 1;
+      companions[names.relationship.alone] = (companions[names.relationship.alone] ?? 0) + 1;
     }
 
     // Individual people (deduped per event) → name → category → count
@@ -652,7 +657,7 @@ export async function computeDrinkingTrendBucket(
         ? group.targets
         : typeof group.target === 'string' ? [group.target] : [];
       for (const name of targets) {
-        if (!name || name === '등' || seenPeople.has(name)) continue;
+        if (!name || name === names.placeholderPerson || seenPeople.has(name)) continue;
         seenPeople.add(name);
         if (!people[name]) people[name] = {};
         people[name][cat] = (people[name][cat] ?? 0) + 1;
@@ -823,6 +828,7 @@ function summariseBucketDocs(
   entries: { doc: any; date: string }[],
   drinkingDays: Set<string>,
   convMap: Map<string, number>,
+  names: Names,
 ) {
   const drinksByDate  = new Map<string, number>();
   const drinkTypeAccum: Record<string, number> = {};
@@ -854,7 +860,7 @@ function summariseBucketDocs(
       }
     }
 
-    const occ = classifyOccasion(doc.food?.type, doc.start?.hour);
+    const occ = classifyOccasion(doc.food?.type, doc.start?.hour, names);
     occasions[occ] = (occasions[occ] ?? 0) + 1;
 
     for (const group of (doc.people ?? [])) {
@@ -862,7 +868,7 @@ function summariseBucketDocs(
       companions[cat] = (companions[cat] ?? 0) + 1;
     }
     if (!doc.people?.length) {
-      companions['혼자'] = (companions['혼자'] ?? 0) + 1;
+      companions[names.relationship.alone] = (companions[names.relationship.alone] ?? 0) + 1;
     }
 
     const seenPeople = new Set<string>();
@@ -872,7 +878,7 @@ function summariseBucketDocs(
         ? group.targets
         : typeof group.target === 'string' ? [group.target] : [];
       for (const name of targets) {
-        if (!name || name === '등' || seenPeople.has(name)) continue;
+        if (!name || name === names.placeholderPerson || seenPeople.has(name)) continue;
         seenPeople.add(name);
         if (!people[name]) people[name] = {};
         people[name][cat] = (people[name][cat] ?? 0) + 1;
@@ -955,6 +961,7 @@ export async function computeDrinkingTrend(
   windowEnd: Date,
   crossActivities: string[],
 ): Promise<{ grain: TrendGrain; data: DrinkingTrendBucket[] }> {
+  const names = await loadNames(userId);
   // Today is a partial day and would drag every per-day figure down, so the
   // window stops at yesterday — the same cap the summary path uses.
   const yesterday    = yesterdayStr();
@@ -1077,7 +1084,7 @@ export async function computeDrinkingTrend(
       lastDrinkSeen = [...bucketDays].sort().pop() ?? lastDrinkSeen;
     }
 
-    const summary = summariseBucketDocs(bucketEntries, bucketDays, convMap);
+    const summary = summariseBucketDocs(bucketEntries, bucketDays, convMap, names);
 
     return {
       label:        bucketLabel(grain, s),

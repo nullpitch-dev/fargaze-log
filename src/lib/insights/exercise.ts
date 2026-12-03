@@ -15,8 +15,8 @@
 import Log from '@/models/Log';
 import { percentile } from './util';
 
+import { loadNames } from '@/lib/names/names-db';
 // The only non-null value in exercise[].setStyle. Verified: 1159 null, 51 총.
-const REST_PAUSE = '총';
 
 // A distribution under three days is noise, not a shape. The widget prints
 // plain numbers instead when boxes is null.
@@ -180,9 +180,11 @@ export async function computeExerciseSummary(
   const periodDays = dates.length;
 
   // ── One unbounded fetch ─────────────────────────────────────────────────────
+  const names = await loadNames(userId);
+  const REST_PAUSE = names.exerciseDayTotal;
   const filter: Record<string, any> = {
     userId,
-    'activity.category': '운동',
+    'activity.category': names.exerciseCategory,
     exercise: { $exists: true, $not: { $size: 0 } },
   };
   if (crossActivities.length) filter['activity.crossActivity'] = { $in: crossActivities };

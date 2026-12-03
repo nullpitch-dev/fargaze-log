@@ -61,37 +61,33 @@
 import Log from '@/models/Log';
 import FavoritePlace from '@/models/FavoritePlace';
 import PlaceCoord from '@/models/PlaceCoord';
-import { buildJourneys, legsFromDocs, HOME, type Journey, type Leg } from './transport-journeys';
+import { buildJourneys, legsFromDocs, type Journey, type Leg } from './transport-journeys';
+import type { Names } from '@/lib/names/names';
+import { loadNames } from '@/lib/names/names-db';
 import { resolveFavoritePlace, type FavoritePlaceDoc } from '@/lib/migration/favoritePlace';
 import type { PlaceCoordDoc } from '@/lib/migration/placeCoord';
 import { percentile } from './util';
 import { DETAIL_SEP, namePrefixes, pointNameFor, withFavorite } from '@/lib/places/details';
 
-export const FLIGHT = '비행기';
-export const GOLF = '골프';
 export const WORKPLACE_MIN_COMMUTES = 3;
 export const STOP_MAX_HOURS = 6;           // workplace → stop → 집 must fit in this
 const EVENING_WRAP_HOUR = 6;
 const MAP_PLACES = 100;
 // Speed check: a leg faster than its method allows almost always has a wrong
 // point at one end, so it gets NO distance and is listed in checks.tooFast.
-export const MAX_KMH: Record<string, number> = { '도보': 15, '기차': 350, '비행기': 1100 };
+/** km/h by method (names.method): walking 15, train 350, flight 1100. */
+const maxKmhOf = (n: Names): Record<string, number> => ({ [n.method.walk]: 15, [n.method.train]: 350, [n.method.flight]: 1100 });
 export const DEFAULT_MAX_KMH = 150;
 export const SPEED_MIN_KM = 2;             // shorter legs are never flagged
 const TOO_FAST_PAIRS = 30;
 const MAP_ROUTES = 150;
 
-export const RT_WORK = '근무 후 귀가';
-export const RT_WORK_MEAL = '퇴근길 식사 후 귀가';
-export const RT_WORK_ERRAND = '퇴근길 볼일 후 귀가';
-export const RT_DINNER = '업무회식 후 귀가';
-export const RT_SOCIAL = '친목모임 후 귀가';
-
-const COMING_HOME_GROUPS = [
-  { key: 'work',   label: 'From work',               returnTypes: [RT_WORK, RT_WORK_MEAL, RT_WORK_ERRAND], excludeGolf: false },
-  { key: 'dinner', label: 'After work dinner',       returnTypes: [RT_DINNER],                             excludeGolf: true },
-  { key: 'social', label: 'After dinner with friends', returnTypes: [RT_SOCIAL],                         excludeGolf: true },
-] as const;
+/** Getting home groups, by return type (names.returnType). */
+const comingHomeGroups = (rt: Names['returnType']) => [
+  { key: 'work',   label: 'From work',               returnTypes: [rt.work, rt.workMeal, rt.workErrand], excludeGolf: false },
+  { key: 'dinner', label: 'After work dinner',       returnTypes: [rt.dinner],                           excludeGolf: true },
+  { key: 'social', label: 'After dinner with friends', returnTypes: [rt.social],                         excludeGolf: true },
+];
 
 export type DayKind = 'all' | 'weekday' | 'weekend';
 export const DAY_KINDS: DayKind[] = ['all', 'weekday', 'weekend'];
@@ -179,9 +175,10 @@ export async function computeTransportSummary(
   periodEnd: Date,
   crossActivities: string[],
 ): Promise<TransportSummary> {
+  const names = await loadNames(userId);
   const [docs, favorites, places] = await Promise.all([
     Log.find(
-      { userId, 'activity.category': '이동' },
+      { userId, 'activity.category': names.transportCategory },
       { start: 1, end: 1, activity: 1, location: 1, transport: 1, people: 1 },
     ).lean(),
     FavoritePlace.find({ userId }).lean(),
@@ -189,7 +186,7 @@ export async function computeTransportSummary(
   ]);
   return buildTransportSummary(
     docs as any[], favorites as any[], utcDateStr(periodStart), utcDateStr(periodEnd), crossActivities, localToday(),
-    places as any[],
+    names, places as any[],
   );
 }
 
@@ -201,14 +198,15 @@ export function buildTransportSummary(
   endStr: string,
   crossActivities: string[],
   todayStr: string,
+  names: Names,
   placeCoords: Pick<PlaceCoordDoc, 'name' | 'lat' | 'lng'>[] = [],
 ): TransportSummary {
-  const ctx = prepareTransport(docs, favorites, placeCoords);
+  const ctx = prepareTransport(docs, favorites, names, placeCoords);
   const lastDay = lastDayOf(endStr, todayStr);
   const cut = cutPeriod(ctx, startStr, lastDay, crossActivities);
   const blocks = blocksFor(ctx, cut, startStr, lastDay, true);
 
-  const betweenWorkplaces = cut.journeys.filter(j => j.purpose === '출근' && !ctx.firstCommute.has(j)).length;
+  const betweenWorkplaces = cut.journeys.filter(j => j.purpose === names.purpose.commute && !ctx.firstCommute.has(j)).length;
 
   const missing = new Map<string, number>();
   for (const l of cut.journeys.flatMap(j => j.legs)) {
@@ -254,14 +252,17 @@ export interface TransportContext {
   homeNames: Set<string>;
   tooFastLegs: number;
   tooFast: TransportSummary['checks']['tooFast'];
+  names: Names;
 }
 
 export function prepareTransport(
   docs: any[],
   favorites: FavoritePlaceDoc[],
+  names: Names,
   placeCoords: Pick<PlaceCoordDoc, 'name' | 'lat' | 'lng'>[] = [],
 ): TransportContext {
-  const allLegs = legsFromDocs(docs);
+  const HOME = names.home, FLIGHT = names.method.flight, MAX_KMH = maxKmhOf(names);
+  const allLegs = legsFromDocs(docs, names);
   const pointOf = new Map(placeCoords.map(p => [p.name, { lat: p.lat, lng: p.lng }]));
   const labels = new Set(favorites.map(f => f.label));
 
@@ -275,7 +276,7 @@ export function prepareTransport(
   for (const l of allLegs) { l.from = base(l.from); l.to = base(l.to); }
 
   const flightLegs = allLegs.filter(l => l.method === FLIGHT);
-  const journeys = buildJourneys(allLegs.filter(l => l.method !== FLIGHT));
+  const journeys = buildJourneys(allLegs.filter(l => l.method !== FLIGHT), HOME);
 
   // Display names: 집 / 회사 / 사이트 / 내차 → the real place at that moment, then the
   // place whose point is used ("Harrods - Food Hall" → "Harrods" when only it has one).
@@ -313,7 +314,7 @@ export function prepareTransport(
     .sort((x, y) => y.legs - x.legs || y.maxKmh - x.maxKmh).slice(0, TOO_FAST_PAIRS);
 
   // Workplaces (all-time)
-  const commuteCounts = tally(journeys.filter(j => j.purpose === '출근').map(j => j.to));
+  const commuteCounts = tally(journeys.filter(j => j.purpose === names.purpose.commute).map(j => j.to));
   // 집 is never a workplace, even when a few 출근 rows end there (working from home).
   const workplaces = new Set([...commuteCounts]
     .filter(([k, n]) => n >= WORKPLACE_MIN_COMMUTES && k !== HOME).map(([k]) => k));
@@ -322,14 +323,15 @@ export function prepareTransport(
   const backTrips: BackTrip[] = [];
   const unmatched: TransportSummary['checks']['stopTripsUnmatched'] = [];
   journeys.forEach((j, i) => {
-    if (j.purpose !== '귀가' || j.to !== HOME) return;
+    if (j.purpose !== names.purpose.home || j.to !== HOME) return;
+    const RT = names.returnType;
     // A 퇴근길 볼일/식사 journey that itself starts at a workplace had no separate
     // leg to the stop — it is an ordinary 퇴근.
-    if (j.returnType === RT_WORK) {
+    if (j.returnType === RT.work) {
       backTrips.push({ day: dayOf(j.startLocal), parts: [j], placeName: named(j.from, j.startAt), travelMin: j.durationMin });
-    } else if (workplaces.has(j.from) && (j.returnType === RT_WORK_MEAL || j.returnType === RT_WORK_ERRAND)) {
+    } else if (workplaces.has(j.from) && (j.returnType === RT.workMeal || j.returnType === RT.workErrand)) {
       backTrips.push({ day: dayOf(j.startLocal), parts: [j], placeName: named(j.from, j.startAt), travelMin: legsMinutes([j]) });
-    } else if (j.returnType === RT_WORK_MEAL || j.returnType === RT_WORK_ERRAND) {
+    } else if (j.returnType === RT.workMeal || j.returnType === RT.workErrand) {
       const prev = journeys[i - 1];
       const ok = prev && prev.to === j.from && workplaces.has(prev.from)
         && j.startAt - prev.endAt <= STOP_MAX_HOURS * 3600_000;
@@ -342,14 +344,14 @@ export function prepareTransport(
   const firstCommute = new Set<Journey>();
   const seenDays = new Set<string>();
   for (const j of journeys) {
-    if (j.purpose !== '출근') continue;
+    if (j.purpose !== names.purpose.commute) continue;
     const day = dayOf(j.startLocal);
     if (seenDays.has(day)) continue;
     seenDays.add(day);
     if (!workplaces.has(j.from) && j.to !== HOME) firstCommute.add(j);
   }
 
-  return { journeys, flightLegs, backTrips, unmatched, firstCommute, commuteCounts, workplaces, named, pointOf, homeNames, tooFastLegs, tooFast };
+  return { journeys, flightLegs, backTrips, unmatched, firstCommute, commuteCounts, workplaces, named, pointOf, homeNames, tooFastLegs, tooFast, names };
 }
 
 /** The period runs to min(period end, yesterday): an unfinished today would lower every per-day figure. */
@@ -385,6 +387,7 @@ export function blocksFor(
       named: ctx.named,
       pointOf: ctx.pointOf,
       homeNames: ctx.homeNames,
+      names: ctx.names,
       forSummary,
     });
   }
@@ -410,6 +413,7 @@ function buildBlock(a: {
   named: (label: string, atMs: number) => string;
   pointOf: Map<string, { lat: number; lng: number }>;
   homeNames: Set<string>;
+  names: Names;
   forSummary: boolean;         // false for Trend buckets: no map (costly, unused) and no top-15 cap on people
 }): TransportBlock {
   const { days, journeys } = a;
@@ -473,7 +477,7 @@ function buildBlock(a: {
       out: commuteSide(outTrips, false),
       back: commuteSide(a.back, true),
     },
-    comingHome: comingHome(journeys),
+    comingHome: comingHome(journeys, a.names),
     map: {
       ...mapOf(arrivals, routes, a),
       arrivals: journeys.length,
@@ -511,12 +515,12 @@ function mapOf(arrivals: Map<string, number>, routeTally: Map<string, number>, a
 }
 
 // Getting home: "All" (the three groups together) first, then each group.
-function comingHome(journeys: Journey[]): TransportBlock['comingHome'] {
-  const lists = COMING_HOME_GROUPS.map(g => ({
-    key: g.key as string, label: g.label as string,
-    list: journeys.filter(j => j.purpose === '귀가' && j.to === HOME
-      && (g.returnTypes as readonly string[]).includes(j.returnType)
-      && !(g.excludeGolf && j.crossActivity === GOLF)),
+function comingHome(journeys: Journey[], names: Names): TransportBlock['comingHome'] {
+  const lists = comingHomeGroups(names.returnType).map(g => ({
+    key: g.key, label: g.label,
+    list: journeys.filter(j => j.purpose === names.purpose.home && j.to === names.home
+      && g.returnTypes.includes(j.returnType)
+      && !(g.excludeGolf && j.crossActivity === names.golf)),
   }));
   const all = { key: 'all', label: 'All', list: lists.flatMap(x => x.list) };
   return [all, ...lists].map(({ key, label, list }) => {

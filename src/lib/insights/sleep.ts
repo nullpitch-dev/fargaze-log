@@ -41,6 +41,8 @@ import {
 } from './trend-window';
 import Log from '@/models/Log';
 
+import type { Names } from '@/lib/names/names';
+import { loadNames } from '@/lib/names/names-db';
 // ── Rule constants ────────────────────────────────────────────────────────────
 
 const MIN_SLEEP_SEC = 3600;            // below this a record is not a sleep at all
@@ -61,11 +63,12 @@ const WAKE_LATE_AFTER_MIN = 7 * 60;
 export type TriBand = 'good' | 'ok' | 'bad';
 export type WakeBand = 'early' | 'mid' | 'late';
 
-const QUALITY_SCORE: Record<string, number> = {
-  '좋음': 1,
-  '보통': 0,
-  '나쁨': -1,
-};
+/** Sleep quality → score (names: sleepQuality). */
+const qualityScores = (n: Names): Record<string, number> => ({
+  [n.sleepQuality.good]: 1,
+  [n.sleepQuality.ok]: 0,
+  [n.sleepQuality.bad]: -1,
+});
 
 export function durationBand(sec: number): TriBand {
   if (sec < DUR_BAD_BELOW_SEC) return 'bad';
@@ -205,12 +208,13 @@ function classify(doc: any): Classified | null {
  * Apply the rules to a set of raw 수면 documents and fold them into one entry
  * per sleep day. The single place the rules live.
  */
-export function buildSleepDays(docs: any[]): Map<string, SleepDay> {
+export function buildSleepDays(docs: any[], names: Names): Map<string, SleepDay> {
+  const QUALITY_SCORE = qualityScores(names);
   const days = new Map<string, SleepDay>();
   const qualityByDay = new Map<string, number[]>();
 
   for (const doc of docs) {
-    if (doc.activity?.category !== '생리' || doc.activity?.name !== '수면') continue;
+    if (doc.activity?.category !== names.sleep.category || doc.activity?.name !== names.sleep.name) continue;
     const sec = doc.duration?.totalSeconds;
     if (sec == null || sec < MIN_SLEEP_SEC) continue;
 
@@ -296,11 +300,12 @@ async function fetchSleepDocs(
   from: Date,
   to: Date,
   crossActivities: string[],
+  names: Names,
 ): Promise<any[]> {
   const filter: Record<string, any> = {
     userId,
-    'activity.category': '생리',
-    'activity.name': '수면',
+    'activity.category': names.sleep.category,
+    'activity.name': names.sleep.name,
     'start.datetime': { $gte: from, $lte: to },
   };
   if (crossActivities.length) {
@@ -344,11 +349,12 @@ export async function computeSleepSummary(
   crossActivities: string[],
 ) {
   const { from, to } = fetchBounds(start, end);
-  const docs = await fetchSleepDocs(userId, from, to, crossActivities);
+  const names = await loadNames(userId);
+  const docs = await fetchSleepDocs(userId, from, to, crossActivities, names);
 
   const startStr = ymd(start);
   const endStr = ymd(end);
-  const days = cutToWindow(buildSleepDays(docs), startStr, endStr);
+  const days = cutToWindow(buildSleepDays(docs, names), startStr, endStr);
 
   if (!days.length) {
     return {
@@ -459,11 +465,12 @@ export async function computeSleepTrend(
   crossActivities: string[],
 ) {
   const { from, to } = fetchBounds(windowStart, windowEnd);
-  const docs = await fetchSleepDocs(userId, from, to, crossActivities);
+  const names = await loadNames(userId);
+  const docs = await fetchSleepDocs(userId, from, to, crossActivities, names);
 
   const startStr = ymd(windowStart);
   const endStr = ymd(windowEnd);
-  const days = cutToWindow(buildSleepDays(docs), startStr, endStr);
+  const days = cutToWindow(buildSleepDays(docs, names), startStr, endStr);
 
   const byBucket = new Map<string, SleepDay[]>();
   for (const d of days) {
@@ -536,11 +543,12 @@ export async function computeSleepTrend(
  * computeDrinkingTrendBucket / computeDailyScoresLegacy /
  * computeDietTrendBucket — delete together, and grep the call sites first.
  */
-export function computeSleepSummaryLegacy(docs: any[]) {
+export function computeSleepSummaryLegacy(docs: any[], names: Names) {
+  const QUALITY_SCORE = qualityScores(names);
   const valid = docs.filter(
     d =>
-      d.activity?.category === '생리' &&
-      d.activity?.name === '수면' &&
+      d.activity?.category === names.sleep.category &&
+      d.activity?.name === names.sleep.name &&
       d.duration?.totalSeconds != null &&
       d.duration.totalSeconds >= 3600,
   );

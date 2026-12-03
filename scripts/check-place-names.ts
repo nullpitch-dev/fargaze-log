@@ -16,6 +16,7 @@ import mongoose from 'mongoose';
 import { legsFromDocs, buildJourneys, HOME } from '../src/lib/insights/transport-journeys';
 import { resolveFavoritePlace } from '../src/lib/migration/favoritePlace';
 
+import { DEFAULT_NAMES } from '../src/lib/names/names';
 const USER = 'hyoje';
 const THRESHOLDS = [1, 2, 3, 5, 10];
 const LIST_MIN = 3;
@@ -36,7 +37,7 @@ async function main() {
   }));
   const labels = new Set(fav.map(f => f.label));
 
-  const legs = legsFromDocs(docs);
+  const legs = legsFromDocs(docs, DEFAULT_NAMES);
   const resolve = (label: string, at: number) =>
     labels.has(label) ? (resolveFavoritePlace(fav as any, label, new Date(at)) ?? `${label} (unresolved)`) : label;
   const homeAt = (at: number) => resolveFavoritePlace(fav as any, HOME, new Date(at)) ?? '(no home)';
@@ -70,7 +71,7 @@ async function main() {
   if (unresolved.length) console.log(`unresolved favourite labels: ${unresolved.map(([n, i]) => `${n} ×${i.uses}`).join(', ')}`);
 
   // ── Coverage if every name used N+ times had coordinates ───────────────────
-  const journeys = buildJourneys(legs.filter(l => l.method !== '비행기'));
+  const journeys = buildJourneys(legs.filter(l => l.method !== '비행기'), HOME);
   const legIndex = new Map(legs.map((l, i) => [l.id, i]));
   console.log('\n=== COVERAGE BY THRESHOLD ===');
   console.log('min uses | names to locate | legs with both ends | journeys with every leg');

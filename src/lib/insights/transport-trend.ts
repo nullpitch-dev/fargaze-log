@@ -29,6 +29,8 @@ import {
 } from './transport';
 import type { FavoritePlaceDoc } from '@/lib/migration/favoritePlace';
 import type { PlaceCoordDoc } from '@/lib/migration/placeCoord';
+import type { Names } from '@/lib/names/names';
+import { loadNames } from '@/lib/names/names-db';
 import {
   buildBucketStarts, bucketLabel, fromYMD, ymd, type TrendGrain,
 } from './trend-window';
@@ -97,9 +99,10 @@ export async function computeTransportTrend(
   windowEnd: Date,
   crossActivities: string[],
 ): Promise<TransportTrend> {
+  const names = await loadNames(userId);
   const [docs, favorites, places] = await Promise.all([
     Log.find(
-      { userId, 'activity.category': '이동' },
+      { userId, 'activity.category': names.transportCategory },
       { start: 1, end: 1, activity: 1, location: 1, transport: 1, people: 1 },
     ).lean(),
     FavoritePlace.find({ userId }).lean(),
@@ -107,7 +110,7 @@ export async function computeTransportTrend(
   ]);
   return buildTransportTrend(
     docs as any[], favorites as any[], grain, ymd(windowStart), ymd(windowEnd),
-    crossActivities, localToday(), places as any[],
+    crossActivities, localToday(), names, places as any[],
   );
 }
 
@@ -120,9 +123,10 @@ export function buildTransportTrend(
   endStr: string,
   crossActivities: string[],
   todayStr: string,
+  names: Names,
   placeCoords: Pick<PlaceCoordDoc, 'name' | 'lat' | 'lng'>[] = [],
 ): TransportTrend {
-  const ctx = prepareTransport(docs, favorites, placeCoords);
+  const ctx = prepareTransport(docs, favorites, names, placeCoords);
   const toDate = (s: string) => { const [y, m, d] = s.split('-').map(Number); return fromYMD(y, m, d); };
   const ws = toDate(startStr);
   const we = toDate(lastDayOf(endStr, todayStr));

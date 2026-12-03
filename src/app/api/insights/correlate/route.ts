@@ -7,6 +7,7 @@ import { auth } from '@/auth';
 import connectDB from '@/lib/mongodb';
 import Log from '@/models/Log';
 
+import { loadNames } from '@/lib/names/names-db';
 function pearson(pairs: { a: number; b: number }[]): number | null {
   const n = pairs.length;
   if (n < 3) return null;
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest) {
   }
 
   await connectDB();
+  const names = await loadNames(userId);
 
   const baseMatch: any = { userId };
   if (dateFrom || dateTo) {
@@ -58,7 +60,7 @@ export async function GET(request: NextRequest) {
     // Fetch all sleep entries
     const sleepDocs = await Log.find({
       ...baseMatch,
-      'activity.category': '생리',
+      'activity.category': names.sleep.category,
       'duration.totalSeconds': { $gt: 0 },
     })
       .select('start.year start.month start.day duration.totalSeconds')

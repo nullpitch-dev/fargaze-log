@@ -8,6 +8,7 @@ import {
   fromYMD,
   ymd,
 } from './trend-window';
+import type { Names } from '@/lib/names/names';
 
 
 // ── Summary (rewritten 27 Nov, Design §15.11) ───────────────────────────────
@@ -50,19 +51,20 @@ export interface InteractionsSummary {
 
 export const MIX_SEPARATOR = ' + ';
 
-const groupTargets = (group: any): string[] =>
+const groupTargets = (group: any, names: Names): string[] =>
   (Array.isArray(group.targets) ? group.targets
     : typeof group.target === 'string' ? [group.target] : [])
     .map((n: unknown) => (typeof n === 'string' ? n.trim() : ''))
-    .filter((n: string) => n && n !== '등');
+    .filter((n: string) => n && n !== names.placeholderPerson);
 
 export function computeInteractionsSummary(
   docs: any[],
+  names: Names,
   methodFilter: string[] = [],
   relationFilter: string[] = [],
   topN = 15,
 ): InteractionsSummary {
-  const records = docs.filter(d => d.activity?.relationship === '함께');
+  const records = docs.filter(d => d.activity?.relationship === names.relationship.together);
   const okMethod   = (m: string) => methodFilter.length === 0   || methodFilter.includes(m);
   const okRelation = (c: string) => relationFilter.length === 0 || relationFilter.includes(c);
 
@@ -100,7 +102,7 @@ export function computeInteractionsSummary(
     // relation tallies count groups (for their dominant values).
     const seen = new Set<string>();
     for (const g of passing) {
-      for (const name of groupTargets(g)) {
+      for (const name of groupTargets(g, names)) {
         let p = persons.get(name);
         if (!p) { p = { count: 0, seconds: 0, methods: {}, categories: {} }; persons.set(name, p); }
         const m = g.method ?? '기타', c = g.category ?? '기타';
@@ -171,6 +173,7 @@ export function computeInteractionsSummary(
 // `allMethods` / `allRelations` are the single values seen, for the filters.
 export function computeInteractionsTrendBucket(
   docs: any[],
+  names: Names,
   opts: {
     relTypeFilter?: string[];
     peopleMethod?: string[];
@@ -187,7 +190,7 @@ export function computeInteractionsTrendBucket(
     relationMethod = [],
   } = opts;
 
-  const records = docs.filter(d => d.activity?.relationship === '함께');
+  const records = docs.filter(d => d.activity?.relationship === names.relationship.together);
   const ok = (filter: string[], v: string) => filter.length === 0 || filter.includes(v);
   const mix = (vals: string[]) => [...new Set(vals)].sort((a, b) => a.localeCompare(b)).join(MIX_SEPARATOR);
   const bump = (rec: Record<string, number>, k: string) => { rec[k] = (rec[k] ?? 0) + 1; };
@@ -201,7 +204,7 @@ export function computeInteractionsTrendBucket(
 
   for (const doc of records) {
     const groups = ((doc.people ?? []) as any[]).map(g => ({
-      method: g.method ?? '기타', category: g.category ?? '기타', targets: groupTargets(g),
+      method: g.method ?? '기타', category: g.category ?? '기타', targets: groupTargets(g, names),
     }));
     if (!groups.length) continue;
     for (const g of groups) { allMethods.add(g.method); allRelations.add(g.category); }
@@ -276,6 +279,7 @@ export function addTransitioning(
 // disagree while both exist.
 export function computeInteractionsTrend(
   docs: any[],
+  names: Names,
   grain: TrendGrain,
   windowStart: Date,
   windowEnd: Date,
@@ -320,7 +324,7 @@ export function computeInteractionsTrend(
   const visible = starts.slice(first);
 
   const buckets = visible.map(s => {
-    const bucket = computeInteractionsTrendBucket(byBucket.get(ymd(s)) ?? [], opts);
+    const bucket = computeInteractionsTrendBucket(byBucket.get(ymd(s)) ?? [], names, opts);
     return { label: bucketLabel(grain, s), start: ymd(s), ...bucket };
   });
 

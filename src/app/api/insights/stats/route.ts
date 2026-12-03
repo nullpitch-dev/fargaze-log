@@ -23,6 +23,7 @@ import { computeTransportSummary } from '@/lib/insights/transport';
 import { computeTransportTrend } from '@/lib/insights/transport-trend';
 import { computeTimeUseRecords, computeTimeUseSummary, computeTimeUseTrend } from '@/lib/insights/time-use';
 
+import { loadNames } from '@/lib/names/names-db';
 // ── Main route ────────────────────────────────────────────────────────────────
 
 export async function GET(req: NextRequest) {
@@ -31,6 +32,7 @@ export async function GET(req: NextRequest) {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
 
   await connectDB();
+  const names = await loadNames(userId);
 
   const sp          = req.nextUrl.searchParams;
   const metric      = sp.get('metric') ?? '';
@@ -68,7 +70,7 @@ export async function GET(req: NextRequest) {
             filter['activity.crossActivity'] = { $in: crossActivities };
           }
           const docs = await Log.find(filter).lean();
-					const bucket = computeInteractionsTrendBucket(docs, {
+					const bucket = computeInteractionsTrendBucket(docs, names, {
             relTypeFilter:      top7RelType,
             peopleMethod:       top7Method,
             interactionsMethod: mInteractions,
@@ -95,7 +97,7 @@ export async function GET(req: NextRequest) {
     }
 		const docs = await Log.find(filter).lean();
     const summaryRelation = sp.get('relation')?.split(',').filter(Boolean) ?? [];
-    const summary = computeInteractionsSummary(docs, summaryMethod, summaryRelation);
+    const summary = computeInteractionsSummary(docs, names, summaryMethod, summaryRelation);
     return NextResponse.json({ summary });
   }
 
@@ -119,7 +121,7 @@ export async function GET(req: NextRequest) {
 
     const filter: Record<string, any> = {
       userId,
-      'activity.relationship': '함께',
+      'activity.relationship': names.relationship.together,
       'start.datetime': { $gte: fetchFrom, $lte: fetchTo },
     };
     if (crossActivities.length) {
@@ -127,7 +129,7 @@ export async function GET(req: NextRequest) {
     }
     const docs = await Log.find(filter).lean();
 
-    const trend = computeInteractionsTrend(docs, grain, start, end, {
+    const trend = computeInteractionsTrend(docs, names, grain, start, end, {
       relTypeFilter:      top7RelType,
       peopleMethod:       top7Method,
       interactionsMethod: mInteractions,
@@ -151,12 +153,12 @@ export async function GET(req: NextRequest) {
           const filter: Record<string, any> = {
             userId,
             'start.datetime': { $gte: start, $lte: end },
-            'activity.category': '생리',
-            'activity.name': '수면',
+            'activity.category': names.sleep.category,
+            'activity.name': names.sleep.name,
           };
           if (crossActivities.length) filter['activity.crossActivity'] = { $in: crossActivities };
           const docs = await Log.find(filter).lean();
-					return { label: labelForPeriod(timeMode, period), summary: computeSleepSummaryLegacy(docs) };
+					return { label: labelForPeriod(timeMode, period), summary: computeSleepSummaryLegacy(docs, names) };
         }),
       );
       return NextResponse.json({ data: results });
@@ -166,12 +168,12 @@ export async function GET(req: NextRequest) {
     const filter: Record<string, any> = {
       userId,
       'start.datetime': { $gte: start, $lte: end },
-      'activity.category': '생리',
-      'activity.name': '수면',
+      'activity.category': names.sleep.category,
+      'activity.name': names.sleep.name,
     };
     if (crossActivities.length) filter['activity.crossActivity'] = { $in: crossActivities };
 		const docs = await Log.find(filter).lean();
-    return NextResponse.json({ summary: computeSleepSummaryLegacy(docs) });
+    return NextResponse.json({ summary: computeSleepSummaryLegacy(docs, names) });
   }
 
   // ── sleep.summary ─────────────────────────────────────────────────────────

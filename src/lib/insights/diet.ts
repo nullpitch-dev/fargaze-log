@@ -2,6 +2,8 @@
 import Log from '@/models/Log';
 import IngredientMaster from '@/models/IngredientMaster';
 import { SLEEP_THRESHOLD_HOUR, hourStringToMinutes, assignDrinkingDate, yesterdayStr } from './dates';
+import type { Names } from '@/lib/names/names';
+import { loadNames } from '@/lib/names/names-db';
 import {
   TrendGrain,
   buildBucketStarts,
@@ -20,13 +22,13 @@ const spRank = (x: string | undefined) => (x === 'H' ? 3 : x === 'M' ? 2 : 1); /
 // rolls a pre-6 am record back to the previous day. The non-roll branch
 // mirrors assignDrinkingDate's output minus the rollback step.
 
-function isBreakfastRecord(d: any): boolean {
-  return d.food?.type === '아침';
+function isBreakfastRecord(d: any, names: Names): boolean {
+  return d.food?.type === names.meals.breakfast;
 }
 
-function assignDietDate(d: any): string | null {
+function assignDietDate(d: any, names: Names): string | null {
   if (!d.start?.datetime) return null;
-  return isBreakfastRecord(d)
+  return isBreakfastRecord(d, names)
     ? new Date(d.start.datetime).toISOString().slice(0, 10)
     : assignDrinkingDate(new Date(d.start.datetime), d.start?.hour);
 }
@@ -80,8 +82,8 @@ function newDietAccum(): DietAccum {
  * ranking. One count per record is the rule; the comment on the block is the
  * rule's only home.
  */
-function accumulateDietRecord(acc: DietAccum, d: any, dateStr: string): void {
-  const isBreakfast = isBreakfastRecord(d);
+function accumulateDietRecord(acc: DietAccum, d: any, dateStr: string, names: Names): void {
+  const isBreakfast = isBreakfastRecord(d, names);
 
   const foods:  any[] = d.food?.foods  ?? [];
   const drinks: any[] = d.food?.drinks ?? [];
@@ -99,7 +101,7 @@ function accumulateDietRecord(acc: DietAccum, d: any, dateStr: string): void {
   // Caffeine finish — any drink-bearing record, before the food-only cut
   if (drinks.some(dr => {
     const g = dr?.ingredients ?? [];
-    return g.includes('커피') || g.includes('카페인');
+    return names.caffeineWords.some(w => g.includes(w));
   })) {
     let cMins = hourStringToMinutes(d.end?.hour) ?? hourStringToMinutes(d.start?.hour);
     if (cMins !== null) {
@@ -128,7 +130,7 @@ function accumulateDietRecord(acc: DietAccum, d: any, dateStr: string): void {
           ? g.targets
           : typeof g.target === 'string' ? [g.target] : [];
         for (const name of targets) {
-          if (!name || name === '등' || seen.has(name)) continue;
+          if (!name || name === names.placeholderPerson || seen.has(name)) continue;
           seen.add(name);
           if (!acc.personMap[name]) acc.personMap[name] = { categories: {}, total: 0 };
           acc.personMap[name].categories[c] = (acc.personMap[name].categories[c] ?? 0) + 1;
@@ -193,7 +195,7 @@ export interface DietDayEntry {
   sortMins: number;
 }
 
-function dayEntryOf(d: any): DietDayEntry | null {
+function dayEntryOf(d: any, names: Names): DietDayEntry | null {
   const foods:  string[] = (d.food?.foods  ?? []).map((f: any) => f?.item).filter(Boolean);
   const drinks: string[] = (d.food?.drinks ?? []).map((x: any) => x?.item).filter(Boolean);
   if (!foods.length && !drinks.length) return null;
@@ -217,7 +219,7 @@ function dayEntryOf(d: any): DietDayEntry | null {
   }
 
   let mins = hourStringToMinutes(d.start?.hour) ?? 0;
-  if (!isBreakfastRecord(d) && mins < SLEEP_THRESHOLD_HOUR * 60) mins += 1440;
+  if (!isBreakfastRecord(d, names) && mins < SLEEP_THRESHOLD_HOUR * 60) mins += 1440;
   const sp = d.food?.spiciness;
   return {
     time: d.start?.hour ?? null,
@@ -304,16 +306,17 @@ async function collectDiet(
 
   const { from, to } = fetchBounds(effectiveStart, effectiveEnd);
   const docs = await Log.find(dietFilter(userId, from, to, crossActivities)).lean();
+  const names = await loadNames(userId);
 
   const acc = newDietAccum();
   const days: Record<string, DietDayEntry[]> = {};
   for (const doc of docs) {
     const d: any = doc;
-    const dateStr = assignDietDate(d);
+    const dateStr = assignDietDate(d, names);
     if (!dateStr || !periodDates.has(dateStr)) continue;
-    accumulateDietRecord(acc, d, dateStr);
+    accumulateDietRecord(acc, d, dateStr, names);
     if (withDays) {
-      const e = dayEntryOf(d);
+      const e = dayEntryOf(d, names);
       if (e) (days[dateStr] ??= []).push(e);
     }
   }
@@ -326,6 +329,7 @@ async function collectDiet(
 export async function computeDietSummary(
   userId: string, periodStart: Date, periodEnd: Date, crossActivities: string[],
 ): Promise<any> {
+  const names = await loadNames(userId);
   const a = await collectDiet(userId, periodStart, periodEnd, crossActivities, true);
 
   const sortByDate = <T extends [string, any]>(entries: T[]) =>
@@ -394,6 +398,7 @@ export async function computeDietSummary(
 export async function computeDietTrendBucket(
   userId: string, periodStart: Date, periodEnd: Date, crossActivities: string[],
 ): Promise<any> {
+  const names = await loadNames(userId);
   const a = await collectDiet(userId, periodStart, periodEnd, crossActivities);
 
   const ints   = (m: Map<string, number>) => [...m.values()].map(v => Math.round(v));
@@ -403,7 +408,7 @@ export async function computeDietTrendBucket(
   for (const lvl of a.spicinessByDate.values()) spicy[lvl]++;
 
   const relation: Record<string, number> = { ...a.byRelationType };
-  if (a.aloneCount > 0) relation['혼자'] = a.aloneCount;
+  if (a.aloneCount > 0) relation[names.relationship.alone] = a.aloneCount;
 
   // Per-person category breakdown so the client can filter companions by
   // relation type and re-rank. Total = sum across categories.
@@ -479,6 +484,7 @@ export async function computeDietTrend(
   windowEnd: Date,
   crossActivities: string[],
 ): Promise<{ grain: TrendGrain; data: DietTrendBucket[] }> {
+  const names = await loadNames(userId);
   // Today is a partial day and would drag every per-day figure down, so the
   // window stops at yesterday — the same cap the summary path uses.
   const yesterday    = yesterdayStr();
@@ -498,7 +504,7 @@ export async function computeDietTrend(
   // padding pulled in from outside the window.
   const entries: { doc: any; date: string }[] = [];
   for (const doc of docs as any[]) {
-    const date = assignDietDate(doc);
+    const date = assignDietDate(doc, names);
     if (!date || date < startStr || date > effectiveEnd) continue;
     entries.push({ doc, date });
   }
@@ -522,7 +528,7 @@ export async function computeDietTrend(
     const key = keyOf(date);
     const acc = accByBucket.get(key);
     if (acc) {
-      accumulateDietRecord(acc, doc, date);
+      accumulateDietRecord(acc, doc, date, names);
       seenByBucket.set(key, (seenByBucket.get(key) ?? 0) + 1);
     }
   }
@@ -544,7 +550,7 @@ export async function computeDietTrend(
     for (const lvl of a.spicinessByDate.values()) spicy[lvl]++;
 
     const relation: Record<string, number> = { ...a.byRelationType };
-    if (a.aloneCount > 0) relation['혼자'] = a.aloneCount;
+    if (a.aloneCount > 0) relation[names.relationship.alone] = a.aloneCount;
 
     const people: Record<string, Record<string, number>> = {};
     for (const [name, d] of Object.entries(a.personMap)) people[name] = d.categories;

@@ -19,10 +19,10 @@
 
 import Log from '@/models/Log';
 
+import { loadNames } from '@/lib/names/names-db';
 export type ExerciseTrendGrain = 'day' | 'week' | 'month';
 
 // The only non-null value in exercise[].setStyle. Verified: 1159 null, 51 총.
-const DAY_TOTAL_MARK = '총';
 
 const r2   = (v: number) => Math.round(v * 100) / 100;
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -144,9 +144,11 @@ interface Rec {
 }
 
 async function fetchRecs(userId: string, crossActivities: string[]): Promise<Rec[]> {
+  const names = await loadNames(userId);
+  const DAY_TOTAL_MARK = names.exerciseDayTotal;
   const filter: Record<string, any> = {
     userId,
-    'activity.category': '운동',
+    'activity.category': names.exerciseCategory,
     exercise: { $exists: true, $not: { $size: 0 } },
   };
   if (crossActivities.length) filter['activity.crossActivity'] = { $in: crossActivities };
