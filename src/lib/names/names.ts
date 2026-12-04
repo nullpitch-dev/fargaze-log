@@ -79,6 +79,12 @@ export interface Names {
   other: string;
   /** Diet: a drink whose ingredients include any of these is caffeine (exact names) */
   caffeineWords: string[];
+  /** Spiciness levels (the nutrient-level list) Diet counts by */
+  spiciness: { high: string; medium: string; low: string };
+  /** The currency a new cost starts in */
+  homeCurrency: string;
+  /** Place words meaning "no place" (Google Calendar leaves them out); any case */
+  noPlaceWords: string[];
 }
 
 export const DEFAULT_NAMES: Names = {
@@ -117,6 +123,9 @@ export const DEFAULT_NAMES: Names = {
   placeholderPerson: '등',
   other: '기타',
   caffeineWords: ['커피', '카페인'],
+  spiciness: { high: 'H', medium: 'M', low: 'L' },
+  homeCurrency: 'GBP',
+  noPlaceWords: ['na', 'n/a'],
 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -141,4 +150,115 @@ export function mergeNames(saved: unknown): Names {
     }
   }
   return out;
+}
+
+// ── The roles, for the Names page (/admin/names) and the rename link (step 4, 4 Dec) ──
+//
+// `source` says which list a value comes from: the page offers that list, a save refuses a
+// value not in it, and a rename / merge in that list moves the value here too. 'free' = a
+// label of the user's own, not data (no list, never moved by a rename).
+
+export type NameSource =
+  | 'activity' | 'category' | 'activityOrCategory' | 'place' | 'person' | 'currency'
+  | 'ingredient' | 'foodUnit' | 'setStyle' | 'sleepQuality' | 'bowelQuality' | 'bowelCharacteristic' | 'bowelAny'
+  | `ref:${string}` | 'free';
+
+export interface RoleDef {
+  key: keyof Names;
+  group: 'Activities' | 'Calendar & Time Use' | 'Places' | 'Fixed values' | 'Sleep & Bowel' | 'Words';
+  label: string;
+  usedBy: string;
+  source: NameSource;
+  /** for an object role: its fields and their labels, in order */
+  fields?: { key: string; label: string }[];
+  /** a list: the order matters (dragged), or not */
+  ordered?: boolean;
+  note?: string;
+}
+
+export const ROLES: RoleDef[] = [
+  { key: 'sleep', group: 'Activities', label: 'Sleep activity', usedBy: 'Sleep, Today, Time Use', source: 'activity' },
+  { key: 'bowel', group: 'Activities', label: 'Bowel activity', usedBy: 'Bowel', source: 'activity' },
+  { key: 'exerciseCategory', group: 'Activities', label: 'Exercise category', usedBy: 'Exercise', source: 'category' },
+  { key: 'transportCategory', group: 'Activities', label: 'Transport category', usedBy: 'Journeys, the form’s journey section', source: 'category' },
+  { key: 'backgroundWork', group: 'Activities', label: 'Background work', usedBy: 'Time Use (others running take that time)', source: 'activity' },
+  { key: 'mealWords', group: 'Activities', label: 'Meals and drinks', usedBy: 'Time Use (split by cross activity)', source: 'activityOrCategory' },
+  { key: 'notTimeCategories', group: 'Activities', label: 'Categories that aren’t time', usedBy: 'Time Use', source: 'category' },
+  { key: 'readingRows', group: 'Activities', label: 'Reading rows', usedBy: 'the Calendar’s reading bars', source: 'activity' },
+  { key: 'periodSuffix', group: 'Activities', label: 'Long-period ending', usedBy: 'Time Use leaves these names out', source: 'free' },
+  { key: 'defaultCross', group: 'Activities', label: 'Default cross activity', usedBy: 'a new record', source: 'ref:activity.crossActivity' },
+  { key: 'quietWork', group: 'Calendar & Time Use', label: 'Quiet work row', usedBy: 'the Calendar’s Hide', source: 'activity' },
+  { key: 'quietDrink', group: 'Calendar & Time Use', label: 'Quiet drink row', usedBy: 'the Calendar’s Hide, Time Use', source: 'activity' },
+  { key: 'quietPlaces', group: 'Calendar & Time Use', label: 'Quiet drink places', usedBy: 'the Calendar’s Hide, Time Use', source: 'place' },
+  { key: 'routineWork', group: 'Calendar & Time Use', label: 'Routine work label', usedBy: 'Time Use (time when only work runs)', source: 'free' },
+  { key: 'hiddenByDefault', group: 'Calendar & Time Use', label: 'Starting hidden activities', usedBy: 'the Calendar, Time Use', source: 'activity',
+    note: 'Only used until Hidden activities is saved in Calendar settings.' },
+  { key: 'home', group: 'Places', label: 'Home', usedBy: 'Journeys, the return-type rule', source: 'place' },
+  { key: 'noPlaceWords', group: 'Places', label: '“No place” words', usedBy: 'Google Calendar (no location)', source: 'free' },
+  { key: 'relationship', group: 'Fixed values', label: 'Relationship', usedBy: 'worked out from People; Diet, Drinking, Interactions, Time Use', source: 'ref:activity.relationship',
+    fields: [{ key: 'alone', label: 'Alone' }, { key: 'together', label: 'With someone' }, { key: 'others', label: 'Someone else’s' }] },
+  { key: 'othersMethod', group: 'Fixed values', label: 'People method for someone else’s', usedBy: 'Relationship', source: 'ref:people.method' },
+  { key: 'meals', group: 'Fixed values', label: 'Meal types', usedBy: 'Diet (breakfast rule), Drinking (occasions)', source: 'ref:food.type',
+    fields: [{ key: 'breakfast', label: 'Breakfast' }, { key: 'lunch', label: 'Lunch' }, { key: 'dinner', label: 'Dinner' }] },
+  { key: 'purpose', group: 'Fixed values', label: 'Journey purposes', usedBy: 'Journeys, the return-type rule', source: 'ref:transport.purpose',
+    fields: [{ key: 'commute', label: 'To work' }, { key: 'home', label: 'Home' }] },
+  { key: 'method', group: 'Fixed values', label: 'Transport methods', usedBy: 'Journeys (speed check, flights)', source: 'ref:transport.method',
+    fields: [{ key: 'walk', label: 'Walking' }, { key: 'train', label: 'Train' }, { key: 'flight', label: 'Flight' }] },
+  { key: 'returnType', group: 'Fixed values', label: 'Return types', usedBy: 'Journeys (getting home)', source: 'ref:transport.returnType',
+    fields: [{ key: 'work', label: 'From work' }, { key: 'workMeal', label: 'Meal on the way' }, { key: 'workErrand', label: 'Errand on the way' },
+      { key: 'dinner', label: 'After a work dinner' }, { key: 'social', label: 'After friends' }] },
+  { key: 'golf', group: 'Fixed values', label: 'Golf cross activity', usedBy: 'Journeys (left out of the dinner groups)', source: 'ref:activity.crossActivity' },
+  { key: 'spiciness', group: 'Fixed values', label: 'Spiciness levels', usedBy: 'Diet', source: 'ref:nutrient_level',
+    fields: [{ key: 'high', label: 'High' }, { key: 'medium', label: 'Medium' }, { key: 'low', label: 'Low' }] },
+  { key: 'homeCurrency', group: 'Fixed values', label: 'Home currency', usedBy: 'the form (a new cost)', source: 'currency' },
+  { key: 'sleepQuality', group: 'Sleep & Bowel', label: 'Sleep quality', usedBy: 'Sleep, the form’s pills', source: 'sleepQuality',
+    fields: [{ key: 'good', label: 'Good' }, { key: 'ok', label: 'OK' }, { key: 'bad', label: 'Bad' }] },
+  { key: 'bowelHow', group: 'Sleep & Bowel', label: 'How it went (easiest first)', usedBy: 'Bowel', source: 'bowelCharacteristic', ordered: true },
+  { key: 'bowelQuality', group: 'Sleep & Bowel', label: 'Bowel quality (hardest first)', usedBy: 'Bowel (order and colours)', source: 'bowelQuality', ordered: true },
+  { key: 'bowelFolded', group: 'Sleep & Bowel', label: 'Bowel values kept folded', usedBy: 'the form', source: 'bowelAny' },
+  { key: 'caffeineWords', group: 'Words', label: 'Caffeine ingredients', usedBy: 'Diet', source: 'ingredient' },
+  { key: 'placeholderPerson', group: 'Words', label: 'Stand-in person', usedBy: 'never counted as a person', source: 'person' },
+  { key: 'other', group: 'Words', label: '“Not given” word', usedBy: 'Insights (a missing value’s bucket)', source: 'free' },
+  { key: 'servingUnit', group: 'Words', label: 'Serving unit', usedBy: 'the form, Diet', source: 'foodUnit' },
+  { key: 'exerciseDayTotal', group: 'Words', label: 'Exercise day-total mark', usedBy: 'Exercise (not a set)', source: 'setStyle' },
+];
+
+/** The values a role holds (a pair role — sleep, bowel — is its activity name). */
+export function roleValues(def: RoleDef, v: unknown): string[] {
+  if (typeof v === 'string') return [v];
+  if (Array.isArray(v)) return v.map(String);
+  if (v && typeof v === 'object') {
+    if (def.key === 'sleep' || def.key === 'bowel') return [String((v as any).name ?? '')];
+    return Object.values(v as Record<string, unknown>).map(String);
+  }
+  return [];
+}
+
+/** Whether a rename in list `src` touches a role of source `role`. */
+export function sourceMatches(role: NameSource, src: NameSource): boolean {
+  if (role === src) return true;
+  if (role === 'activityOrCategory') return src === 'activity' || src === 'category';
+  if (role === 'bowelAny') return src === 'bowelQuality' || src === 'bowelCharacteristic';
+  return false;
+}
+
+/** A role's value with `from` replaced by `to` (list items, object fields; a pair role's
+ *  activity — its category comes along when given). Null when nothing changes. */
+export function renamedValue(def: RoleDef, v: unknown, from: string, to: string, toCategory?: string): unknown | null {
+  if (typeof v === 'string') return v === from ? to : null;
+  if (Array.isArray(v)) {
+    if (!v.includes(from)) return null;
+    const out = v.map(x => (x === from ? to : x));
+    return out.filter((x, i) => out.indexOf(x) === i);     // a merge into a value already listed
+  }
+  if (v && typeof v === 'object') {
+    if (def.key === 'sleep' || def.key === 'bowel') {
+      const p = v as { category: string; name: string };
+      return p.name === from ? { category: toCategory ?? p.category, name: to } : null;
+    }
+    const o = v as Record<string, string>;
+    if (!Object.values(o).includes(from)) return null;
+    return Object.fromEntries(Object.entries(o).map(([k, x]) => [k, x === from ? to : x]));
+  }
+  return null;
 }

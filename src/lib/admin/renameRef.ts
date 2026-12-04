@@ -6,7 +6,7 @@
 //     has merges it into that value (the old row is deleted, its records take the kept
 //     value). Records are changed, never deleted. Preview first; one change-list entry
 //     with Mark repeated; Undo until the next migration, a merge only before the tick.
-//   - Values the site's code looks for are refused, both ways (IN_CODE).
+//   - Values the site's code looks for are names (/admin/names) since 4 Dec: they follow (nameLink.ts).
 //   - People method / type: the list also holds combinations for the sheet's dropdown
 //     ('가족|친목', no records). Renaming 친목 renames every combination that has it as
 //     one of its '|' parts; a combination that then equals another is merged into it.
@@ -45,26 +45,9 @@ const COLUMN: Record<string, { i: number; label: string; formulaInEntry?: boolea
   'transport.returnType': { i: 60, label: 'Return type' },
 };
 
-/** Values the site's code looks for by name, with what would break (8 Nov). */
-const IN_CODE: Record<string, Record<string, string>> = {
-  'activity.crossActivity': { '골프': 'Journeys (after dinner with friends leaves golf out)' },
-  'activity.relationship': { '혼자': 'it is calculated from People; Diet and Drinking', '함께': 'it is calculated from People; Interactions', '타인': 'it is calculated from People' },
-  'food.type': { '아침': 'Diet (the breakfast rule) and Drinking', '점심': 'Drinking', '저녁': 'Drinking' },
-  'transport.purpose': { '출근': 'Journeys', '귀가': 'Journeys and the return-type rule' },
-  'transport.method': { '도보': 'Journeys (speed check)', '기차': 'Journeys (speed check)', '비행기': 'Journeys (flights)' },
-  'transport.returnType': {
-    '근무 후 귀가': 'Journeys', '퇴근길 식사 후 귀가': 'Journeys', '퇴근길 볼일 후 귀가': 'Journeys',
-    '업무회식 후 귀가': 'Journeys', '친목모임 후 귀가': 'Journeys',
-  },
-  'people.method': { '타인': 'the Relationship formula' },
-};
-
 export const isRefList = (def: ListDef) => def.slug.startsWith('ref-') && typeof def.filter?.listName === 'string';
 const listNameOf = (def: ListDef) => String(def.filter!.listName);
 
-export function refLockedNames(def: ListDef): Record<string, string> {
-  return IN_CODE[listNameOf(def)] ?? {};
-}
 
 interface Shape {
   listName: string;
@@ -144,9 +127,6 @@ async function makePlan(def: ListDef, sh: Shape, userId: string, id: string, val
   if (!to) return fail(400, 'Value is required.');
   if (to === from) return fail(400, 'Nothing changed.');
 
-  const code = IN_CODE[sh.listName] ?? {};
-  if (code[from]) return fail(409, `${from} can't be renamed or merged here: the site's code looks for it by name (${code[from]}). The code has to change first.`);
-  if (code[to]) return fail(409, `Can't merge into ${to} here: the site's code looks for it by name (${code[to]}), and its records would change meaning. Ask Claude.`);
   const isCombo = from.includes('|');
   if (to.includes('|') && !(sh.peopleField && isCombo)) {
     return fail(400, sh.peopleField

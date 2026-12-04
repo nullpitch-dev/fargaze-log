@@ -21,6 +21,8 @@ import FavoritePlace from '@/models/FavoritePlace';
 import { type ListDef, type CellValue, toRow, lockedColumns } from './lists';
 import { ENTRY_GROUPS } from '@/lib/entry/groups';
 
+import { rowLink } from './nameLink';
+import { rolesUsing } from '@/lib/names/names-db';
 export type WriteResult =
   | { ok: true; id: string; sheetNeeded: boolean }
 	| { ok: false; status: number; error: string; needsConfirm?: { column: string; label: string; value: string }; needsRename?: boolean };
@@ -295,6 +297,12 @@ export async function deleteRow(def: ListDef, userId: string, id: string): Promi
     used = await rowUsage(def, userId, before as Record<string, unknown>);
   }
   if (used) return fail(409, `Can't delete: ${records(used)} this row.`);
+  // (4 Dec) A value one of the names holds (/admin/names): the name would point at nothing.
+  const link = rowLink(def, existing);
+  if (link?.value) {
+    const roles = await rolesUsing(userId, link.src, link.value);
+    if (roles.length) return fail(409, `Can't delete: ${link.value} is used in Names (${roles.join(', ')}). Change it on /admin/names first.`);
+  }
   // Place points: 집 / 회사 … resolve to it in a favourite-place period, with or
   // without records yet; deleting it would leave that period without a point.
   if (def.viaFavorites) {

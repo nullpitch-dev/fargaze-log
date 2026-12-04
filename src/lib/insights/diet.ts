@@ -15,6 +15,9 @@ import {
 
 const CARB_SCORE: Record<string, number> = { H: 2, M: 1, L: 0 };
 const spRank = (x: string | undefined) => (x === 'H' ? 3 : x === 'M' ? 2 : 1); // L / none = 1
+/** A record's spiciness as H / M / L, read with the user's levels (names.spiciness; 4 Dec). */
+const spKey = (v: unknown, n: Names): 'H' | 'M' | 'L' | undefined =>
+  v === n.spiciness.high ? 'H' : v === n.spiciness.medium ? 'M' : v === n.spiciness.low ? 'L' : undefined;
 
 // ── Day assignment ───────────────────────────────────────────────────────────
 // 아침 is exempt from the 6 am rule: a pre-6 am breakfast keeps its own
@@ -164,8 +167,8 @@ function accumulateDietRecord(acc: DietAccum, d: any, dateStr: string, names: Na
   // evidence of a mild meal, so it contributes nothing, and a day where
   // nothing was recorded gets no entry at all — its bucket then totals zero
   // and the stacked area draws a gap instead of a full band of L.
-  const sp: string | undefined = d.food?.spiciness;
-  if (sp === 'H' || sp === 'M' || sp === 'L') {
+  const sp = spKey(d.food?.spiciness, names);
+  if (sp) {
     const prev = acc.spicinessByDate.get(dateStr);
     if (!prev || spRank(sp) > spRank(prev)) acc.spicinessByDate.set(dateStr, sp);
   }
@@ -220,12 +223,12 @@ function dayEntryOf(d: any, names: Names): DietDayEntry | null {
 
   let mins = hourStringToMinutes(d.start?.hour) ?? 0;
   if (!isBreakfastRecord(d, names) && mins < SLEEP_THRESHOLD_HOUR * 60) mins += 1440;
-  const sp = d.food?.spiciness;
+  const sp = spKey(d.food?.spiciness, names);
   return {
     time: d.start?.hour ?? null,
     type: d.food?.type ?? null,
     foods, drinks, servings, drinkAmount,
-    spicy: sp === 'H' || sp === 'M' || sp === 'L' ? sp : null,
+    spicy: sp ?? null,
     sortMins: mins,
   };
 }

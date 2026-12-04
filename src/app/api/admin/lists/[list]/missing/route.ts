@@ -16,6 +16,7 @@ import { missingPoints, type MissingPoint } from '@/lib/admin/usage';
 import AdminSettings from '@/models/AdminSettings';
 import { previewNameRename, applyNameRename } from '@/lib/admin/renamePlace';
 
+import { addNamesNote, namesAfterChange } from '@/lib/admin/rename';
 const MONTHS = new Set(['3', '6', '12', 'all']);
 
 /** Today's date in London (local dates are the truth), N months back, as YYYYMMDD. */
@@ -70,10 +71,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ list: s
     const { from, to } = body.rename;
     if (typeof body.expectRecords === 'number') {
       const r = await applyNameRename(def, userId, from, to, body.expectRecords);
+      if (r.ok) await namesAfterChange(def, userId, r.changeId);   // the names follow (4 Dec)
       return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.error }, { status: r.status });
     }
     const r = await previewNameRename(def, userId, from, to);
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    await addNamesNote(def, userId, r.preview);
     return NextResponse.json({ preview: { ...r.preview, plan: undefined } });
   }
   const name = typeof body.exclude === 'string' ? body.exclude.trim() : typeof body.putBack === 'string' ? body.putBack.trim() : '';

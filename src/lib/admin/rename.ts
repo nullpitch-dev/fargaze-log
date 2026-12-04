@@ -31,9 +31,11 @@ import { RECORDS_LIST, undoRecordChange, recordUndoBlocked } from '@/lib/records
 import { undoReplace } from '@/lib/records/replace';
 import { type ListDef, toRow } from './lists';
 import { PLACE_SLUG, previewPlaceRename, applyPlaceRename, undoPlaceChange, type PlacePreview } from './renamePlace';
-import { isRefList, refLockedNames, previewRefRename, applyRefRename, undoRefChange, type RefPreview } from './renameRef';
-import { isItemList, itemLockedNames, previewItemRename, applyItemRename, undoItemChange, type ItemPreview } from './renameItem';
+import { isRefList, previewRefRename, applyRefRename, undoRefChange, type RefPreview } from './renameRef';
+import { isItemList, previewItemRename, applyItemRename, undoItemChange, type ItemPreview } from './renameItem';
 
+import { linkOf } from './nameLink';
+import { followNote, followRename, loadNames, restoreNames } from '@/lib/names/names-db';
 // ── What follows, per list ───────────────────────────────────────────────────
 
 interface Follow {
@@ -42,8 +44,6 @@ interface Follow {
   rec: { key: string; cat: string };
   /** The master tab and the record columns in the sheet. Master tabs: name in A, category in B. */
   sheet: { tab: string; keyLetter: string; catLetter: string; catIsFormulaInEntry: boolean };
-  /** Values the site's code looks for by name, with the pages that would break. */
-  inCode: { key: Record<string, string>; cat: Record<string, string> };
   calendar: boolean;
 }
 
@@ -53,12 +53,6 @@ const FOLLOW: Record<string, Follow> = {
     noun: 'activity',
     rec: { key: 'activity.name', cat: 'activity.category' },
     sheet: { tab: 'Activity', keyLetter: 'B', catLetter: 'A', catIsFormulaInEntry: true },
-    inCode: {
-      // src/lib/insights/sleep.ts, bowel.ts, api/insights/stats, calendar/_lib/month-layout.ts
-      key: { '수면': 'Sleep and Insights stats', '대변': 'Bowel', '독서(기간)': 'the Calendar’s reading row', '공부(기간)': 'the Calendar’s reading row' },
-      // sleep.ts, bowel.ts, api/insights/correlate, transport*.ts, exercise*.ts
-      cat: { '생리': 'Sleep, Bowel and Insights stats', '이동': 'Transport and Journeys', '운동': 'Exercise' },
-    },
     calendar: true,
   },
   cost: {
@@ -66,23 +60,17 @@ const FOLLOW: Record<string, Follow> = {
     noun: 'detail',
     rec: { key: 'cost.categoryDetail', cat: 'cost.category' },
     sheet: { tab: 'Cost', keyLetter: 'AG', catLetter: 'AH', catIsFormulaInEntry: false },
-    inCode: { key: {}, cat: {} },
     calendar: false,
   },
 };
 
 export const followFor = (def: ListDef): Follow | null => (def.recordsFollow ? FOLLOW[def.slug] ?? null : null);
 
-/** Names and categories the page shows as locked, with the pages that need them. */
-export function lockedNames(def: ListDef): { key: Record<string, string>; cat: Record<string, string> } {
-  if (isRefList(def)) return { key: refLockedNames(def), cat: {} };          // #67.5
-  if (isItemList(def)) return { key: itemLockedNames(def), cat: {} };        // #67.9
-  const f = followFor(def);
-  return { key: f?.inCode.key ?? {}, cat: f?.inCode.cat ?? {} };
+/** Names and categories the page shows as locked. None since 4 Dec: the names the code looks
+ *  for are settings (/admin/names) and follow a rename (nameLink.ts). Kept for the page's shape. */
+export function lockedNames(_def: ListDef): { key: Record<string, string>; cat: Record<string, string> } {
+  return { key: {}, cat: {} };
 }
-
-// Same starting list as src/app/api/calendar/settings/route.ts (used while the field is absent).
-const DEFAULT_HIDDEN_NAMES = ['정식 운동', '약식 운동'];
 
 // ── Plans ────────────────────────────────────────────────────────────────────
 
@@ -126,7 +114,6 @@ async function makePlan(def: ListDef, f: Follow, userId: string, req: RenameRequ
     const from = str(req.from), to = str(req.to);
     if (!from || !to) return fail(400, 'Choose a category and type its new name.');
     if (from === to) return fail(400, 'Nothing changed.');
-    if (f.inCode.cat[from]) return fail(409, `${from} can't be renamed here: the site's code looks for it by name (${f.inCode.cat[from]}). The code has to change first.`);
     const rows = await model.find({ userId, category: from }).select('_id').lean() as any[];
     if (!rows.length) return fail(404, `There is no category ${from}. Reload the page.`);
     const exists = await model.exists({ userId, category: to });
@@ -139,7 +126,6 @@ async function makePlan(def: ListDef, f: Follow, userId: string, req: RenameRequ
   let toKey = str(req.values[f.keyCol]), toCat = str(req.values.category);
   if (!toKey || !toCat) return fail(400, 'Both columns are required.');
   if (toKey === fromKey && toCat === fromCat) return fail(400, 'Nothing changed.');
-  if (f.inCode.key[fromKey]) return fail(409, `${fromKey} can't be renamed or moved here: the site's code looks for it by name (${f.inCode.key[fromKey]}). The code has to change first.`);
 
   let action: RowAction;
   let targetId: string | null = null;
@@ -257,6 +243,37 @@ export function stepsFor(f: Follow, p: Plan, c: Counts, masterRows: number): str
 // ── Preview ──────────────────────────────────────────────────────────────────
 
 export async function previewRename(def: ListDef, userId: string, req: RenameRequest): Promise<{ ok: true; preview: Preview | PlacePreview | RefPreview | ItemPreview } | Fail> {
+  const out = await previewRenameOnly(def, userId, req);
+  if (out.ok) await addNamesNote(def, userId, out.preview);
+  return out;
+}
+
+/** (4 Dec) A preview line when a name (/admin/names) holds the value: it follows. */
+export async function addNamesNote(def: ListDef, userId: string, preview: { warnings: string[]; plan?: any }) {
+  const l = linkOf(def, preview.plan);
+  if (!l) return;
+  const line = await followNote(userId, l.src, l.from, l.to, preview.plan?.action === 'merge');
+  if (line) preview.warnings.push(line);
+}
+
+/** (4 Dec) After a change: the names holding its old value follow, and the change keeps
+ *  which ones (an undo takes back only those). */
+export async function namesAfterChange(def: ListDef, userId: string, changeId: string) {
+  const ch = await MasterChange.findOne({ _id: changeId, userId }).lean() as any;
+  const l = linkOf(def, ch?.extra?.plan);
+  if (!l) return;
+  const moved = await followRename(userId, l.src, l.from, l.to, { toCategory: l.toCategory });
+  if (moved.keys.length) await MasterChange.updateOne({ _id: ch._id }, { $set: { 'extra.names': { ...l, keys: moved.keys, before: moved.before, after: moved.after } } });
+}
+
+/** (4 Dec) After an undo: the names that followed the change go back. */
+async function namesAfterUndo(userId: string, ch: any) {
+  const n = ch?.extra?.names;
+  if (!n?.before) return;
+  await restoreNames(userId, n.before, n.after);
+}
+
+async function previewRenameOnly(def: ListDef, userId: string, req: RenameRequest): Promise<{ ok: true; preview: Preview | PlacePreview | RefPreview | ItemPreview } | Fail> {
   if (isItemList(def)) {                                                 // #67.9
     if (req.mode !== 'row') return fail(400, 'This list has no categories to rename.');
     const out = await previewItemRename(def, userId, req.id, req.values);
@@ -329,7 +346,7 @@ async function calendarChange(userId: string, p: Plan, write: boolean, session?:
   }
 
   if (p.from.key === p.to.key) return null;
-  const names = [...(doc?.hiddenNames ?? DEFAULT_HIDDEN_NAMES)] as string[];
+  const names = [...(doc?.hiddenNames ?? (await loadNames(userId)).hiddenByDefault)] as string[];
   if (!names.includes(p.from.key)) return null;
   set.hiddenNames = names.filter(x => x !== p.from.key);
   if (p.action !== 'merge' && !set.hiddenNames.includes(p.to.key)) set.hiddenNames.push(p.to.key);
@@ -342,6 +359,13 @@ async function calendarChange(userId: string, p: Plan, write: boolean, session?:
 // ── Apply ────────────────────────────────────────────────────────────────────
 
 export async function applyRename(def: ListDef, userId: string, req: RenameRequest, expectRecords: number):
+  Promise<{ ok: true; changeId: string; recordsChanged: number; sheetNeeded?: boolean } | Fail> {
+  const r = await applyRenameOnly(def, userId, req, expectRecords);
+  if (r.ok) await namesAfterChange(def, userId, r.changeId);
+  return r;
+}
+
+async function applyRenameOnly(def: ListDef, userId: string, req: RenameRequest, expectRecords: number):
   Promise<{ ok: true; changeId: string; recordsChanged: number; sheetNeeded?: boolean } | Fail> {
   if (isItemList(def)) {                                                 // #67.9
     return req.mode === 'row' ? applyItemRename(def, userId, req.id, req.values, expectRecords) : fail(400, 'This list has no categories to rename.');
@@ -436,6 +460,13 @@ export async function undoChange(userId: string, changeId: string, defOf: (slug:
   }
   const blocked = undoBlocked(ch);
   if (blocked) return fail(409, blocked);
+  const r = await undoListChange(userId, ch, defOf);
+  if (r.ok) await namesAfterUndo(userId, ch);
+  return r;
+}
+
+async function undoListChange(userId: string, ch: any, defOf: (slug: string) => ListDef | undefined):
+  Promise<{ ok: true; changeId: string; recordsChanged: number; sheetNeeded: boolean } | Fail> {
   const def = defOf(ch.list);
   if (def?.slug === PLACE_SLUG) return undoPlaceChange(def, userId, ch);
   if (def && isRefList(def)) return undoRefChange(def, userId, ch);     // #67.5

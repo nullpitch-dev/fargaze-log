@@ -31,6 +31,7 @@ import connectDB from '../mongodb';
 import { eventOf, calendarOf, type GEvent, type ZoneInfo } from './event';
 import { calendarIdOf, syncConfigured } from './config';
 
+import { loadNames } from '@/lib/names/names-db';
 // The Google library only when a call is due (26 Nov, Vercel CPU: it was parsed on every cold
 // start of every route that starts a sync).
 let googleMod: Promise<any> | null = null;
@@ -175,6 +176,7 @@ async function pass(userId: string, since: Date, extraIds: string[], all: boolea
   if (!items.size) return { cursor };
 
   const zones = await zonesOf(userId);
+  const noPlace = (await loadNames(userId)).noPlaceWords;
   const rowByDoc = new Map<string, any>(rows.map(r => [idOf(r.docId), r]));
   const hints = [...items.values()].map(i => i.doc?.sync?.eventId).filter((x: any) => typeof x === 'string' && x);
   const hintRows = hints.length ? await GcalEvent.find({ userId, eventId: { $in: hints } }).lean() as any[] : [];
@@ -214,7 +216,7 @@ async function pass(userId: string, since: Date, extraIds: string[], all: boolea
     const cal = calendarOf(it.doc)!;
     const calendarId = calendarIdOf(cal);
     if (!calendarId) return true;                  // this calendar isn't set up here
-    const built = eventOf(it.doc, zones);
+    const built = eventOf(it.doc, zones, noPlace);
     if (!built.ok) {
       const old = rowByDoc.get(it.id);
       if (old?.error !== `not sent: ${built.why}`) { rep.failed.push(`${it.id}: ${built.why}`); await saveRow(userId, it, cal, old?.eventId ?? null, null, null, `not sent: ${built.why}`, old); }

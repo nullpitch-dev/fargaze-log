@@ -32,22 +32,9 @@ const SLUGS = ['ingredient', 'alcohol', 'bowel'] as const;
 type Slug = typeof SLUGS[number];
 export const isItemList = (def: ListDef) => (SLUGS as readonly string[]).includes(def.slug);
 
-/** Names the code looks for, shown locked on the page (bowel: only the value box). */
-export function itemLockedNames(def: ListDef): Record<string, string> {
-  return def.slug === 'bowel' ? { ...IN_CODE['bowel:characteristics'] } : {};
-}
 
 /** The columns that name the row (the rest must stay as they are in a rename). */
 const KEY: Record<Slug, string[]> = { ingredient: ['level2'], alcohol: ['item', 'unit'], bowel: ['value'] };
-
-/** Values the site's code looks for (refused both ways). */
-const IN_CODE: Record<string, Record<string, string>> = {
-  'bowel:characteristics': { '편하게': 'the Bowel insight (how it went)', '급하게': 'the Bowel insight (how it went)', '힘들게': 'the Bowel insight (how it went)' },
-};
-/** Values whose order the code knows (a warning, not refused). */
-const ORDERED: Record<string, string[]> = {
-  'bowel:quality': ['토끼똥', '딱딱함', '푸석함', '가늠', '좋음', '보통', '무름', '묽음', '설사'],
-};
 
 export interface ItemPlan {
   mode: 'item';
@@ -103,10 +90,6 @@ async function makePlan(def: ListDef, userId: string, id: string, values: Record
   if (same(from, to)) return fail(400, 'Nothing changed.');
   if (moved.length) return fail(409, 'Change the name on its own, then the other columns.');
   const field = slug === 'bowel' ? str(before.field) : null;
-  const inCode = field ? IN_CODE[`bowel:${field}`] : undefined;
-  for (const v of [from.value, to.value]) {
-    if (inCode && v && inCode[v]) return fail(409, `Locked: the site’s code looks for ${v} by name (${inCode[v]}). The code has to change first.`);
-  }
   // A name the list has already: a merge into that row.
   const match: Record<string, unknown> = { userId, ...(field ? { field } : {}) };
   for (const k of keys) match[k] = to[k];
@@ -218,12 +201,6 @@ export async function previewItemRename(def: ListDef, userId: string, id: string
     warnings.push(`${label(p.slug, p.from)} is deleted from the list; its records take ${label(p.slug, p.to)}${p.slug === 'alcohol' ? ' and its conversion' : p.slug === 'bowel' ? ' and its score' : ' and its group'}. Records are changed, not deleted.`);
     const both = hits.filter(h => Object.keys(h.after).some(k => Array.isArray(h.after[k]) && (h.after[k] as unknown[]).length < (h.before[k] as unknown[]).length)).length;
     if (both) warnings.push(`${plural(both, 'record')} had both names: ${label(p.slug, p.to)} is kept once.`);
-  }
-  if (p.slug === 'bowel' && p.field && ORDERED[`bowel:${p.field}`]) {
-    const order = ORDERED[`bowel:${p.field}`];
-    if (order.includes(p.from.value) && !order.includes(p.to.value)) {
-      warnings.push(`The Bowel insight orders quality values by name: ${p.to.value} goes after 설사 until the code learns it. Tell Claude to add it.`);
-    }
   }
   if (counts.plans) warnings.push(`${plural(counts.plans, 'open plan')} change${counts.plans === 1 ? 's' : ''} too.`);
   return { ok: true, hits, preview: { title: titleOf(p, def.title), counts, rows: 1, warnings, sheetSteps: NO_SHEET, plan: p } };

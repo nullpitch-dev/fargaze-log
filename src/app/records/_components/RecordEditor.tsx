@@ -33,7 +33,7 @@ import { ChangeTable, type Line, type Plain } from './ChangeTable';
 import { relationshipOf } from '@/lib/records/relationship';
 import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
 import { addMinutes, localNow, zoneCodeFor, zoneFits, type ZoneRow } from '@/lib/entry/time';
-import { RESETTABLE, resetSection, HOME_CURRENCY, type ResettableSection } from '@/lib/entry/forms';
+import { RESETTABLE, resetSection, type ResettableSection } from '@/lib/entry/forms';
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
 import { dropOutbox, fetchWithin, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
 
@@ -310,7 +310,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const [resultError, setResultError] = useState('');
   /** The whole-meal amount, when that box is ticked. */
   const [whole, setWhole] = useState<{ amount: any; unit: string } | null>(null);
-  /** The entry app's cost starts in HOME_CURRENCY until KRW is picked (Hyoje, 11 Nov). */
+  /** The entry app's cost starts in the home currency (names.homeCurrency) until KRW is picked (Hyoje, 11 Nov). */
   const [krwPicked, setKrwPicked] = useState(false);
   /** A rate typed for this record (undefined = the starting rate). */
   const [rateOverride, setRateOverride] = useState<number | string | null | undefined>(undefined);
@@ -891,10 +891,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const saved = rec.form.cost;
   const impliedRate = !entryMode && saved.currency && Number(saved.amountForeign) > 0 && Number(saved.amountKRW) > 0
     ? Math.round((Number(saved.amountKRW) / Number(saved.amountForeign)) * 100) / 100 : null;
-  // The currency shown: the form's, or in the entry app HOME_CURRENCY while no amount is
+  // The currency shown: the form's, or in the entry app the home currency (names) while no amount is
   // typed and KRW wasn't picked. It goes into the form with the first amount typed.
   const cur = f.cost.currency || (entryMode && !krwPicked && f.cost.amountKRW == null && f.cost.amountForeign == null
-    && opts.currencies.includes(HOME_CURRENCY) ? HOME_CURRENCY : '');
+    && opts.currencies.includes(names.homeCurrency) ? names.homeCurrency : '');
   const rate: any = rateOverride !== undefined ? rateOverride
     : (cur === saved.currency && impliedRate != null ? impliedRate : latestRate(cur));
   const krw = (foreign: unknown, r: unknown) =>

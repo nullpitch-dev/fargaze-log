@@ -26,7 +26,8 @@ const pad = (x: number) => String(x).padStart(2, '0');
 const s = (v: unknown) => (v == null ? '' : String(v).trim());
 
 /** "na", "n/a", "NA" — the sheet's way of saying no place. */
-export const isNoPlace = (v: unknown) => !s(v) || /^n\/?a$/i.test(s(v));
+/** Empty, or one of the user's "no place" words (names.noPlaceWords: na, n/a), any case. */
+export const isNoPlace = (v: unknown, words: string[]) => !s(v) || words.some(w => w.toLowerCase() === s(v).toLowerCase());
 
 /** +5.5 → "+05:30"; −3 → "-03:00"; 0 → "+00:00". */
 export function offsetText(hours: number): string {
@@ -86,7 +87,7 @@ export function peopleText(people: any): string {
 export type EventResult = { ok: true; event: GEvent } | { ok: false; why: string };
 
 /** The event for a record or plan. A plan's end is its planned end (an older plan: its end). */
-export function eventOf(doc: any, zones: Map<string, ZoneInfo>): EventResult {
+export function eventOf(doc: any, zones: Map<string, ZoneInfo>, noPlace: string[]): EventResult {
   const start = pointOf(doc?.start, zones);
   if (!start) return { ok: false, why: 'no start date' };
   const endRaw = doc?.end?.year ? doc.end : doc?.plannedEnd?.year ? doc.plannedEnd : null;
@@ -112,8 +113,8 @@ export function eventOf(doc: any, zones: Map<string, ZoneInfo>): EventResult {
     }
   }
 
-  const place = !isNoPlace(doc?.location?.activity) ? s(doc.location.activity)
-    : !isNoPlace(doc?.location?.other) ? s(doc.location.other) : '';
+  const place = !isNoPlace(doc?.location?.activity, noPlace) ? s(doc.location.activity)
+    : !isNoPlace(doc?.location?.other, noPlace) ? s(doc.location.other) : '';
   const who = peopleText(doc?.people);
   const notes = s(doc?.notes);
   const description = [who && `People: ${who}`, notes].filter(Boolean).join('\n\n');
