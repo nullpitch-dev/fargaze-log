@@ -39,6 +39,8 @@ import { formatDuration } from '../_lib/format';
 import { Segmented } from '../_components/Segmented';
 import type { WidgetProps, WidgetViewMode } from '../_lib/types';
 
+import { useNames } from '../_lib/names';
+import type { Names } from '@/lib/names/names';
 interface Item { name: string; seconds: number }
 interface Category { category: string; seconds: number; items: Item[] }
 interface Summary {
@@ -73,9 +75,10 @@ function nowLocal(): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
-/** What the switches took out of the period, e.g. " (without 수면, 일상 업무)". */
-function outText(d: Summary): string {
-  const out = [d.sleepSeconds > 0 && '수면', d.workSeconds > 0 && '일상 업무'].filter(Boolean);
+/** What the switches took out of the period, e.g. " (without 수면, 일상 업무)" — the user's
+ *  names (names.sleep.name, names.routineWork). */
+function outText(d: Summary, n: Names): string {
+  const out = [d.sleepSeconds > 0 && n.sleep.name, d.workSeconds > 0 && n.routineWork].filter(Boolean);
   return out.length ? ` (without ${out.join(', ')})` : '';
 }
 
@@ -125,6 +128,7 @@ function flatItems(cats: Category[]): { name: string; seconds: number; category:
 interface Line { category?: string; name: string; label: string }
 
 function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; isDark: boolean; listBy: ListBy; onPick?: (l: Line) => void }) {
+  const names = useNames();
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [shareShown, setShareShown] = useState<Share>(80);
   const [hover, setHover] = useState<string | null>(null);
@@ -183,7 +187,7 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
             {formatDuration(data.recordedSeconds)}
           </span>
           <span className="text-xs text-stone-400 dark:text-zinc-500 mt-0.5">
-            recorded of {formatDuration(data.totalSeconds)}{outText(data)} · {pctText(data.recordedSeconds, data.totalSeconds)}
+            recorded of {formatDuration(data.totalSeconds)}{outText(data, names)} · {pctText(data.recordedSeconds, data.totalSeconds)}
           </span>
         </div>
         <div className="flex flex-col items-start @[34rem]:items-end">
@@ -326,6 +330,7 @@ function kept(): { listBy: ListBy; sleep: boolean; work: boolean } {
 }
 
 export function TimeUseWidget({ globalFilter }: WidgetProps) {
+  const names = useNames();
   const isDark = useIsDark();
   const [listBy, setListBy] = useState<ListBy>('category');
   const [withSleep, setWithSleep] = useState(true);
@@ -393,7 +398,7 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
             <Segmented<ListBy> value={listBy} onChange={setListBy}
               options={[['category', 'Category'], ['activity', 'Activity']]} />
             <div className="flex items-center gap-3">
-              {([['수면', withSleep, setWithSleep], ['일상 업무', withWork, setWithWork]] as const).map(([label, on, set]) => (
+              {([[names.sleep.name, withSleep, setWithSleep], [names.routineWork, withWork, setWithWork]] as const).map(([label, on, set]) => (
                 <label key={label} className="flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-300 cursor-pointer select-none">
                   <input type="checkbox" checked={on} onChange={e => set(e.target.checked)}
                     className="accent-stone-700 dark:accent-zinc-300" />

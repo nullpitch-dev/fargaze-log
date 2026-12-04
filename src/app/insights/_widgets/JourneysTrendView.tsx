@@ -45,6 +45,7 @@ import { BUCKET_OPTIONS } from './WeightTrendView';
 import { chartColors, autoColorMap } from '../_lib/chart-colors';
 import type { TrendGrain } from '@/lib/insights/trend-window';
 
+import { useNames } from '../_lib/names';
 // ── Payload from /api/insights/stats?metric=transport.trend ──────────────────
 
 export type DayKind = 'all' | 'weekday' | 'weekend';
@@ -146,6 +147,7 @@ const TABS: [JourneysTrendTab, string][] = [
 ];
 
 export function JourneysTrendView(p: Props) {
+  const names = useNames();
   const { data, isDark, tab, days } = p;
   const cc = chartColors(isDark);
   const minCov = data?.kmMinCoverage ?? 0.5;
@@ -283,8 +285,8 @@ export function JourneysTrendView(p: Props) {
           names={{ from: 'Leave', to: 'Arrive', duration: 'Takes' }} notes={notes} />
         <Note>
           {out
-            ? 'The band runs from average leaving time to average arrival at work (the first 출근 of each day); the dashed line on the right is the average travel time.'
-            : 'The band runs from average leaving work to average arrival home; the dashed line on the right is the average travel time. For 퇴근길 식사 / 볼일 the time is the sum of the legs, so it can be shorter than the band.'}
+            ? 'The band runs from average leaving time to average arrival at work (the first commute of each day); the dashed line on the right is the average travel time.'
+            : `The band runs from average leaving work to average arrival home; the dashed line on the right is the average travel time. For ${names.returnType.workMeal} / ${names.returnType.workErrand} the time is the sum of the legs, so it can be shorter than the band.`}
         </Note>
         {kmVals.some(v => v !== null) && (
           <>
@@ -390,7 +392,7 @@ export function JourneysTrendView(p: Props) {
           </div>
         );
       case 'commute':
-        return <Segmented<Side> value={p.side} onChange={p.onSideChange} options={[['out', '출근'], ['back', '퇴근']]} />;
+        return <Segmented<Side> value={p.side} onChange={p.onSideChange} options={[['out', 'To work'], ['back', 'From work']]} />;
       case 'home':
         return (
           <Segmented<string> value={p.homeGroup} onChange={p.onHomeGroupChange}

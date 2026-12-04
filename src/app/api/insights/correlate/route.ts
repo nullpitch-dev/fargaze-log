@@ -132,8 +132,8 @@ export async function GET(request: NextRequest) {
       n: pairs.length,
       pairs,
       labels: {
-        metricA: metricA === 'alcohol.units' ? '음주 횟수' : '수면 시간',
-        metricB: metricB === 'sleep.duration' ? '수면 시간 (분)' : '음주 횟수',
+        metricA: metricA === 'alcohol.units' ? 'Drinking sessions' : 'Sleep time',
+        metricB: metricB === 'sleep.duration' ? 'Sleep time (min)' : 'Drinking sessions',
       },
     });
   }

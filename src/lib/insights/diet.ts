@@ -117,15 +117,15 @@ function accumulateDietRecord(acc: DietAccum, d: any, dateStr: string, names: Na
     } else {
       const eventCategoryCounts: Record<string, number> = {};
       for (const g of d.people) {
-        const c = g.category ?? '기타';
+        const c = g.category ?? names.other;
         eventCategoryCounts[c] = (eventCategoryCounts[c] ?? 0) + 1;
       }
-      const dom = Object.entries(eventCategoryCounts).sort((x, y) => y[1] - x[1])[0]?.[0] ?? '기타';
+      const dom = Object.entries(eventCategoryCounts).sort((x, y) => y[1] - x[1])[0]?.[0] ?? names.other;
       acc.byRelationType[dom] = (acc.byRelationType[dom] ?? 0) + 1;
 
       const seen = new Set<string>();
       for (const g of d.people) {
-        const c = g.category ?? '기타';
+        const c = g.category ?? names.other;
         const targets: string[] = Array.isArray(g.targets)
           ? g.targets
           : typeof g.target === 'string' ? [g.target] : [];
@@ -348,7 +348,7 @@ export async function computeDietSummary(
 
   const toIngArr = (m: Map<string, number>) =>
     [...m.entries()].sort((x, y) => y[1] - x[1])
-      .map(([level2, count]) => ({ level2, level1: a.level1Map.get(level2) ?? '기타', count }));
+      .map(([level2, count]) => ({ level2, level1: a.level1Map.get(level2) ?? names.other, count }));
   const toItemArr = (m: Map<string, number>) =>
     [...m.entries()].sort((x, y) => y[1] - x[1]).map(([item, count]) => ({ item, count }));
 
@@ -365,7 +365,7 @@ export async function computeDietSummary(
   };
 
   const dominantKey = (counts: Record<string, number>): string =>
-    Object.entries(counts).sort((x, y) => y[1] - x[1])[0]?.[0] ?? '기타';
+    Object.entries(counts).sort((x, y) => y[1] - x[1])[0]?.[0] ?? names.other;
   const topPeople = Object.entries(a.personMap)
     .sort((x, y) => y[1].total - x[1].total)
     .slice(0, 10)

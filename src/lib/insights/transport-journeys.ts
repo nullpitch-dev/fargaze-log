@@ -103,7 +103,7 @@ export function trueInstant(dt: Date | undefined, offsetHours: number | undefine
 }
 
 /** Raw 이동 documents → legs sorted by start. Rows without start or end are dropped. */
-export function legsFromDocs(docs: any[], names: Pick<Names, 'placeholderPerson'>): Leg[] {
+export function legsFromDocs(docs: any[], names: Pick<Names, 'placeholderPerson' | 'other'>): Leg[] {
   return docs
     .filter(d => d.start?.datetime && d.end?.datetime)
     .map(d => ({
@@ -122,7 +122,7 @@ export function legsFromDocs(docs: any[], names: Pick<Names, 'placeholderPerson'
       returnType: s(d.transport?.returnType),
       crossActivity: s(d.activity?.crossActivity),
       people: (d.people ?? [])
-        .map((p: any) => ({ name: s(p.target), category: s(p.category) || '기타' }))
+        .map((p: any) => ({ name: s(p.target), category: s(p.category) || names.other }))
         .filter((p: Person) => p.name && p.name !== names.placeholderPerson),
       km: null,
     }))

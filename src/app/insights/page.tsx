@@ -22,6 +22,7 @@ import { TimeUseWidget } from './_widgets/TimeUseWidget';
 import { HowOftenWidget } from './_widgets/HowOftenWidget';
 import { SinceThenWidget } from './_widgets/SinceThenWidget';
 
+import { NamesProvider } from './_lib/names';
 // ── Widget registry ───────────────────────────────────────────────────────────
 
 interface WidgetConfig {
@@ -186,6 +187,7 @@ export default function InsightsPage() {
     'text-xs text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100 disabled:opacity-40 disabled:pointer-events-none';
 
   return (
+    <NamesProvider>
     <div className="flex flex-col flex-1 px-4 py-6">
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
@@ -243,5 +245,6 @@ export default function InsightsPage() {
         </WidgetGroup>
       ))}
     </div>
+    </NamesProvider>
   );
 }

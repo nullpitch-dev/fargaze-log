@@ -15,6 +15,7 @@ import { SleepTrendView, type SleepTrendBucket, type SleepTrendTab } from './Sle
 import { DEFAULT_BUCKETS } from './WeightTrendView';
 import type { TrendGrain } from '@/lib/insights/trend-window';
 
+import { useNames } from '../_lib/names';
 // ── Band colours ──────────────────────────────────────────────────────────────
 //
 // Duration, Bedtime and Quality are judgements, so they share one blue / grey /
@@ -36,8 +37,9 @@ const CRITERIA = {
   duration: { good: 'longer than 7h', ok: '5h to 7h', bad: 'shorter than 5h' },
   bedtime:  { good: 'before 22:30',   ok: '22:30 to 23:30', bad: 'after 23:30' },
   waketime: { early: 'before 05:00',  mid: '05:00 to 07:00', late: 'after 07:00' },
-  quality:  { good: 'mostly 좋음',    ok: 'mostly 보통',     bad: 'mostly 나쁨' },
 } as const;
+/** The quality bands, in the user's words (names.sleepQuality). */
+const qualityCriteria = (q: { good: string; ok: string; bad: string }) => ({ good: `mostly ${q.good}`, ok: `mostly ${q.ok}`, bad: `mostly ${q.bad}` });
 
 // ── Pie ───────────────────────────────────────────────────────────────────────
 
@@ -176,11 +178,12 @@ export function HintLabel({ text, rows, isDark, className, flip = false, placeme
 // ── Summary view ──────────────────────────────────────────────────────────────
 
 function SleepSummaryView({ data, isDark }: { data: any; isDark: boolean }) {
+  const names = useNames();
   if (!data || !data.count) {
     return <p className="text-xs text-stone-400 dark:text-zinc-500 mt-4">No data</p>;
   }
 
-  const C = CRITERIA;
+  const C = { ...CRITERIA, quality: qualityCriteria(names.sleepQuality) };
   const durSegs: Seg[] = [
     { key: 'good', label: 'Good', value: data.duration.bands.good, color: BAND_COLORS.good, hint: `Good — ${C.duration.good}` },
     { key: 'ok',   label: 'OK',   value: data.duration.bands.ok,   color: BAND_COLORS.ok,   hint: `OK — ${C.duration.ok}` },

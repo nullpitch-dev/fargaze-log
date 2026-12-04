@@ -85,18 +85,18 @@ export function computeInteractionsSummary(
   for (const doc of records) {
     const groups = (doc.people ?? []) as any[];
     for (const g of groups) {
-      allMethods.add(g.method ?? '기타');
-      allRelations.add(g.category ?? '기타');
+      allMethods.add(g.method ?? names.other);
+      allRelations.add(g.category ?? names.other);
     }
-    const passing = groups.filter(g => okMethod(g.method ?? '기타') && okRelation(g.category ?? '기타'));
+    const passing = groups.filter(g => okMethod(g.method ?? names.other) && okRelation(g.category ?? names.other));
     if (!passing.length) continue;
 
     const sec = Math.max(0, Number(doc.duration?.totalSeconds) || 0);
     total.count += 1; total.seconds += sec;
 
     const mix = (vals: string[]) => [...new Set(vals)].sort((a, b) => a.localeCompare(b)).join(MIX_SEPARATOR);
-    add(byCategory, mix(passing.map(g => g.category ?? '기타')), sec);
-    add(byMethod,   mix(passing.map(g => g.method ?? '기타')), sec);
+    add(byCategory, mix(passing.map(g => g.category ?? names.other)), sec);
+    add(byMethod,   mix(passing.map(g => g.method ?? names.other)), sec);
 
     // People: once per record, with the record's time; the person's method /
     // relation tallies count groups (for their dominant values).
@@ -105,7 +105,7 @@ export function computeInteractionsSummary(
       for (const name of groupTargets(g, names)) {
         let p = persons.get(name);
         if (!p) { p = { count: 0, seconds: 0, methods: {}, categories: {} }; persons.set(name, p); }
-        const m = g.method ?? '기타', c = g.category ?? '기타';
+        const m = g.method ?? names.other, c = g.category ?? names.other;
         p.methods[m] = (p.methods[m] ?? 0) + 1;
         p.categories[c] = (p.categories[c] ?? 0) + 1;
         if (!seen.has(name)) { seen.add(name); p.count += 1; p.seconds += sec; }
@@ -113,8 +113,8 @@ export function computeInteractionsSummary(
     }
 
     // By activity
-    const catName = (doc.activity?.category ?? '').trim() || '기타';
-    const actName = (doc.activity?.name ?? '').trim() || '기타';
+    const catName = (doc.activity?.category ?? '').trim() || names.other;
+    const actName = (doc.activity?.name ?? '').trim() || names.other;
     let c = cats.get(catName);
     if (!c) { c = { acc: newAcc(), items: new Map() }; cats.set(catName, c); }
     let a = c.items.get(actName);
@@ -126,7 +126,7 @@ export function computeInteractionsSummary(
   }
 
   const dominantKey = (counts: Record<string, number>): string =>
-    Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? '기타';
+    Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? names.other;
 
   const peopleByCategory: Record<string, number> = {};
   const peopleByMethod:   Record<string, number> = {};
@@ -204,7 +204,7 @@ export function computeInteractionsTrendBucket(
 
   for (const doc of records) {
     const groups = ((doc.people ?? []) as any[]).map(g => ({
-      method: g.method ?? '기타', category: g.category ?? '기타', targets: groupTargets(g, names),
+      method: g.method ?? names.other, category: g.category ?? names.other, targets: groupTargets(g, names),
     }));
     if (!groups.length) continue;
     for (const g of groups) { allMethods.add(g.method); allRelations.add(g.category); }

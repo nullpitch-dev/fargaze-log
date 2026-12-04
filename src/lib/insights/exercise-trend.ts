@@ -163,7 +163,7 @@ async function fetchRecs(userId: string, crossActivities: string[]): Promise<Rec
     const y = d.start?.year, m = d.start?.month, day = d.start?.day;
     if (!y || !m || !day) continue;
     const date  = `${y}-${pad2(m)}-${pad2(day)}`;
-    const group = (d.activity?.name ?? '').trim() || '기타';
+    const group = (d.activity?.name ?? '').trim() || names.other;
 
     for (const e of (d.exercise ?? []) as any[]) {
       const item = (e?.item ?? '').trim();

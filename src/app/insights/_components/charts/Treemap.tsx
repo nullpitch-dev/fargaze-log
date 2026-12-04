@@ -78,7 +78,7 @@ export function Treemap({
   isDark,
   maxCells = 20,
   height = 170,
-  othersLabel = '기타',
+  othersLabel = 'Others',
 }: {
   data: TreemapDatum[];
   isDark: boolean;

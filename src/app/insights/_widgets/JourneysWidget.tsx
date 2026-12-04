@@ -40,6 +40,7 @@ import { ModalShell } from '../_components/ModalShell';
 import type { WidgetProps, WidgetViewMode } from '../_lib/types';
 import type { TrendGrain } from '@/lib/insights/trend-window';
 import { DEFAULT_BUCKETS } from './WeightTrendView';
+import { useNames } from '../_lib/names';
 import {
   JourneysTrendView, JOURNEYS_SHORT_COUNT_TABS,
   type JourneysTrend, type JourneysTrendTab,
@@ -398,15 +399,16 @@ function StackedRank({ title, rows }: { title: string; rows: { label: string; va
 }
 
 function Commute({ b, isDark }: { b: Block; isDark: boolean }) {
+  const names = useNames();
   const [dir, setDir] = useState<'out' | 'back'>('out');
   const side = b.commute[dir];
 
   return (
     <div className="@container flex flex-col gap-4">
-      <Segmented value={dir} onChange={setDir} options={[['out', '출근'], ['back', '퇴근']]} />
+      <Segmented value={dir} onChange={setDir} options={[['out', 'To work'], ['back', 'From work']]} />
 
       {!side.count ? (
-        <p className="text-xs text-stone-400 dark:text-zinc-500">No {dir === 'out' ? '출근' : '퇴근'} in this period.</p>
+        <p className="text-xs text-stone-400 dark:text-zinc-500">No trips {dir === 'out' ? 'to' : 'from'} work in this period.</p>
       ) : (
         <>
           <div className="grid grid-cols-4 gap-3">
@@ -427,8 +429,8 @@ function Commute({ b, isDark }: { b: Block; isDark: boolean }) {
 
           <p className="text-[10px] text-stone-400 dark:text-zinc-500 leading-snug">
             {dir === 'out'
-              ? '출근 is the first commute of the day; later moves between workplaces are left out.'
-              : '퇴근 includes 퇴근길 식사 / 볼일: leaving work to reaching 집. Their travel time leaves out the time spent at the stop.'}
+              ? 'To work is the first commute of the day; later moves between workplaces are left out.'
+              : `From work includes ${names.returnType.workMeal} / ${names.returnType.workErrand}: leaving work to reaching ${names.home}. Their travel time leaves out the time spent at the stop.`}
           </p>
         </>
       )}

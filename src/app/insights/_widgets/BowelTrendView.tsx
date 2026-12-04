@@ -30,6 +30,7 @@ import { BUCKET_OPTIONS } from './WeightTrendView';
 import { chartColors } from '../_lib/chart-colors';
 import type { TrendGrain } from '@/lib/insights/trend-window';
 
+import { useNames, bowelQualityColours, bowelHowColours } from '../_lib/names';
 // ── Payload from /api/insights/stats?metric=bowel.trend ───────────────────────
 
 export interface BowelTrendBucket {
@@ -80,13 +81,7 @@ const BAD_DAY_BELOW = -3;
 const BAD_RED = '#ef4444';
 const NOT_RECORDED = 'Not recorded';
 
-const QUALITY_COLORS: Record<string, string> = {
-  좋음: '#3b82f6', 보통: '#93c5fd',
-  무름: '#fca5a5', 묽음: '#f87171', 설사: '#dc2626',
-  가늠: '#fde68a', 푸석함: '#fbbf24', 딱딱함: '#d97706', 토끼똥: '#92400e',
-};
-const HOW_ORDER = ['편하게', '급하게', '힘들게'];
-const HOW_COLORS: Record<string, string> = { 편하게: '#3b82f6', 급하게: '#f87171', 힘들게: '#fbbf24' };
+// Quality / how-it-went colours by the user's values (_lib/names.tsx).
 
 // Single-hue ramps, light → dark along each scale. Per day starts grey: a day
 // with no movement is an absence, not the lightest shade of "some".
@@ -165,6 +160,10 @@ const TABS: [BowelTrendTab, string][] = [
 export function BowelTrendView({
   data, isDark, tab, onTabChange, grain, onGrainChange, count, onCountChange,
 }: Props) {
+  const names = useNames();
+  const QUALITY_COLORS = bowelQualityColours(names.bowelQuality).colors;
+  const HOW_ORDER = names.bowelHow;
+  const HOW_COLORS = bowelHowColours(names.bowelHow);
   const cc = chartColors(isDark);
   // The average lines sit over coloured bands, so they take the value ink
   // (stone-800 / zinc-100) rather than any band colour.

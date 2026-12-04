@@ -30,6 +30,7 @@ import { CalendarHeatmap, HeatStrip, localToday } from '../_components/charts/Ca
 import type { HoverRow } from '../_components/charts/css-chart-components';
 import { bandFill, bandOf, BAND_WORD, fmt1 } from '../_lib/day-bands';
 
+import { useNames } from '../_lib/names';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 type TrendMetric = 'totalDrinks' | 'drinksPerDay' | 'drinkType' | 'occasion' | 'withWhom' | 'topPeople' | 'restDays' | 'sessionTime';
@@ -120,10 +121,10 @@ const TREND_METRICS: { key: TrendMetric; label: string; desc: string; tip?: stri
 const BUCKET_ORDER = ['0d', '1d', '2–3d', '4–6d', '1–2w', '2–4w', '1m+'];
 
 const OCCASION_COLORS: Record<string, string> = {
-  '아침술':          '#f59e0b',
-  '점심술':          '#10b981',
-  '저녁술':          '#3b82f6',
-  '낮술':            '#8b5cf6',
+  'Breakfast':       '#f59e0b',
+  'Lunch':           '#10b981',
+  'Dinner':          '#3b82f6',
+  'Daytime':         '#8b5cf6',
   'After/No dinner': '#ef4444',
 };
 
@@ -255,15 +256,16 @@ function StatsTab({ data, isDark }: { data: DrinkingSummary; isDark: boolean }) 
     : 0;
 
 	const grey = isDark ? '#52525b' : '#a8a29e';
-  const companionData: Record<string, number> = { '혼자': data.companions.alone };
+  const ALONE = useNames().relationship.alone;
+  const companionData: Record<string, number> = { [ALONE]: data.companions.alone };
   for (const [k, v] of Object.entries(data.companions.byRelationType)) {
     companionData[k] = (companionData[k] ?? 0) + v;
   }
   // Relation palette (auto-assigned), shared with People so a person inherits
   // their dominant relation's colour. 혼자 stays neutral grey.
-  const relKeys = Object.keys(companionData).filter(k => k !== '혼자')
+  const relKeys = Object.keys(companionData).filter(k => k !== ALONE)
     .sort((a, b) => companionData[b] - companionData[a]);
-  const companionColors: Record<string, string> = { '혼자': grey, ...autoColorMap(relKeys, isDark) };
+  const companionColors: Record<string, string> = { [ALONE]: grey, ...autoColorMap(relKeys, isDark) };
 
   // People fill the right column alone (27 Nov): as many rows as the left
   // column holds — its three lists plus the two extra titles (~2 rows) — at
@@ -453,6 +455,7 @@ function DrinkingTrendChart({
   isDark: boolean;
   count: number;
 }) {
+  const names = useNames();
 	const labels = buckets.map(b => b.label);
   const alwaysShow = count <= 6;
   // Shared line-tab settings, matching the Interactions trend.
@@ -541,7 +544,7 @@ function DrinkingTrendChart({
   }
 
   if (metric === 'withWhom') {
-    const companionColors: Record<string, string> = { '혼자': '#a8a29e', ...RELATION_COLORS };
+    const companionColors: Record<string, string> = { [names.relationship.alone]: '#a8a29e', ...RELATION_COLORS };
     const { points, defs } = toArea(
       buckets.map(b => ({ label: b.label, data: b.companions })), companionColors, isDark);
     return (

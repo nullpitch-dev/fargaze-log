@@ -19,6 +19,7 @@ import { categoryColors } from '../_lib/chart-colors';
 import { BUCKET_OPTIONS } from './WeightTrendView';
 import type { TrendGrain } from '@/lib/insights/trend-window';
 
+import { useNames } from '../_lib/names';
 // ── Bucket shape from /api/insights/stats?metric=diet.trend ────────────────────
 
 export interface DietBox { min: number; max: number; avg: number; }
@@ -52,7 +53,6 @@ type SideTab  = 'food' | 'drink';
 type ViewTab  = 'ingredients' | 'items';
 
 const OTHERS_KEY = '__others__';
-const ALONE      = '혼자';
 
 const fmtNum = (v: number) => (Math.round(v * 10) / 10).toString();
 
@@ -146,6 +146,7 @@ export function DietTrendView({
   onShortCountChange: (n: number) => void;
   dataGrain: TrendGrain;
 }) {
+  const ALONE = useNames().relationship.alone;
   const [side, setSide] = useState<SideTab>('food');
   const [view, setView] = useState<ViewTab>('ingredients');
 

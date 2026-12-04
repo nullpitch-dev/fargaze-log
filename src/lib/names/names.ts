@@ -74,6 +74,9 @@ export interface Names {
   exerciseDayTotal: string;
   /** A stand-in person ("and others"), never counted as a person */
   placeholderPerson: string;
+  /** The word for a value not given (a people group with no relation, a record with no
+   *  category) — the same as the real 'other' value where there is one, so they share a bucket */
+  other: string;
   /** Diet: a drink whose ingredients include any of these is caffeine (exact names) */
   caffeineWords: string[];
 }
@@ -112,6 +115,7 @@ export const DEFAULT_NAMES: Names = {
   bowelFolded: ['길에서', '바지에'],
   exerciseDayTotal: '총',
   placeholderPerson: '등',
+  other: '기타',
   caffeineWords: ['커피', '카페인'],
 };
 

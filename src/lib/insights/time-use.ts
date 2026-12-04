@@ -109,7 +109,7 @@ export function isExcluded(doc: any, names: Names, hiddenNames: Set<string> = ne
 }
 
 export function categoryLabel(doc: any, names: Names): string {
-  const category = String(doc.activity?.category ?? '').trim() || '기타';
+  const category = String(doc.activity?.category ?? '').trim() || names.other;
   const name = String(doc.activity?.name ?? '').trim();
   if (!names.mealWords.includes(category) && !names.mealWords.includes(name)) return category;
   const cross = String(doc.activity?.crossActivity ?? '').trim() || names.defaultCross;
@@ -121,7 +121,7 @@ export function toRecord(doc: any, names: Names): TimeUseRecord | null {
   if (!s || !e) return null;
   const startWall = new Date(s).getTime(), endWall = new Date(e).getTime();
   if (!Number.isFinite(startWall) || !Number.isFinite(endWall) || endWall <= startWall) return null;
-  const name = String(doc.activity?.name ?? '').trim() || '기타';
+  const name = String(doc.activity?.name ?? '').trim() || names.other;
   const pad = (x: unknown) => String(x ?? '').padStart(2, '0');
   const point = (p: any) => ({ date: p?.year ? `${p.year}-${pad(p.month)}-${pad(p.day)}` : '', hour: String(p?.hour ?? '') });
   return {

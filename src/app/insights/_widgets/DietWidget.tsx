@@ -24,6 +24,7 @@ import type { TrendGrain } from '@/lib/insights/trend-window';
 import { Title, BarSection } from '../_components/charts/bars';
 import { bandFill, bandOf, BAND_WORD, fmt1 } from '../_lib/day-bands';
 
+import { useNames } from '../_lib/names';
 // ── Types (mirrors diet.summary API contract) ─────────────────────────────────
 
 interface IngCount  { level2: string; level1: string; count: number; }
@@ -120,7 +121,7 @@ function GroupLegend({ groups, colorMap }: { groups: string[]; colorMap: Record<
 
 function Companions({ data, isDark }: { data: DietSummary; isDark: boolean }) {
   const c = data.companions;
-  const ALONE = '혼자';
+  const ALONE = useNames().relationship.alone;
   const grey = isDark ? '#52525b' : '#a8a29e';
 
   const rel = [
@@ -160,6 +161,7 @@ function Companions({ data, isDark }: { data: DietSummary; isDark: boolean }) {
 // ── Summary view ──────────────────────────────────────────────────────────────
 
 function SummaryView({ data, isDark }: { data: DietSummary; isDark: boolean }) {
+  const names = useNames();
   const [side, setSide] = useState<SideTab>('food');
   const [view, setView] = useState<ViewTab>('ingredients');
   const [modal, setModal] = useState<ModalKind | null>(null);
@@ -204,7 +206,7 @@ function SummaryView({ data, isDark }: { data: DietSummary; isDark: boolean }) {
       formatY: v => minsToClockStr(v, true), avg: data.averages.finishCaffeineMins,
     },
     servings: {
-      short: 'Servings', title: 'Daily servings (인분)',
+      short: 'Servings', title: `Daily servings (${names.servingUnit})`,
       values: data.servings.map(d => d.total), labels: data.servings.map(d => d.date),
       formatY: fmtNum, avg: data.averages.servings, zones: SERVING_ZONES, baselineZero: true,
     },
@@ -236,7 +238,7 @@ function SummaryView({ data, isDark }: { data: DietSummary; isDark: boolean }) {
     for (const e of entries) {
       const what = [...e.foods, ...e.drinks].join(' · ');
       // \u00a0 keeps an amount on one line when the tooltip wraps
-      const amount = e.servings !== null ? ` (${fmt1(e.servings)}\u00a0인분)` : e.drinkAmount ? ` (${e.drinkAmount.replace(' ', '\u00a0')})` : '';
+      const amount = e.servings !== null ? ` (${fmt1(e.servings)}\u00a0${names.servingUnit})` : e.drinkAmount ? ` (${e.drinkAmount.replace(' ', '\u00a0')})` : '';
       rows.push({
         label: [e.time, e.type].filter(Boolean).join(' '),
         value: `${what}${e.spicy === 'H' ? ' 🌶' : ''}${amount}`,

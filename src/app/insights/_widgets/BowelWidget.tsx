@@ -25,6 +25,7 @@ import { CssDailyChart, type HoverRow } from '../_components/charts/css-chart-co
 import { Histogram, type HistogramBucket } from '../_components/charts/Histogram';
 import { MetricPieBlock, HintLabel, type Seg } from './SleepWidget';
 
+import { useNames, bowelQualityColours, bowelHowColours } from '../_lib/names';
 // ── Types (mirror src/lib/insights/bowel.ts) ─────────────────────────────────
 
 interface Movement {
@@ -75,16 +76,8 @@ const DAY_SCORE_START_LABEL = '19 Sep 2019';
 // a list: blues for normal, reds for loose, ambers for hard. Display order
 // follows the same grouping.
 
-const QUALITY_ORDER = ['좋음', '보통', '무름', '묽음', '설사', '가늠', '푸석함', '딱딱함', '토끼똥'];
-const QUALITY_COLORS: Record<string, string> = {
-  좋음: '#3b82f6', 보통: '#93c5fd',
-  무름: '#fca5a5', 묽음: '#f87171', 설사: '#dc2626',
-  가늠: '#fde68a', 푸석함: '#fbbf24', 딱딱함: '#d97706', 토끼똥: '#92400e',
-};
-const HOW_ORDER = ['편하게', '급하게', '힘들게', 'Not recorded'];
-const HOW_COLORS: Record<string, string> = {
-  편하게: '#3b82f6', 급하게: '#f87171', 힘들게: '#fbbf24', 'Not recorded': '#d6d3d1',
-};
+// The values and their order are the user's (names.bowelQuality / bowelHow; _lib/names.tsx).
+const NOT_RECORDED_COLOR = '#d6d3d1';
 const FALLBACK = '#a8a29e';
 const BAD_RED = '#ef4444';
 
@@ -192,6 +185,10 @@ function withHover(buckets: HistogramBucket[], total: number, unit: string, name
 // ── Summary view ──────────────────────────────────────────────────────────────
 
 function BowelSummaryView({ data, isDark }: { data: Summary | null; isDark: boolean }) {
+  const names = useNames();
+  const { order: QUALITY_ORDER, colors: QUALITY_COLORS } = bowelQualityColours(names.bowelQuality);
+  const HOW_ORDER = [...names.bowelHow, 'Not recorded'];
+  const HOW_COLORS: Record<string, string> = { ...bowelHowColours(names.bowelHow), 'Not recorded': NOT_RECORDED_COLOR };
   if (!data || !data.periodDays) {
     return <p className="text-xs text-stone-400 dark:text-zinc-500 mt-4">No data</p>;
   }

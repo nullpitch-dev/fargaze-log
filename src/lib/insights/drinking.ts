@@ -30,11 +30,11 @@ function classifyOccasion(
   names: Names,
 ): string {
   const type = foodType ?? '';
-  if (type === names.meals.breakfast) return '아침술';
-  if (type === names.meals.lunch) return '점심술';
-  if (type === names.meals.dinner) return '저녁술';
+  if (type === names.meals.breakfast) return 'Breakfast';
+  if (type === names.meals.lunch) return 'Lunch';
+  if (type === names.meals.dinner) return 'Dinner';
   const h = hourStrToDecimal(startHour);
-  if (h !== null && h < 18) return '낮술';
+  if (h !== null && h < 18) return 'Daytime';   // was 낮술 (English labels, 4 Dec)
   return 'After/No dinner';
 }
 
@@ -385,7 +385,7 @@ export async function computeDrinkingSummary(
  
   // Occasions
   const occasions: Record<string, number> = {
-    '아침술': 0, '점심술': 0, '저녁술': 0, '낮술': 0, 'After/No dinner': 0,
+    'Breakfast': 0, 'Lunch': 0, 'Dinner': 0, 'Daytime': 0, 'After/No dinner': 0,
   };
   for (const doc of docs) {
     const label = classifyOccasion((doc as any).food?.type, (doc as any).start?.hour, names);
@@ -425,16 +425,16 @@ export async function computeDrinkingSummary(
  
     const eventCategoryCounts: Record<string, number> = {};
     for (const group of (doc as any).people) {
-      const category = group.category ?? '기타';
+      const category = group.category ?? names.other;
       eventCategoryCounts[category] = (eventCategoryCounts[category] ?? 0) + 1;
     }
     const dominantCategory = Object.entries(eventCategoryCounts)
-      .sort((a, b) => b[1] - a[1])[0]?.[0] ?? '기타';
+      .sort((a, b) => b[1] - a[1])[0]?.[0] ?? names.other;
     byRelationType[dominantCategory] = (byRelationType[dominantCategory] ?? 0) + 1;
  
     const eventPeople = new Set<string>();
     for (const group of (doc as any).people) {
-      const category = group.category ?? '기타';
+      const category = group.category ?? names.other;
       const targets: string[] = Array.isArray(group.targets)
         ? group.targets
         : typeof group.target === 'string' ? [group.target] : [];
@@ -449,7 +449,7 @@ export async function computeDrinkingSummary(
   }
  
   const dominantKey = (counts: Record<string, number>): string =>
-    Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? '기타';
+    Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? names.other;
  
   const topPeople = Object.entries(personMap)
     .sort((a, b) => b[1].total - a[1].total)
@@ -599,7 +599,7 @@ export async function computeDrinkingTrendBucket(
   const drinksByDate = new Map<string, number>();
   const drinkTypeAccum: Record<string, number> = {};
   const occasions: Record<string, number> = {
-    '아침술': 0, '점심술': 0, '저녁술': 0, '낮술': 0, 'After/No dinner': 0,
+    'Breakfast': 0, 'Lunch': 0, 'Dinner': 0, 'Daytime': 0, 'After/No dinner': 0,
   };
   const companions: Record<string, number> = {};
 	const people: Record<string, Record<string, number>> = {};
@@ -642,7 +642,7 @@ export async function computeDrinkingTrendBucket(
 
     // Companions (by relation type)
     for (const group of ((doc as any).people ?? [])) {
-      const cat = group.category ?? '기타';
+      const cat = group.category ?? names.other;
       companions[cat] = (companions[cat] ?? 0) + 1;
     }
     if (!((doc as any).people?.length)) {
@@ -652,7 +652,7 @@ export async function computeDrinkingTrendBucket(
     // Individual people (deduped per event) → name → category → count
     const seenPeople = new Set<string>();
     for (const group of ((doc as any).people ?? [])) {
-      const cat = group.category ?? '기타';
+      const cat = group.category ?? names.other;
       const targets: string[] = Array.isArray(group.targets)
         ? group.targets
         : typeof group.target === 'string' ? [group.target] : [];
@@ -833,7 +833,7 @@ function summariseBucketDocs(
   const drinksByDate  = new Map<string, number>();
   const drinkTypeAccum: Record<string, number> = {};
   const occasions: Record<string, number> = {
-    '아침술': 0, '점심술': 0, '저녁술': 0, '낮술': 0, 'After/No dinner': 0,
+    'Breakfast': 0, 'Lunch': 0, 'Dinner': 0, 'Daytime': 0, 'After/No dinner': 0,
   };
   const companions: Record<string, number> = {};
   const people: Record<string, Record<string, number>> = {};
@@ -864,7 +864,7 @@ function summariseBucketDocs(
     occasions[occ] = (occasions[occ] ?? 0) + 1;
 
     for (const group of (doc.people ?? [])) {
-      const cat = group.category ?? '기타';
+      const cat = group.category ?? names.other;
       companions[cat] = (companions[cat] ?? 0) + 1;
     }
     if (!doc.people?.length) {
@@ -873,7 +873,7 @@ function summariseBucketDocs(
 
     const seenPeople = new Set<string>();
     for (const group of (doc.people ?? [])) {
-      const cat = group.category ?? '기타';
+      const cat = group.category ?? names.other;
       const targets: string[] = Array.isArray(group.targets)
         ? group.targets
         : typeof group.target === 'string' ? [group.target] : [];
