@@ -5,14 +5,16 @@
 // Trend view (TimeUseTrendView.tsx). The switches below are shared by both.
 //
 // Header   recorded hours of the period (to now), coverage %, per day
-// Bar      one 100% stacked bar: categories in colour, unrecorded grey at the end
+// Bar      one 100% stacked bar: categories (or, on Activity, every activity — 4 Dec) in
+//          colour, unrecorded grey at the end
 // Switches (28 Nov) Category | Activity — the list grouped, or every activity
 //          on its own (a meal keeps its cross activity: "점심 · 업무"), each
-//          row in its category's colour; 수면 on / off — off takes the sleep
+//          row in its own colour (4 Dec; was its category's), as in the Trend; 수면 on / off — off takes the sleep
 //          time out of the period too, so the figures are of waking hours;
 //          일상 업무 on / off — the same for the time only work was running.
 // List     one row per category: hours, % of recorded, per day; tap a category
-//          for its activities; 80% | 90% | 100% by the title (Hyoje, 29 Nov; was the first
+//          for its activities; 80% | 90% | 100% by the title, 90% first (Hyoje, 29 Nov /
+//          4 Dec; was the first
 //          6 lines + ▾): the top lines that make up that share of the recorded time
 // Records  (29 Nov) a tap on an activity opens its records in a pop-up — how much of the
 //          period each gave that line (less than its length when it overlapped); a tap
@@ -130,7 +132,7 @@ interface Line { category?: string; name: string; label: string }
 function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; isDark: boolean; listBy: ListBy; onPick?: (l: Line) => void }) {
   const names = useNames();
   const [open, setOpen] = useState<Set<string>>(new Set());
-  const [shareShown, setShareShown] = useState<Share>(80);
+  const [shareShown, setShareShown] = useState<Share>(90);   // 90% by default (Hyoje, 4 Dec)
   const [hover, setHover] = useState<string | null>(null);
 
   // Ranked as if 수면 and 일상 업무 were both on (29 Nov), so a switch doesn't move the colours.
@@ -145,14 +147,21 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
 
   if (!data.totalSeconds) return <p className="text-xs text-stone-400 dark:text-zinc-500">This period hasn’t started yet.</p>;
 
-  // The bar: share of the WHOLE period, so the grey end is the unrecorded time.
+  const flat = listBy === 'activity' ? flatItems(data.categories) : [];
+  // Activity colours as the Trend gives them (4 Dec): ranked as if 수면 and 일상 업무 were on.
+  const actColors = listBy === 'activity'
+    ? autoColorMap(colourOrder(data.colourSeconds?.activities, flat.map(f => f.name)), isDark) : {};
+
+  // The bar: share of the WHOLE period, so the grey end is the unrecorded time. It follows the
+  // Category | Activity switch (Hyoje, 4 Dec), as the list and the Trend do.
   const segs = [
-    ...data.categories.map(c => ({ key: c.category, seconds: c.seconds, color: colors[c.category] })),
+    ...(listBy === 'activity'
+      ? flat.map(f => ({ key: f.name, seconds: f.seconds, color: actColors[f.name] }))
+      : data.categories.map(c => ({ key: c.category, seconds: c.seconds, color: colors[c.category] }))),
     ...(unrecorded > 0 ? [{ key: 'Unrecorded', seconds: unrecorded, color: grey }] : []),
   ];
   const hovered = segs.find(s => s.key === hover);
 
-  const flat = listBy === 'activity' ? flatItems(data.categories) : [];
   const flatMax = Math.max(1, ...flat.map(f => f.seconds));
   const groupSeconds = listBy === 'activity' ? flat.map(f => f.seconds) : data.categories.map(c => c.seconds);
   const shownGroups = linesFor(groupSeconds, shareShown);
@@ -160,7 +169,7 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
   const lines = listBy === 'activity'
     ? flat.slice(0, shownGroups).map(f => (
         <Row key={f.name} label={f.name} seconds={f.seconds} recorded={data.recordedSeconds}
-          days={data.days} frac={f.seconds / flatMax} color={colors[f.category]} isDark={isDark}
+          days={data.days} frac={f.seconds / flatMax} color={actColors[f.name]} isDark={isDark}
           onClick={onPick && (() => onPick({ name: f.name, label: f.name }))} />
       ))
     : data.categories.slice(0, shownGroups).flatMap(c => {

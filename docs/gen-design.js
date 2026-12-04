@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.45  |  4 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.46  |  4 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -75,6 +75,7 @@ C(table(
     ["4.28","7 Nov 2026","67.8 PLACE DETAILS “A - B” DONE (pushed 7 Nov, §15.5.9) and PLACE POINTS PAGE TOOLS (§15.5.10), shaped by Hyoje’s testing the same day. A name uses the point of the longest name that has one (src/lib/places/details.ts); Place points counts each record once under the point it uses, ‘12 (5 with details)’, and the detail names open under the row; renaming a point carries everything under it — records, favourite periods and child points — with a regular-expression sheet step; refused: a child point landing on a name already taken (merge too) and a new name that starts with the old one and “ - ”. Journeys joins legs and finds workplaces by the point’s place. The page: Note out of the table, a Changed column, foldable parts (Places open, the rest folded, remembered per browser), Missing points (3 / 6 / 12 months or all; names with no point listed under A; + Add point, Exclude, Rename) and Excluded with Put back (admin_settings.pointExcluded, §6.13). Rename a name with no point: exact text in Place / From / To and favourite periods, preview, Undo (e.g. ‘Brooklands College 302’ → ‘Brooklands College - 302’). Hyoje does not want Location filled automatically for 이동 records"],
     ["4.29","8 Nov 2026","#70 DONE: STEP 4, THE FIND & REPLACE PAGE (§15.6.3), tested by Hyoje on fargaze-log-test and pushed (15b643a). /records/replace in the gear menu: field, match, Find with values already used, Replace with, optional dates and activity, a Preview button; rows show date · activity · before → after and open the record pane; a Saved screen with Mark repeated and Undo. Items (purchase item and unit, food and drink item) can now be replaced as part of the text; a food or drink part replace is refused when the text appears in any record’s ingredients, which the sheet cell also holds. The step-2 routes had not been saved as built (the preview code sat at /api/records/replace, apply was not routed); now /api/records/replace (fields, used values, apply) and /preview. SHEET STEPS everywhere: the counts to expect in bold, the text to find and to put copied with a click (src/app/_components/SheetSteps.tsx). THE MIDDAY RULE: all-day records resolve 집 / 회사 / 사이트 / 내차 at 12:00 on their date (§15.5.6). Place points Delete now counts records as the list does (a favourite label with the point’s own name no longer blocks it)"],
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
+    ["4.46","4 Dec 2026","TIME USE SUMMARY (§15.12.2, §15.16.4): the 100% stacked bar follows the Category | Activity switch (on Activity, one segment per activity), and on Activity each activity has its own colour in the bar and the list, as in the Trend (was its category’s); the list shows 90% of the recorded time first (was 80%). §15.12.2 brought up to date (it still said the first 6 lines + ▾)."],
     ["4.45","4 Dec 2026","REPEATS AND COMING UP ACROSS TIME ZONES (§15.16.7), from Hyoje’s KST bill (“매월 5일, 주말이면 다음 월요일, 06시 KST”): written down that a repeat’s dates, its weekend move and its zone code all follow the rule’s own zone (the start’s zone row, e.g. Asia/Seoul for KST). Fixed: a plan made to repeat stayed on its own date even when the rule moves it (Sat 5 Dec kept, Mon 7 Dec made too) — now it is kept only on one of the rule’s dates; and Coming up judged a plan’s day by the plan’s own zone (06:00 KST on 5 Dec = 21:00 GMT on 4 Dec was missing on the 4th) — now by the viewer’s. The Place suggestion list stays one list (Hyoje, 4 Dec)."],
     ["4.44","4 Dec 2026","THE FORM’S SUGGESTIONS written down in full (§15.16.6), from the code, after Hyoje asked why a renamed place was still offered: which values each box suggests (Place, From and To and Someone else’s place share one list: names in those four fields plus every point name, favourite labels first in Place / From / To), the order, the filter, where the list is kept; and the 4 Dec fix — every rename, merge, Missing-points rename, Find & Replace and their Undo now clear it at once (forgetFormUsed), and a server’s memory copy is used only while it is still the saved one. The Missing-points Rename (since v4.28, §15.5.10) is pointed to from §15.16.2."],
     ["4.43","4 Dec 2026","KOREAN NAMES AS SETTINGS AND 2–4 DEC FIXES (§15.16, §6.16). Every Korean name the code looked for (수면, 대변, 평일 업무, 식사, 기록, 타인, 집, 나쁨 / 보통 / 좋음 …) and a few English ones (GBP, na / n/a, H / M / L) is now one of 35 per-user settings in name_settings, edited on /admin/names; unset ones use Hyoje’s names. A rename or merge on the admin pages moves the setting too, along with open plans, repeat rules and the Calendar’s Hide list, and Undo puts them back; the old locks on code names are gone. Korean screen text turned into English. Repeats with an end date or a number of times are made in full (up to ten years / 1,000 plans); the detail pane shows a record’s repeat. Insights: a compact global filter and Fold / ↑ Top buttons; Time Use’s list shows the lines making 80% / 90% / 100% of the time (29 Nov). Fixes: an End date jumping to tomorrow while a time was typed; a zone code wrong for its date (BST in December) now a warning; duplicate stamps and lost stamp notes on a weak signal; the service worker’s timer making Today show “On phone” after every End now. Permanent tests: npm test (45)."],
@@ -2881,8 +2882,9 @@ C(
 C(h3("15.12.2 Summary"));
 C(
   bullet("Header: recorded hours of the period, coverage %, recorded hours per day, the dates"),
-  bullet("A 100% stacked bar of the whole period (Hyoje doubted a pie with this many entries): categories in colour, unrecorded grey at the end; hover / tap a segment for its time and share"),
-  bullet("Recorded time list (the bar’s legend, same colours): hours, % of recorded (wide only), per day (per calendar day); tap a category for its activities; the first 6 lines show, ▾ unfolds the rest"),
+  bullet("A 100% stacked bar of the whole period (Hyoje doubted a pie with this many entries): categories in colour — or, with the switch on Activity, every activity (v4.46) — unrecorded grey at the end; hover / tap a segment for its time and share"),
+  bullet("Recorded time list (the bar’s legend, same colours): hours, % of recorded (wide only), per day (per calendar day); tap a category for its activities; (v4.42) 80% | 90% | 100% by the title shows the top lines making up that share of the recorded time, “+N more” for the rest — 90% first (v4.46; was 80%; before 29 Nov the first 6 lines + ▾)"),
+  bullet("Colours (v4.42, v4.46): ranked as if 수면 and 일상 업무 were both on, so a switch doesn’t move them — categories by colourSeconds.categories; on Activity, each activity by colourSeconds.activities (as the Trend), in the bar and the list (before 4 Dec an activity row took its category’s colour). The palette has 14 colours, so with more activities colours repeat"),
 );
 C(h3("15.12.3 Trend"));
 C(
@@ -2995,7 +2997,8 @@ C(
 );
 C(h3("15.16.4 Insights"));
 C(
-  bullet("(29 Nov, after v4.42) Time Use’s list: 80% | 90% | 100% by its title shows the top lines making up that share of the recorded time (default 80%), with “+N more (20% or less)” — replacing the first 6 lines + ▾. linesFor"),
+  bullet("(29 Nov, after v4.42) Time Use’s list: 80% | 90% | 100% by its title shows the top lines making up that share of the recorded time (default 80%; 90% from v4.46), with “+N more (10% or less)” — replacing the first 6 lines + ▾. linesFor"),
+  bullet("(4 Dec, v4.46) Time Use’s bar follows the Category | Activity switch; on Activity, activities have their own colours in the bar and the list"),
   bullet("(4 Dec) The global filter is compact: two lines on the Fold’s outer screen, one on the inner. Two small buttons bottom right after the page is scrolled 400 px: ↑ Top, and Fold — folds the group across the top of the screen and brings its heading back into view"),
 );
 C(h3("15.16.5 Production fixes 2–3 Dec"));
@@ -3249,7 +3252,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.45 — 4 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.46 — 4 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3286,6 +3289,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.45.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.45.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.46.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.46.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
