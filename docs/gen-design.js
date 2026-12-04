@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.42  |  29 November 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.43  |  4 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -75,6 +75,7 @@ C(table(
     ["4.28","7 Nov 2026","67.8 PLACE DETAILS “A - B” DONE (pushed 7 Nov, §15.5.9) and PLACE POINTS PAGE TOOLS (§15.5.10), shaped by Hyoje’s testing the same day. A name uses the point of the longest name that has one (src/lib/places/details.ts); Place points counts each record once under the point it uses, ‘12 (5 with details)’, and the detail names open under the row; renaming a point carries everything under it — records, favourite periods and child points — with a regular-expression sheet step; refused: a child point landing on a name already taken (merge too) and a new name that starts with the old one and “ - ”. Journeys joins legs and finds workplaces by the point’s place. The page: Note out of the table, a Changed column, foldable parts (Places open, the rest folded, remembered per browser), Missing points (3 / 6 / 12 months or all; names with no point listed under A; + Add point, Exclude, Rename) and Excluded with Put back (admin_settings.pointExcluded, §6.13). Rename a name with no point: exact text in Place / From / To and favourite periods, preview, Undo (e.g. ‘Brooklands College 302’ → ‘Brooklands College - 302’). Hyoje does not want Location filled automatically for 이동 records"],
     ["4.29","8 Nov 2026","#70 DONE: STEP 4, THE FIND & REPLACE PAGE (§15.6.3), tested by Hyoje on fargaze-log-test and pushed (15b643a). /records/replace in the gear menu: field, match, Find with values already used, Replace with, optional dates and activity, a Preview button; rows show date · activity · before → after and open the record pane; a Saved screen with Mark repeated and Undo. Items (purchase item and unit, food and drink item) can now be replaced as part of the text; a food or drink part replace is refused when the text appears in any record’s ingredients, which the sheet cell also holds. The step-2 routes had not been saved as built (the preview code sat at /api/records/replace, apply was not routed); now /api/records/replace (fields, used values, apply) and /preview. SHEET STEPS everywhere: the counts to expect in bold, the text to find and to put copied with a click (src/app/_components/SheetSteps.tsx). THE MIDDAY RULE: all-day records resolve 집 / 회사 / 사이트 / 내차 at 12:00 on their date (§15.5.6). Place points Delete now counts records as the list does (a favourite label with the point’s own name no longer blocks it)"],
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
+    ["4.43","4 Dec 2026","KOREAN NAMES AS SETTINGS AND 2–4 DEC FIXES (§15.16, §6.16). Every Korean name the code looked for (수면, 대변, 평일 업무, 식사, 기록, 타인, 집, 나쁨 / 보통 / 좋음 …) and a few English ones (GBP, na / n/a, H / M / L) is now one of 35 per-user settings in name_settings, edited on /admin/names; unset ones use Hyoje’s names. A rename or merge on the admin pages moves the setting too, along with open plans, repeat rules and the Calendar’s Hide list, and Undo puts them back; the old locks on code names are gone. Korean screen text turned into English. Repeats with an end date or a number of times are made in full (up to ten years / 1,000 plans); the detail pane shows a record’s repeat. Insights: a compact global filter and Fold / ↑ Top buttons; Time Use’s list shows the lines making 80% / 90% / 100% of the time (29 Nov). Fixes: an End date jumping to tomorrow while a time was typed; a zone code wrong for its date (BST in December) now a warning; duplicate stamps and lost stamp notes on a weak signal; the service worker’s timer making Today show “On phone” after every End now. Permanent tests: npm test (45)."],
     ["4.42","29 Nov 2026","29 NOV IMPROVEMENTS (§15.15). Time Use: a record wholly inside another takes that time in full (the 일상 업무 way; partial overlaps still split evenly); 기록 and 기념 left out; 간식 split by cross activity like 식사 / 음료 / 음주; a tap on an activity lists its records with what each gave; colours ranked as if 수면 and 일상 업무 were on, so the switches don’t move them. Insights: slim Planned cards (Place, Travel & Business Trip, Golf, Reading, Study, Movie), new groups Hobbies & Interests and Financial Status, Interactions moved to Time & Habits, Work & Social removed. Today: End now no longer flickers back on a slow signal; ended-but-unfinished records keep their end and show “needs details” in In progress (log.needsDetails); an all-day plan’s button is Done. Form: the Now colour also on an opened plan and within 5 s; a start typed by keyboard no longer throws the ends; a copy of a future plan keeps its date. Calendar: the time zone is remembered (calendar_settings.timeZone). Repeat: monthly on day 29–31 in a shorter month — skip, the last day, or the 1st of the next month (log_repeat.monthShort)."],
     ["4.41","28 Nov 2026","HOW OFTEN AND SINCE THEN (new widgets, §15.13, §15.14; asked for by Hyoje on 27 Nov as Frequencies and Since then, designed and built on 28 Nov). Both pick their items with one shared Add pop-up: one search over category › activity › title, three kinds of item — an activity, a record title (whole, under its own activity) and Contains (an activity’s records whose title contains a keyword, any case: 구매 › 생활 + 장보기); cards are kept in a new collection insight_settings (§6.15) until ×; counted up to today, the global filters not used, 타인 records counted. HOW OFTEN: one card per item — last done and a bar chart of ‘every N days’ over 5y · 3y · 1y · 6m · 3m · 1m (window days ÷ days done) and the days since, each window bar drawing a dashed line across so it shows where ‘Since’ reached; counted by days, a record counting on its END day. SINCE THEN: First (since the earliest record started) or Last (since the latest one ended); ‘8y 8m 25d’, the days and the date, and a quiet note when a round number is within 7 days (‘1,000 days in 3 days’, ‘9 years today’). The Time Use group renamed ‘Time & Habits’ and holds all three."],
     ["4.40","28 Nov 2026","WIDGET IMPROVEMENTS (new §15.11, Hyoje’s list of 27 Nov): Drinking Summary — Relation joins the left column, People fills the right; Drinking Trend — the old Freq tab dropped, Rest renamed Freq and first, Amt(sum) / Amt(ave); Exercise Trend — a tap on a timeline cell opens that week / month by day with each day’s sets; Interactions Summary rebuilt on the RECORD as the unit (a record with 가족 and 친구 counts once, in a “가족 + 친구” slice), pies whose rows line up across Interactions and Unique people, Count / Time, a Relation filter, By activity (category → activity, folds to 6 lines), 15 people in 3 columns; the Interactions Trend on the same rule. SHARED: the pie’s legend to the right (10 px) and a 76 px pie; one duration format for every page (“2d 03h 05m” past a day). TIME USE (new widget, §15.12): recorded hours of the period, what they went on (overlaps split evenly; 평일 업무 / 휴일 근무 as background → 일상 업무; meals by cross activity; 타인, (기간), quiet 음료 and the Hidden activities left out), switches for 수면, 일상 업무 and Category / Activity, and a Trend (hours per day, stacked area; tap a point for its breakdown)."],
@@ -751,6 +752,16 @@ C(table(["Field","Type","Notes"],[
   ["createdAt / updatedAt","Date","timestamps"],
 ],[2400,2600,4360]));
 C(p("Model src/models/InsightSettings.ts (minimize: false). Every field an item can have must be listed in the model, or Mongoose drops it on save — on 28 Nov keyword was missing and the first Contains card came back broken, which hid the whole list. Since then a saved card that does not parse is left out and the rest are kept (readItems / readSinceItems)."));
+C(spacer());
+
+C(h2("6.16 name_settings (added v4.43)"));
+C(p("One document per user: the names the code looks for (§15.16). Only the settings changed from the defaults are stored; everything else comes from DEFAULT_NAMES in src/lib/names/names.ts, which hold Hyoje’s names, so his site behaves exactly as before with an empty document."));
+C(table(["Field","Type","Notes"],[
+  ["userId","String","Owner; unique index { userId }"],
+  ["values","Mixed","Setting key → value (a string, a list, or a small object such as relationship { alone, together, others }). mergeNames lays it over DEFAULT_NAMES key by key; a missing or broken value falls back to the default"],
+  ["createdAt / updatedAt","Date","timestamps"],
+],[2400,2600,4360]));
+C(p("Model src/models/NameSettings.ts. Read through loadNames (cached for 60 s per user; forgetNames clears it after a save or a rename)."));
 C(spacer());
 
 C(h1("7. Search — Index, API & UI"));
@@ -2295,7 +2306,7 @@ C(
   bullet("(24 Oct) Reference lists for drink notes, food notes and alcohol items retired (§6.3)"),
   bullet("(24 Oct) Record time-zone offsets are kept for good: each is a fact about its moment (including summer time), the list’s offset is only the default for new entries, and recomputing from zone rules could drift"),
   bullet("(25 Oct) Any admin feature that changes past records (rename, merge, later the edit feature) is tried on fargaze-log-test first, then used in production. Until the test sync (#69) exists, the test database is refreshed with the restore-to-test workflow and .env.local is pointed at it. (v4.23, 26 Oct) #69 reduced by Hyoje: the sync was only a way to check test data, and the pages already show it — local dev (next dev) reads fargaze-log-test from .env.development.local, the scripts still read .env.local (production), and test is refreshed by restore-test.yml. So ‘test first’ is: restore → npm run dev → test; no switching"),
-  bullet("(25 Oct) The names the site’s code looks for are locked for now. Before demo data in English, they move into a per-user setting (which activity means sleep, bowel, reading …) read by both the pages and the lock"),
+  bullet("(25 Oct) The names the site’s code looks for are locked for now. Before demo data in English, they move into a per-user setting (which activity means sleep, bowel, reading …) read by both the pages and the lock. (v4.43) Done: they are per-user settings (§15.16) and the locks are gone — a rename moves the setting instead"),
 );
 C(h2("15.3 Order of work"));
 C(
@@ -2956,6 +2967,46 @@ C(
   bullet("Tests (cloud, scripts gone with the container): nesting 9 cases; record shares = Summary; colour order the same under all four switch settings; short months 10 cases; needs-details 6 cases; the models keep timeZone, monthShort and needsDetails (new Model(…).toObject()); copy of a future plan. Rendered: the Insights layout and the records pop-up. Full build passed. Not run against the real database by Claude; Hyoje tested on the site"),
 );
 
+C(h2("15.16 Korean names as settings, and the 2–4 Dec fixes (v4.43)"));
+C(p("Built 2–4 Dec 2026 in steps (names-1 … names-4c, each tested by Hyoje on test.log and pushed), with production fixes between them. Decided by Hyoje: the defaults are his own names; a rename moves the setting, so the locks go; the Korean screen text becomes English; labels made from his words become English too — except 기타, which became a “Not given” word setting, because 기타 is also a real value."));
+C(h3("15.16.1 The names the code looks for (name_settings, §6.16)"));
+C(
+  bullet("35 settings in six groups on /admin/names (Settings on /admin): Activities (Sleep activity 생리 › 수면, Bowel activity, Exercise and Transport categories, Background work 평일 업무 / 휴일 근무, Meals and drinks 식사 / 음료 / 음주 / 간식, Categories that aren’t time 기록 / 기념, Reading rows, Long-period ending (기간), Default cross activity 평시); Calendar & Time Use (quiet work and drink rows and places, Routine work label 일상 업무, Starting hidden activities 정식 운동 / 약식 운동); Places (Home 집, “No place” words na / n/a); Fixed values (Relationship 혼자 / 함께 / 타인, People method for someone else’s, Meal types, Journey purposes, Transport methods, Return types, Golf cross activity, Spiciness levels H / M / L, Home currency GBP); Sleep & Bowel (Sleep quality, Bowel quality and How it went in order, values kept folded); Words (Serving unit 인분, Exercise day-total mark 총, Stand-in person, Caffeine ingredients, “Not given” word 기타)"),
+  bullet("Each row says what uses it and shows the default; a changed one can be reset. A value is chosen from the list it belongs to (activities, categories, places, people, currencies, ingredients, a reference list …). A value missing from a master list is refused; one missing from the records’ own values (places, people, set styles, units, sleep quality) is only a warning, as an old value may not be in the recent list"),
+  bullet("Every page reads them: server code through loadNames(userId), client pages through useNames() (NamesProvider). Moved in steps: Insights modules (names-1); Calendar, Today and the form (names-2); the widgets (names-3a); the remaining Korean screen text into English (names-3b); the page and the rename link (names-4). Before each step, the old and new code were run side by side over the same generated records and gave the same results; a run with every Korean word changed proved the settings are really used"),
+  bullet("Deleting an admin row a setting names is refused, saying which setting"),
+);
+C(h3("15.16.2 Renames move the names, plans, repeats and the Hide list"));
+C(
+  bullet("A rename or move of an activity or category, or a rename or merge of a reference-list value, on the admin pages now also changes every setting holding the old name (수면 → 잠 changes Sleep activity), and the preview says so. The change-list entry keeps each changed setting’s before and after; Undo puts back only settings still equal to the after (a hand edit since is kept). followRename / restoreNames"),
+  bullet("Open plans (log_plan) and repeat rules (log_repeat) follow the same renames, with Google Calendar synced after; Undo restores the plans from saved snapshots. planFollow.ts"),
+  bullet("(names-4c) The Calendar’s Hide list (§15.10) follows too: a renamed or moved activity’s entries change with it; a merged-away activity’s entries are dropped; a renamed category’s entries change; a merged category’s activity entries move and its “All” entry is dropped; duplicates are joined. Undo restores the list if it hasn’t been changed by hand since. rename.ts hidesAfter; extra.calendarHides"),
+  bullet("The locks on code names (IN_CODE, lockedNames) are removed from rename.ts, renameRef.ts and renameItem.ts"),
+  bullet("The sheet-era “N in ~2025 / N in 2026” counts are gone from the rename preview and Find & Replace: “2,735 records (2019–2026) will change.”"),
+  bullet("Known limits: Find & Replace and currency renames do not move name settings; an alcohol rename does not change repeat rules"),
+);
+C(h3("15.16.3 Repeats"));
+C(
+  bullet("A repeat that ends (On a date, or After N times) is made in full at once, whatever its frequency (it used to stop at 60 days, or 400 for far-apart ones), up to ten years ahead and 1,000 plans; it is topped up when fewer than 370 days are left, and marked filled for good when it reaches its end. Rules made before 4 Dec grow on their next refresh. Ends never keeps the old horizon. repeats.ts horizonFor, fillDue, MAX_PLANS"),
+  bullet("The record detail pane (Search, Calendar) shows a Repeats row (“Weekly on Tuesday”) for a record or plan that belongs to a repeat (GET /api/entry/repeats?record=)"),
+);
+C(h3("15.16.4 Insights"));
+C(
+  bullet("(29 Nov, after v4.42) Time Use’s list: 80% | 90% | 100% by its title shows the top lines making up that share of the recorded time (default 80%), with “+N more (20% or less)” — replacing the first 6 lines + ▾. linesFor"),
+  bullet("(4 Dec) The global filter is compact: two lines on the Fold’s outer screen, one on the inner. Two small buttons bottom right after the page is scrolled 400 px: ↑ Top, and Fold — folds the group across the top of the screen and brings its heading back into view"),
+);
+C(h3("15.16.5 Production fixes 2–3 Dec"));
+C(
+  bullet("END DATE JUMPED TO TOMORROW: Chrome hands a typed time over at every key (15:02 on the way to 15:22), and against a 15:20 start an End date the app filled in became the next day and stayed. Now an End / Planned end date the app filled in is worked out again at every change of the time; a date picked by hand, or a loaded record’s, is never touched"),
+  bullet("SUMMER TIME: a zone code that can’t be right on its date and time (BST on 2 December in London) — in the form, a changed date or time swaps it for its partner (GMT ↔ BST) when only that fits (fitZone); on saving, a code still wrong is a WARNING, not a refusal (Hyoje), naming the right code. time.ts zoneFits (in the hour the clocks go back both fit)"),
+  bullet("STAMPS ON A WEAK SIGNAL: the phone now makes a stamp’s id before the first try, and the server returns the stamp it already has for an id it has seen — a try that reached the server but timed out on the phone had made a second stamp. A note or End on a stamp is checked against the phone’s queue when saved, and waits as its own PUT in the outbox if the server can’t be reached (shown on the stamp meanwhile) — a note written into a copy already sent was lost"),
+  bullet("“ON PHONE” AFTER END NOW ON GOOD WIFI: the service worker’s 3.5 s timer was never cleared, so it fired after every answer and marked the signal weak for a minute; the next reload then got 0.4 s and showed the saved copy briefly. sw.js within() clears it"),
+);
+C(h3("15.16.6 Tests"));
+C(
+  bullet("Permanent tests in tests/ run by npm test (node:test through tsx; MONGODB_URI defaults to a dummy, no database used): time and zones, the form, repeats, dates, Time Use, the service worker’s timer, names, the names logic, Insights labels, the Names page and renames (incl. the Hide list), plans and repeats following — 45 tests. Run before every build. Pages are still checked by rendering in the cloud (Appendix of the handover); nothing is run against the real database by Claude"),
+);
+
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3052,7 +3103,7 @@ C(table(["Path","Purpose"],[
   ["src/app/api/admin/changes/[id]/undo/route.ts","(v4.18) POST — undoes a rename or merge (§15.5.4)"],
   ["src/app/api/admin/lists/[list]/rename/route.ts","(v4.18) POST — previews, or with apply and the preview’s record count carries out, a rename, move or merge (§15.5.4)"],
   ["src/lib/admin/renameRef.ts","(v4.30) Rename and merge for the nine reference lists (§15.5.11): plan with the people combinations, records by field and tab, locked code values, sheet steps (whole-cell and the | part regular expression), transaction, Undo by the fields each record had changed"],
-  ["src/lib/admin/rename.ts","(v4.18) Rename, move and merge for activities and cost categories: plan, record counts by year, sheet steps, the transaction, Calendar settings, Undo; names the code looks for are locked (v4.20) Hands place points to renamePlace.ts in preview, apply and undo (v4.30) and the reference lists to renameRef.ts"],
+  ["src/lib/admin/rename.ts","(v4.18) Rename, move and merge for activities and cost categories: plan, record counts by year, sheet steps, the transaction, Calendar settings, Undo; names the code looks for are locked (v4.43: no longer — a rename moves the name setting, open plans, repeat rules and the Calendar’s Hide list, §15.16) (v4.20) Hands place points to renamePlace.ts in preview, apply and undo (v4.30) and the reference lists to renameRef.ts"],
   ["src/models/MasterChange.ts","(v4.17) master_change model (§6.12) (v4.33) a pre-validate hook saves every change as done with no sheet steps (the sheet is frozen)"],
   ["src/models/ReferenceList.ts","(v4.17) One document per value; unique { userId, listName, value } (§6.3)"],
   ["src/models/ActivityMaster.ts","(v4.17) Unique index { userId, name } — a name is unique across categories"],
@@ -3169,12 +3220,19 @@ C(table(["Path","Purpose"],[
     ["scripts/check-transport-data.ts","(v4.12) Read-only survey of 이동 rows: fill rates by year, value lists, place names, routes, gaps between legs"],
   ["scripts/check-transport-cleanup.ts","(v4.12) Read-only: rows to fix, spelling-variant candidates, a journeys preview and companions"],
   ["src/app/_components/LogDetailPanel.tsx","(v4.11) The record detail pane, LogEntry type and formatters, moved out of search/page.tsx; portal at z-60; used by Search and Calendar"],
+  ["src/lib/names/names.ts","(v4.43) Names, DEFAULT_NAMES (Hyoje’s), mergeNames, ROLES (35 settings: key, group, label, usedBy, source), roleValues, sourceMatches, renamedValue. Pure — imported by pages and widgets"],
+  ["src/lib/names/names-db.ts","(v4.43) loadNames (60 s cache), forgetNames, nameOptions (the lists a setting may pick from), saveName (a value not in a master list refused, not in the records only warned), rolesUsing, followRename / restoreNames / followNote for renames"],
+  ["src/app/insights/_lib/names.tsx","(v4.43) NamesProvider / useNames: the names for client pages (GET /api/names), Hyoje’s defaults until loaded"],
+  ["src/app/api/names/route.ts, src/app/admin/names/page.tsx","(v4.43) GET names (?page=1 adds defaults, saved keys, roles and options); PUT { key, value } or { key, reset }. The Names page under Settings on /admin"],
+  ["src/models/NameSettings.ts","(v4.43) name_settings model (§6.16)"],
+  ["src/lib/admin/nameLink.ts, src/lib/admin/planFollow.ts","(v4.43) linkOf / rowLink: what a rename means for the names; plansFollow / plansUndo / plansNote: open plans and repeat rules follow a rename and come back on Undo"],
+  ["tests/*.test.ts, tests/README.md","(v4.43) Permanent tests run by npm test (node:test via tsx); no database needed"],
   ["src/app/NavBar.tsx, src/app/page.tsx","(v4.11) Menu order Calendar · Insights · Search · Spending; the home page redirects to /calendar. (v4.17) Gear icon at the right end opens /admin"],
 ],[3400,5960]));
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.42 — 29 November 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.43 — 4 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3211,6 +3269,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.42.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.42.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.43.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.43.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
