@@ -83,7 +83,13 @@ function merge(...lists: { v: string; n: number; r?: number }[][]): string[] {
 let refreshing: Promise<unknown> | null = null;
 async function loadUsed(userId: string): Promise<FormOptions['used']> {
   const hit = usedCache.get(userId);
-  if (hit && Date.now() - hit.at < CACHE_MS) return hit.used;
+  if (hit && Date.now() - hit.at < CACHE_MS) {
+    // (4 Dec) The memory copy is used only while it is still the saved one: a rename clears
+    // the saved copy (forgetFormUsed), and another server's memory can't be cleared directly.
+    const stamp = await EntryCache.findOne({ userId, key: 'formUsed' }).select('at').lean() as any;
+    if (stamp && new Date(stamp.at).getTime() === hit.at) return hit.used;
+    usedCache.delete(userId);
+  }
   const kept = await EntryCache.findOne({ userId, key: 'formUsed' }).lean() as any;
   if (kept?.value) {
     const at = new Date(kept.at).getTime();
@@ -127,10 +133,19 @@ async function computeUsed(userId: string): Promise<FormOptions['used']> {
     sleep: merge(sleep), cities: merge(city), themes: merge(theme),
     activities: merge(acts),
   };
-  usedCache.set(userId, { at: Date.now(), used });
-  await EntryCache.updateOne({ userId, key: 'formUsed' }, { $set: { value: used, at: new Date() } }, { upsert: true });
+  const at = new Date();
+  usedCache.set(userId, { at: at.getTime(), used });
+  await EntryCache.updateOne({ userId, key: 'formUsed' }, { $set: { value: used, at } }, { upsert: true });
   console.log(`[timing] form values worked out in ${Date.now() - t0} ms`);
   return used;
+}
+
+/** (4 Dec) Forget the form's suggestions after a change that renames values in records (a
+ *  rename or merge on an admin page, a missing-point rename, Find & Replace, or their Undo):
+ *  the next form works them out again instead of offering the old names for up to 10 minutes. */
+export async function forgetFormUsed(userId: string): Promise<void> {
+  usedCache.delete(userId);
+  await EntryCache.deleteMany({ userId, key: 'formUsed' }).catch(() => {});
 }
 
 export async function loadFormOptions(userId: string): Promise<FormOptions> {

@@ -8,6 +8,7 @@
 
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/admin/guard';
+import { forgetFormUsed } from '@/lib/records/formOptions';
 import { applyReplace, replaceFieldsInfo, usedValues } from '@/lib/records/replace';
 import { syncAfter } from '@/lib/gcal/sync';
 
@@ -27,5 +28,6 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => null);
   if (!body?.field) return NextResponse.json({ error: 'Send { field, mode, from, to, …, expectPlaces }' }, { status: 400 });
   const out = await applyReplace(g.userId, body);
+  if (out.ok) await forgetFormUsed(g.userId);   // the form's suggestions (4 Dec)
   return out.ok ? NextResponse.json(out) : NextResponse.json(out, { status: out.status });
 }

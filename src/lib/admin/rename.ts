@@ -29,6 +29,7 @@ import { getArchiveUntil } from '@/lib/archiveYear';
 import { countsByTab, savedByTab, type TabCount } from '@/lib/yearTabs';
 import { RECORDS_LIST, undoRecordChange, recordUndoBlocked } from '@/lib/records/edit';
 import { undoReplace } from '@/lib/records/replace';
+import { forgetFormUsed } from '@/lib/records/formOptions';
 import { type ListDef, toRow } from './lists';
 import { PLACE_SLUG, previewPlaceRename, applyPlaceRename, undoPlaceChange, type PlacePreview } from './renamePlace';
 import { isRefList, previewRefRename, applyRefRename, undoRefChange, type RefPreview } from './renameRef';
@@ -398,7 +399,7 @@ async function calendarChange(userId: string, p: Plan, write: boolean, session?:
 export async function applyRename(def: ListDef, userId: string, req: RenameRequest, expectRecords: number):
   Promise<{ ok: true; changeId: string; recordsChanged: number; sheetNeeded?: boolean } | Fail> {
   const r = await applyRenameOnly(def, userId, req, expectRecords);
-  if (r.ok) await namesAfterChange(def, userId, r.changeId);
+  if (r.ok) { await namesAfterChange(def, userId, r.changeId); await forgetFormUsed(userId); }
   return r;
 }
 
@@ -494,12 +495,15 @@ export async function undoChange(userId: string, changeId: string, defOf: (slug:
   if (ch.list === RECORDS_LIST) {                                        // #70
     if (ch.kind !== 'replace') return undoRecordChange(userId, ch);
     const blocked = recordUndoBlocked(ch);
-    return blocked ? fail(409, blocked) : undoReplace(userId, ch);
+    if (blocked) return fail(409, blocked);
+    const u = await undoReplace(userId, ch);
+    if (u.ok) await forgetFormUsed(userId);
+    return u;
   }
   const blocked = undoBlocked(ch);
   if (blocked) return fail(409, blocked);
   const r = await undoListChange(userId, ch, defOf);
-  if (r.ok) await namesAfterUndo(userId, ch);
+  if (r.ok) { await namesAfterUndo(userId, ch); await forgetFormUsed(userId); }
   return r;
 }
 

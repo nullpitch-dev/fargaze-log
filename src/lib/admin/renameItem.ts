@@ -22,7 +22,7 @@
 import mongoose from 'mongoose';
 import Log from '@/models/Log';
 import LogPlan from '@/models/LogPlan';
-import EntryCache from '@/models/EntryCache';
+import { forgetFormUsed } from '@/lib/records/formOptions';
 import MasterChange from '@/models/MasterChange';
 import { getArchiveUntil } from '@/lib/archiveYear';
 import { countsByTab, type TabCount } from '@/lib/yearTabs';
@@ -252,7 +252,7 @@ export async function applyItemRename(def: ListDef, userId: string, id: string, 
     await session.endSession();
   }
   // The form's suggestions kept on the server (formOptions.ts) still hold the old name.
-  await EntryCache.deleteMany({ userId, key: 'formUsed' }).catch(() => {});
+  await forgetFormUsed(userId);
   return { ok: true, changeId, recordsChanged: expectRecords };
 }
 
@@ -319,6 +319,6 @@ export async function undoItemChange(def: ListDef, userId: string, ch: any):
   } finally {
     await session.endSession();
   }
-  await EntryCache.deleteMany({ userId, key: 'formUsed' }).catch(() => {});
+  await forgetFormUsed(userId);
   return { ok: true, changeId: newId, recordsChanged: recs.length, sheetNeeded: false };
 }

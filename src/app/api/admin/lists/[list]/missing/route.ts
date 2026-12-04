@@ -14,6 +14,7 @@ import { requireUser } from '@/lib/admin/guard';
 import { getList } from '@/lib/admin/lists';
 import { missingPoints, type MissingPoint } from '@/lib/admin/usage';
 import AdminSettings from '@/models/AdminSettings';
+import { forgetFormUsed } from '@/lib/records/formOptions';
 import { previewNameRename, applyNameRename } from '@/lib/admin/renamePlace';
 
 import { addNamesNote, namesAfterChange } from '@/lib/admin/rename';
@@ -71,7 +72,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ list: s
     const { from, to } = body.rename;
     if (typeof body.expectRecords === 'number') {
       const r = await applyNameRename(def, userId, from, to, body.expectRecords);
-      if (r.ok) await namesAfterChange(def, userId, r.changeId);   // the names follow (4 Dec)
+      if (r.ok) {
+        await namesAfterChange(def, userId, r.changeId);   // the names follow (4 Dec)
+        await forgetFormUsed(userId);                      // and the form's suggestions (4 Dec)
+      }
       return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.error }, { status: r.status });
     }
     const r = await previewNameRename(def, userId, from, to);
