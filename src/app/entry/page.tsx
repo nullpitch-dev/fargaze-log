@@ -749,7 +749,7 @@ function EntryHome() {
                     {noteFor === s.id ? (
                       <form onSubmit={e => { e.preventDefault(); saveNote(s); }}>
                         <input value={noteText} onChange={e => setNoteText(e.target.value)} onBlur={() => saveNote(s)} autoFocus maxLength={40}
-                          placeholder="Note (optional): 보고, 역으로 …" aria-label="Stamp note"
+                          placeholder="Note (optional): e.g. report, to the station …" aria-label="Stamp note"
                           className="w-full rounded border border-stone-300 dark:border-zinc-600 bg-white dark:bg-zinc-900 px-2 py-1 text-sm text-stone-800 dark:text-zinc-100" />
                       </form>
                     ) : (

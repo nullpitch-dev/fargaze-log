@@ -133,7 +133,7 @@ export async function GET(request: NextRequest) {
     const monthKey = `${year}-${String(month).padStart(2, '0')}`;
     if (!months.includes(monthKey)) continue;
 
-    const detail = categoryDetail ?? '(미분류)';
+    const detail = categoryDetail ?? '(Uncategorised)';
     if (!rowMap.has(category)) rowMap.set(category, new Map());
     const detailMap = rowMap.get(category)!;
     if (!detailMap.has(detail)) detailMap.set(detail, new Map());

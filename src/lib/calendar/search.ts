@@ -28,22 +28,22 @@ export const ALL_TEXT_PATHS = [
   'notes',
 ];
 
-/** The 상세 검색 field list, with the Search page's labels. */
+/** The advanced search field list, with the Search page's labels. */
 export const FIELD_OPTIONS: { value: string; label: string }[] = [
-  { value: 'activity.name',           label: '활동명' },
-  { value: 'activity.title',          label: '제목' },
-  { value: 'activity.additionalInfo', label: '추가정보' },
-  { value: 'activity.category',       label: '카테고리' },
-  { value: 'location.activity',       label: '장소' },
-  { value: 'purchase.item',           label: '구매항목' },
-  { value: 'people.target',           label: '사람' },
-  { value: 'cost.category',           label: '비용카테고리' },
-  { value: 'transport.from',          label: '출발지' },
-  { value: 'transport.to',            label: '도착지' },
-  { value: 'travel.city',             label: '여행도시' },
-  { value: 'notes',                   label: '메모' },
+  { value: 'activity.name',           label: 'Activity' },
+  { value: 'activity.title',          label: 'Title' },
+  { value: 'activity.additionalInfo', label: 'Additional info' },
+  { value: 'activity.category',       label: 'Category' },
+  { value: 'location.activity',       label: 'Place' },
+  { value: 'purchase.item',           label: 'Purchase item' },
+  { value: 'people.target',           label: 'Person' },
+  { value: 'cost.category',           label: 'Cost category' },
+  { value: 'transport.from',          label: 'From' },
+  { value: 'transport.to',            label: 'To' },
+  { value: 'travel.city',             label: 'Travel city' },
+  { value: 'notes',                   label: 'Notes' },
   // 25 Nov (Hyoje: to see the records an ingredient rename changed): food and drink ingredients.
-  { value: 'food.ingredients',        label: '재료' },
+  { value: 'food.ingredients',        label: 'Ingredient' },
 ];
 
 /** A field that stands for several record paths. */

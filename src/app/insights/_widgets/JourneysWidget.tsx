@@ -447,6 +447,7 @@ function Commute({ b, isDark }: { b: Block; isDark: boolean }) {
 const clockOver = (v: number) => minsToClockStr(v, true);   // '+00:40' past midnight, as in Diet
 
 function GettingHome({ b, isDark }: { b: Block; isDark: boolean }) {
+  const names = useNames();
   const groups = b.comingHome;
   return (
     <div className="flex flex-col gap-3">
@@ -466,8 +467,8 @@ function GettingHome({ b, isDark }: { b: Block; isDark: boolean }) {
         ))}
       </div>
       <p className="text-[10px] text-stone-400 dark:text-zinc-500 leading-snug">
-        Time of arriving at 집. All = the three groups together. Box = middle half, whiskers = earliest and latest. &ldquo;+&rdquo; means past midnight.
-        From work includes 퇴근길 식사 / 볼일. Journeys after golf are left out of the two dinner groups.
+        Time of arriving at {names.home}. All = the three groups together. Box = middle half, whiskers = earliest and latest. &ldquo;+&rdquo; means past midnight.
+        From work includes {names.returnType.workMeal} / {names.returnType.workErrand}. Journeys after golf are left out of the two dinner groups.
         Arrivals before 06:00 count as the previous evening.
       </p>
     </div>

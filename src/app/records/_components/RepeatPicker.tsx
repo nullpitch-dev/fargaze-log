@@ -240,11 +240,11 @@ function RepeatSheet({ value, date, onPick, onClose }: { value: Schedule | null;
                 <div className="flex flex-col gap-1.5">
                   <label className="flex items-center gap-2"><input type="radio" checked={!c.lunar} onChange={() => setC({ lunar: false })} />On {p.d} {MONTH[p.m - 1]}</label>
                   {lun && (
-                    <label className="flex items-center gap-2 flex-wrap"><input type="radio" checked={c.lunar} onChange={() => setC({ lunar: true })} />On 음력
+                    <label className="flex items-center gap-2 flex-wrap"><input type="radio" checked={c.lunar} onChange={() => setC({ lunar: true })} />On lunar month
                       <NumField min={1} max={12} value={c.lunarMonth ?? null} aria-label="Lunar month"
-                        onValue={v => setC({ lunar: true, lunarMonth: v })} className={`${inputCls} !w-14`} />월
+                        onValue={v => setC({ lunar: true, lunarMonth: v })} className={`${inputCls} !w-14`} />day
                       <NumField min={1} max={30} value={c.lunarDay ?? null} aria-label="Lunar day"
-                        onValue={v => setC({ lunar: true, lunarDay: v })} className={`${inputCls} !w-14`} />일</label>
+                        onValue={v => setC({ lunar: true, lunarDay: v })} className={`${inputCls} !w-14`} /></label>
                   )}
                 </div>
               )}

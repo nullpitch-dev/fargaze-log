@@ -5,6 +5,7 @@ import { formatDuration as sharedDuration } from '@/lib/format/duration';
 import { createPortal } from 'react-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 
+import { weekdayEn } from '@/app/_components/LogDetailPanel';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface CostRow {
@@ -68,11 +69,11 @@ const EXCLUDE_KEY = 'fargaze-exclude-categories';
 // ── Formatters ────────────────────────────────────────────────────────────────
 
 function formatKRW(amount: number): string {
-  return Math.round(amount / 1_000).toLocaleString('ko-KR');
+  return Math.round(amount / 1_000).toLocaleString('en-GB');
 }
 
 function formatKRWFull(amount: number): string {
-  return amount.toLocaleString('ko-KR') + '원';
+  return '₩' + amount.toLocaleString('en-GB');
 }
 
 function formatMonthLabel(monthKey: string, prevMonthKey?: string): string {
@@ -80,7 +81,7 @@ function formatMonthLabel(monthKey: string, prevMonthKey?: string): string {
   const yy = year.slice(2);
   const prevYear = prevMonthKey?.split('-')[0];
   const showYear = !prevMonthKey || prevYear !== year;
-  const monthNames = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+  const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   const monthName = monthNames[parseInt(month) - 1];
   return showYear ? `'${yy} ${monthName}` : monthName;
 }
@@ -156,7 +157,7 @@ function MultiSelectDropdown({
           }`}
         >
           <span>
-            {allSelected ? '전체' : noneSelected ? '없음' : `${selected.length}개 선택`}
+            {allSelected ? 'All' : noneSelected ? 'None' : `${selected.length} selected`}
           </span>
           <span className="text-stone-400 dark:text-zinc-500">▾</span>
         </button>
@@ -186,7 +187,7 @@ function MultiSelectDropdown({
                 className="accent-blue-500"
               />
               <span className="text-xs font-medium text-stone-700 dark:text-zinc-200">
-                {allSelected ? '전체 해제' : '전체 선택'}
+                {allSelected ? 'Clear all' : 'Select all'}
               </span>
             </label>
             {/* Individual options */}
@@ -244,7 +245,7 @@ function CategoryExclusionDropdown({
             ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
             : 'text-stone-400 dark:text-zinc-500 hover:text-stone-600 dark:hover:text-zinc-300'
         }`}
-        title="카테고리 표시/숨기기"
+        title="Show / hide categories"
       >
         ▼{hiddenCount > 0 ? ` ${hiddenCount}` : ''}
       </button>
@@ -264,7 +265,7 @@ function CategoryExclusionDropdown({
           })()}
           onMouseDown={e => e.stopPropagation()}
         >
-          <p className="text-xs text-stone-500 dark:text-zinc-400 px-3 py-1.5 border-b border-stone-100 dark:border-zinc-700">카테고리 표시/숨기기</p>
+          <p className="text-xs text-stone-500 dark:text-zinc-400 px-3 py-1.5 border-b border-stone-100 dark:border-zinc-700">Show / hide categories</p>
           {allCategories.map(cat => (
             <label key={cat} className="flex items-center gap-2 px-3 py-1.5 hover:bg-stone-50 dark:hover:bg-zinc-700 cursor-pointer">
               <input
@@ -283,7 +284,7 @@ function CategoryExclusionDropdown({
               onClick={() => excludeCategories.forEach(c => onToggle(c))}
               className="w-full text-left text-xs text-blue-600 dark:text-blue-400 px-3 py-1.5 border-t border-stone-100 dark:border-zinc-700 hover:bg-stone-50 dark:hover:bg-zinc-700"
             >
-              모두 표시
+              Show all
             </button>
           )}
         </div>,
@@ -329,7 +330,7 @@ function RecordModal({ entry, onClose }: { entry: Transaction; onClose: () => vo
             <p className="text-xs text-stone-500 dark:text-zinc-400 mb-1">
               {s?.year && `${s.year}.${String(s.month).padStart(2,'0')}.${String(s.day).padStart(2,'0')}`}
               {!entry.allDay && s?.hour && ` · ${s.hour}${e?.hour ? ` → ${e.hour}` : ''}`}
-              {entry.allDay && ' · 하루 종일'}
+              {entry.allDay && ' · all day'}
             </p>
             <p className="text-sm font-medium text-stone-900 dark:text-zinc-50">{entry.activity?.name ?? '—'}</p>
             {entry.activity?.title && <p className="text-xs text-stone-500 dark:text-zinc-400 mt-0.5">{entry.activity.title}</p>}
@@ -337,47 +338,47 @@ function RecordModal({ entry, onClose }: { entry: Transaction; onClose: () => vo
           <button onClick={onClose} className="text-stone-500 dark:text-zinc-300 hover:text-stone-800 dark:hover:text-zinc-200 transition-colors text-xl leading-none">×</button>
         </div>
         <div className="px-5 py-4">
-          <DetailSection title="활동">
-            <DetailRow label="카테고리" value={entry.activity?.category} />
-            <DetailRow label="활동명" value={entry.activity?.name} />
-            <DetailRow label="제목" value={entry.activity?.title} />
-            <DetailRow label="추가정보" value={entry.activity?.additionalInfo} />
+          <DetailSection title="Activity">
+            <DetailRow label="Category" value={entry.activity?.category} />
+            <DetailRow label="Activity" value={entry.activity?.name} />
+            <DetailRow label="Title" value={entry.activity?.title} />
+            <DetailRow label="Additional info" value={entry.activity?.additionalInfo} />
           </DetailSection>
-          <DetailSection title="시간">
-            <DetailRow label="시작" value={s?.hour ? `${formatDate(s)}(${s.weekday ?? ''}) ${s.hour} (${s.timezone})` : formatDate(s)} />
-            <DetailRow label="종료" value={e?.hour ? `${formatDate(e)}(${e.weekday ?? ''}) ${e.hour} (${e.timezone})` : undefined} />
-            <DetailRow label="소요" value={formatDuration(entry.duration?.totalSeconds)} />
+          <DetailSection title="Time">
+            <DetailRow label="Start" value={s?.hour ? `${formatDate(s)} (${weekdayEn(s.weekday)}) ${s.hour} (${s.timezone})` : formatDate(s)} />
+            <DetailRow label="End" value={e?.hour ? `${formatDate(e)} (${weekdayEn(e.weekday)}) ${e.hour} (${e.timezone})` : undefined} />
+            <DetailRow label="Duration" value={formatDuration(entry.duration?.totalSeconds)} />
           </DetailSection>
           {entry.cost && (entry.cost.amountKRW || entry.cost.amountForeign) && (
-            <DetailSection title="비용">
-              <DetailRow label="금액(원)" value={entry.cost.amountKRW ? formatKRWFull(entry.cost.amountKRW) : undefined} />
-              <DetailRow label="금액(외화)" value={entry.cost.amountForeign ? `${entry.cost.amountForeign.toLocaleString()} ${entry.cost.currency ?? ''}` : undefined} />
-              <DetailRow label="비용구분" value={entry.cost.categoryDetail} />
-              <DetailRow label="비용카테고리" value={entry.cost.category} />
+            <DetailSection title="Cost">
+              <DetailRow label="Amount (KRW)" value={entry.cost.amountKRW ? formatKRWFull(entry.cost.amountKRW) : undefined} />
+              <DetailRow label="Amount (foreign)" value={entry.cost.amountForeign ? `${entry.cost.amountForeign.toLocaleString()} ${entry.cost.currency ?? ''}` : undefined} />
+              <DetailRow label="Cost type" value={entry.cost.categoryDetail} />
+              <DetailRow label="Cost category" value={entry.cost.category} />
             </DetailSection>
           )}
           {(entry.purchase ?? []).length > 0 && (
-            <DetailSection title="구매">
+            <DetailSection title="Purchase">
               {entry.purchase!.map((p, i) => (
-                <DetailRow key={i} label={`항목 ${i + 1}`} value={[p.item, p.amount && p.unit ? `${p.amount} ${p.unit}` : ''].filter(Boolean).join(' · ')} />
+                <DetailRow key={i} label={`Item ${i + 1}`} value={[p.item, p.amount && p.unit ? `${p.amount} ${p.unit}` : ''].filter(Boolean).join(' · ')} />
               ))}
             </DetailSection>
           )}
           {(entry.people ?? []).length > 0 && (
-            <DetailSection title="사람">
+            <DetailSection title="People">
               {entry.people!.map((p, i) => (
-                <DetailRow key={i} label={p.category ?? `그룹 ${i + 1}`} value={`${p.target ?? ''}${p.method ? ` (${p.method})` : ''}`} />
+                <DetailRow key={i} label={p.category ?? `Group ${i + 1}`} value={`${p.target ?? ''}${p.method ? ` (${p.method})` : ''}`} />
               ))}
             </DetailSection>
           )}
           {entry.location?.activity && (
-            <DetailSection title="장소">
-              <DetailRow label="장소" value={entry.location.activity} />
+            <DetailSection title="Place">
+              <DetailRow label="Place" value={entry.location.activity} />
             </DetailSection>
           )}
           {entry.notes && (
-            <DetailSection title="메모">
-              <DetailRow label="내용" value={entry.notes} />
+            <DetailSection title="Notes">
+              <DetailRow label="Text" value={entry.notes} />
             </DetailSection>
           )}
         </div>
@@ -430,9 +431,9 @@ function DrillDownSidebar({ drill, onClose }: { drill: DrillDownState; onClose: 
         </div>
         <div className="flex-1 overflow-y-auto">
           {loading ? (
-            <p className="text-xs text-stone-500 dark:text-zinc-300 p-4">불러오는 중…</p>
+            <p className="text-xs text-stone-500 dark:text-zinc-300 p-4">Loading…</p>
           ) : transactions.length === 0 ? (
-            <p className="text-xs text-stone-500 dark:text-zinc-300 p-4">내역이 없습니다.</p>
+            <p className="text-xs text-stone-500 dark:text-zinc-300 p-4">No records.</p>
           ) : (
             <div>
               {transactions.map(tx => (
@@ -465,7 +466,7 @@ function DrillDownSidebar({ drill, onClose }: { drill: DrillDownState; onClose: 
         </div>
         {!loading && transactions.length > 0 && (
           <div className="border-t border-stone-200 dark:border-zinc-700 px-4 py-3 flex items-center justify-between shrink-0">
-            <p className="text-xs text-stone-500 dark:text-zinc-400">{transactions.length}건</p>
+            <p className="text-xs text-stone-500 dark:text-zinc-400">{transactions.length} records</p>
             <p className="text-xs font-mono text-stone-900 dark:text-zinc-50">
               {formatKRWFull(transactions.reduce((s, tx) => s + (tx.cost?.amountKRW ?? 0), 0))}
             </p>
@@ -523,7 +524,7 @@ function CostCategoryRow({
                   ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
                   : 'text-stone-400 dark:text-zinc-500 hover:text-stone-600 dark:hover:text-zinc-300'
               }`}
-              title="세부항목 필터"
+              title="Detail filter"
             >
               ▼{hiddenCount > 0 ? ` ${hiddenCount}` : ''}
             </button>
@@ -543,7 +544,7 @@ function CostCategoryRow({
                   }
                 })()}
               >
-                <p className="text-xs text-stone-500 dark:text-zinc-400 px-3 py-1.5 border-b border-stone-100 dark:border-zinc-700">세부항목 표시/숨기기</p>
+                <p className="text-xs text-stone-500 dark:text-zinc-400 px-3 py-1.5 border-b border-stone-100 dark:border-zinc-700">Show / hide details</p>
                 {allDetails.map(det => (
                   <label key={det} className="flex items-center gap-2 px-3 py-1.5 hover:bg-stone-50 dark:hover:bg-zinc-700 cursor-pointer">
                     <input
@@ -562,7 +563,7 @@ function CostCategoryRow({
                     onClick={() => allDetails.forEach(d => { if (hiddenDetails.includes(d)) onToggleDetail(d); })}
                     className="w-full text-left text-xs text-blue-600 dark:text-blue-400 px-3 py-1.5 border-t border-stone-100 dark:border-zinc-700 hover:bg-stone-50 dark:hover:bg-zinc-700"
                   >
-                    모두 표시
+                    Show all
                   </button>
                 )}
               </div>,
@@ -893,7 +894,7 @@ export default function CostPage() {
 
         {/* Date range */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-stone-500 dark:text-zinc-400">기간</label>
+          <label className="text-xs text-stone-500 dark:text-zinc-400">Period</label>
           <div className="flex gap-2 items-center">
             <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
               className="bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-3 py-2 text-stone-900 dark:text-zinc-50 text-xs focus:outline-none focus:border-stone-400 shadow-sm" />
@@ -906,7 +907,7 @@ export default function CostPage() {
         {/* Cross-activity filter */}
         {crossActivityOptions.length > 0 && (
           <MultiSelectDropdown
-            label="활동구분"
+            label="Activity type"
             options={crossActivityOptions}
             selected={selectedCrossActivities}
             onChange={setSelectedCrossActivities}
@@ -915,12 +916,12 @@ export default function CostPage() {
 
         {/* Exclude purchase items */}
         <div className="flex flex-col gap-1">
-          <label className="text-xs text-stone-500 dark:text-zinc-400">특정 구매항목 제외 (쉼표 구분)</label>
+          <label className="text-xs text-stone-500 dark:text-zinc-400">Leave out purchase items (comma-separated)</label>
           <input
             type="text"
             value={excludePurchaseInput}
             onChange={e => setExcludePurchaseInput(e.target.value)}
-            placeholder="예: E350, Sofa"
+            placeholder="e.g. E350, Sofa"
             className="bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-3 py-2 text-stone-900 dark:text-zinc-50 placeholder-stone-400 text-xs focus:outline-none focus:border-stone-400 w-56 shadow-sm"
           />
         </div>
@@ -931,21 +932,21 @@ export default function CostPage() {
           disabled={loading}
           className="px-4 py-2 bg-stone-800 dark:bg-zinc-700 text-white rounded text-xs font-medium hover:bg-stone-900 dark:hover:bg-zinc-600 transition-colors disabled:opacity-40"
         >
-          {loading ? '로딩 중…' : '조회'}
+          {loading ? 'Loading…' : 'Show'}
         </button>
       </div>
 
       {/* ── Table ─────────────────────────────────────────────────────────── */}
       {data && !loading && (
         <div className="w-fit">
-          <div className="text-xs text-stone-500 dark:text-zinc-400 text-right mb-1">단위: 천원</div>
+          <div className="text-xs text-stone-500 dark:text-zinc-400 text-right mb-1">Unit: ₩1,000</div>
           <div className="overflow-x-auto rounded-lg border border-stone-200 dark:border-zinc-700 shadow-sm inline-block">
             <table className="text-sm border-collapse" style={{ minWidth: `${200 + monthKeys.length * 80 + 80}px` }}>
               <thead>
                 <tr className="border-b border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-800">
                   <th className="text-left px-3 py-2 text-xs text-stone-500 dark:text-zinc-400 font-medium sticky left-0 bg-stone-50 dark:bg-zinc-800 z-10 border-r border-stone-200 dark:border-zinc-700 w-48">
                     <div className="flex items-center gap-2">
-                      <span className="flex-1">카테고리 / 세부항목</span>
+                      <span className="flex-1">Category / detail</span>
                       {allCategories.length > 0 && (
                         <CategoryExclusionDropdown
                           allCategories={allCategories}
@@ -959,7 +960,7 @@ export default function CostPage() {
                     className="text-right px-2 py-1 text-xs text-stone-500 dark:text-zinc-400 font-medium border-r-2 border-stone-300 dark:border-zinc-600 w-20 cursor-pointer hover:text-stone-800 dark:hover:text-zinc-100 select-none"
                     onClick={() => handleSortClick('avg')}
                   >
-                    월평균<SortIndicator colKey="avg" />
+                    Monthly avg<SortIndicator colKey="avg" />
                   </th>
                   {monthKeys.map((mk, i) => {
                     const isPartial = !fullMonthKeys.includes(mk);
@@ -979,7 +980,7 @@ export default function CostPage() {
                 {/* 월 합계 row */}
                 <tr className="border-b-2 border-stone-300 dark:border-zinc-600 bg-stone-50 dark:bg-zinc-800">
                   <td className="px-3 py-2 sticky left-0 bg-stone-50 dark:bg-zinc-800 z-10 border-r border-stone-200 dark:border-zinc-700">
-                    <span className="text-xs font-medium text-stone-500 dark:text-zinc-400">월 합계</span>
+                    <span className="text-xs font-medium text-stone-500 dark:text-zinc-400">Monthly total</span>
                   </td>
                   <td className="px-2 py-1 text-right border-r-2 border-stone-300 dark:border-zinc-600">
                     <span className="text-xs font-mono text-stone-900 dark:text-zinc-50">
@@ -1102,13 +1103,13 @@ export default function CostPage() {
             </table>
           </div>
           {fullMonthKeys.length < monthKeys.length && (
-            <p className="text-xs text-stone-400 dark:text-zinc-500 mt-1">* 부분 월 (월평균 계산 제외)</p>
+            <p className="text-xs text-stone-400 dark:text-zinc-500 mt-1">* Part month (left out of the monthly average)</p>
           )}
         </div>
       )}
 
       {loading && (
-        <p className="text-xs text-stone-500 dark:text-zinc-300 mt-8">데이터를 불러오는 중…</p>
+        <p className="text-xs text-stone-500 dark:text-zinc-300 mt-8">Loading data…</p>
       )}
 
       {drill && (

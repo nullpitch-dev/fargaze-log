@@ -41,5 +41,5 @@ export function isLunarDay(date: string, month: number, day: number, next: (d: s
   return day === 30 && l.day === 29 && lunarOf(next(date))?.day === 1;
 }
 
-/** '음력 3월 15일' */
-export const lunarText = (month: number, day: number) => `음력 ${month}월 ${day}일`;
+/** 'lunar month 3, day 15' (음력 3월 15일; English since 4 Dec) */
+export const lunarText = (month: number, day: number) => `lunar month ${month}, day ${day}`;

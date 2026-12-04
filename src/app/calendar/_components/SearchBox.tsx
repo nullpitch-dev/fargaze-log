@@ -68,7 +68,7 @@ export function SearchBox({ value, onSubmit, autoFocus = false, wide = true }: {
         <input value={draft.q} onChange={e => setDraft(d => ({ ...d, q: e.target.value }))}
           autoFocus={autoFocus} placeholder="Search"
           className="flex-1 min-w-0 bg-transparent px-2 py-1 text-[12px] text-stone-800 dark:text-zinc-100 placeholder-stone-400 focus:outline-none" />
-        <button type="button" onClick={() => setOpen(o => !o)} aria-label="상세 검색" title="상세 검색"
+        <button type="button" onClick={() => setOpen(o => !o)} aria-label="Advanced search" title="Advanced search"
           className={`px-2 py-1 text-[10px] ${active ? 'text-blue-600 dark:text-blue-400' : 'text-stone-400 dark:text-zinc-500'} hover:text-stone-700 dark:hover:text-zinc-200`}>
           {active ? '●' : ''}▾
         </button>
@@ -77,20 +77,20 @@ export function SearchBox({ value, onSubmit, autoFocus = false, wide = true }: {
       {open && (
         <div className="absolute right-0 top-full mt-1 z-40 w-[420px] max-w-[calc(100vw-2rem)] p-4 space-y-4 rounded-lg border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg">
           <div>
-            <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">기간</p>
+            <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">Period</p>
             <div className="flex gap-2 items-center">
               <input type="date" value={draft.from} onChange={e => setDraft(d => ({ ...d, from: e.target.value }))} className={input} />
               <span className="text-stone-400 dark:text-zinc-500 text-xs">—</span>
               <input type="date" value={draft.to} onChange={e => setDraft(d => ({ ...d, to: e.target.value }))} className={input} />
               {(draft.from || draft.to) && (
                 <button type="button" onClick={() => setDraft(d => ({ ...d, from: '', to: '' }))}
-                  className="text-xs text-stone-500 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-zinc-50 whitespace-nowrap">초기화</button>
+                  className="text-xs text-stone-500 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-zinc-50 whitespace-nowrap">Reset</button>
               )}
             </div>
           </div>
 
           <div>
-            <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">필드 조건 (AND)</p>
+            <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">Field conditions (AND)</p>
             <div className="space-y-2">
               {draft.conditions.map((c, i) => (
                 <div key={i} className="flex gap-2 items-center">
@@ -98,8 +98,8 @@ export function SearchBox({ value, onSubmit, autoFocus = false, wide = true }: {
                     {FIELD_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
                   <input value={c.value} onChange={e => setCond(i, { value: e.target.value })}
-                    placeholder="값 입력…" className={`${input} flex-1 min-w-0`} />
-                  <button type="button" aria-label="조건 삭제"
+                    placeholder="Value…" className={`${input} flex-1 min-w-0`} />
+                  <button type="button" aria-label="Remove condition"
                     onClick={() => setDraft(d => ({ ...d, conditions: d.conditions.filter((_, k) => k !== i) }))}
                     className="px-1 text-stone-500 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-zinc-50">×</button>
                 </div>
@@ -108,14 +108,14 @@ export function SearchBox({ value, onSubmit, autoFocus = false, wide = true }: {
             <button type="button"
               onClick={() => setDraft(d => ({ ...d, conditions: [...d.conditions, { field: FIELD_OPTIONS[0].value, value: '' }] }))}
               className="mt-2 text-xs text-stone-500 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-zinc-50">
-              + 조건 추가
+              + Add condition
             </button>
           </div>
 
           <div>
-            <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">제외 단어 <span className="text-stone-400 dark:text-zinc-500">(Doesn&rsquo;t have)</span></p>
+            <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">Leave out <span className="text-stone-400 dark:text-zinc-500">(Doesn&rsquo;t have)</span></p>
             <input value={draft.not} onChange={e => setDraft(d => ({ ...d, not: e.target.value }))}
-              placeholder="이 단어가 있는 기록은 빼기" className={`${input} w-full`} />
+              placeholder="Records with these words are left out" className={`${input} w-full`} />
           </div>
 
           <p className="text-[11px] text-stone-400 dark:text-zinc-500 leading-relaxed">
@@ -125,10 +125,10 @@ export function SearchBox({ value, onSubmit, autoFocus = false, wide = true }: {
 
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setDraft(d => ({ ...EMPTY_SEARCH, q: d.q }))}
-              className="px-3 py-1.5 text-xs text-stone-500 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-zinc-50">초기화</button>
+              className="px-3 py-1.5 text-xs text-stone-500 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-zinc-50">Reset</button>
             <button type="submit"
               className="px-3 py-1.5 rounded text-xs bg-stone-800 dark:bg-zinc-200 text-white dark:text-zinc-900 font-medium disabled:opacity-40"
-              disabled={isEmptySearch(draft)}>검색</button>
+              disabled={isEmptySearch(draft)}>Search</button>
           </div>
         </div>
       )}

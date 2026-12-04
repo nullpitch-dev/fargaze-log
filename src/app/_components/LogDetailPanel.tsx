@@ -82,7 +82,7 @@ import { formatDuration } from '@/lib/format/duration';
 export { formatDuration };
 
 export function formatKRW(amount: number): string {
-  return amount.toLocaleString('ko-KR') + '원';
+  return '₩' + amount.toLocaleString('en-GB');
 }
 
 /**
@@ -158,7 +158,7 @@ const startMs = (s: LogEntry['start']) => {
 
 // Stored weekdays are Korean ('일'–'토'); the pane shows them in English.
 const WEEKDAY_EN: Record<string, string> = { '일': 'Sun', '월': 'Mon', '화': 'Tue', '수': 'Wed', '목': 'Thu', '금': 'Fri', '토': 'Sat' };
-const weekdayEn = (w?: string) => (w ? WEEKDAY_EN[w] ?? w : '');
+export const weekdayEn = (w?: string) => (w ? WEEKDAY_EN[w] ?? w : '');
 const pointText = (p: LogEntry['start']) => `${formatDate(p)}${p?.weekday ? ` (${weekdayEn(p.weekday)})` : ''}${p?.hour ? ` ${p.hour}` : ''}${p?.timezone ? ` ${p.timezone}` : ''}`;
 
 function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {

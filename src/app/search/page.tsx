@@ -22,37 +22,37 @@ interface FieldCondition {
 // ── Constants ─────────────────────────────────────────────────────────────────
 
 const FIELD_OPTIONS = [
-  { value: 'activity.name',           label: '활동명' },
-  { value: 'activity.title',          label: '제목' },
-  { value: 'activity.additionalInfo', label: '추가정보' },
-  { value: 'activity.category',       label: '카테고리' },
-  { value: 'location.activity',       label: '장소' },
-  { value: 'purchase.item',           label: '구매항목' },
-  { value: 'people.target',           label: '사람' },
-  { value: 'cost.category',           label: '비용카테고리' },
-  { value: 'transport.from',          label: '출발지' },
-  { value: 'transport.to',            label: '도착지' },
-  { value: 'travel.city',             label: '여행도시' },
-  { value: 'notes',                   label: '메모' },
+  { value: 'activity.name',           label: 'Activity' },
+  { value: 'activity.title',          label: 'Title' },
+  { value: 'activity.additionalInfo', label: 'Additional info' },
+  { value: 'activity.category',       label: 'Category' },
+  { value: 'location.activity',       label: 'Place' },
+  { value: 'purchase.item',           label: 'Purchase item' },
+  { value: 'people.target',           label: 'Person' },
+  { value: 'cost.category',           label: 'Cost category' },
+  { value: 'transport.from',          label: 'From' },
+  { value: 'transport.to',            label: 'To' },
+  { value: 'travel.city',             label: 'Travel city' },
+  { value: 'notes',                   label: 'Notes' },
 ];
 
 const AGG_LABELS: Record<string, string> = {
-  'cost.amountKRW':       '비용 (원)',
-  'cost.amountForeign':   '비용 (외화)',
-  'duration.totalSeconds':'소요 시간',
-  'income.gross':         '수입 (세전)',
-  'income.net':           '수입 (세후)',
-  'body.weight':          '체중',
-  'golf.score':           '골프 스코어',
-  'golf.approach':        '어프로치',
-  'golf.putts':           '퍼팅',
+  'cost.amountKRW':       'Cost (KRW)',
+  'cost.amountForeign':   'Cost (foreign)',
+  'duration.totalSeconds':'Duration',
+  'income.gross':         'Income (gross)',
+  'income.net':           'Income (net)',
+  'body.weight':          'Weight',
+  'golf.score':           'Golf score',
+  'golf.approach':        'Approach',
+  'golf.putts':           'Putts',
 };
 
 function formatAggValue(field: string, value: number): string {
   if (field === 'duration.totalSeconds') return formatDuration(value);
   if (field.includes('KRW') || field.includes('gross') || field.includes('net')) return formatKRW(value);
   if (field === 'body.weight') return `${value.toFixed(1)} kg`;
-  return value.toLocaleString('ko-KR');
+  return value.toLocaleString('en-GB');
 }
 
 // ── Result sorting ────────────────────────────────────────────────────────────
@@ -61,12 +61,12 @@ type SortKey = 'date' | 'activity' | 'location' | 'purchase' | 'cost' | 'duratio
 type SortDir = 'asc' | 'desc';
 
 const RESULT_COLUMNS: { key: SortKey; label: string; align: 'left' | 'right'; width?: string }[] = [
-  { key: 'date',     label: '날짜 / 시간', align: 'right', width: 'w-24' },
-  { key: 'activity', label: '활동 / 내용', align: 'left'                 },
-  { key: 'location', label: '장소',        align: 'left',  width: 'w-24' },
-  { key: 'purchase', label: '구매',        align: 'left',  width: 'w-24' },
-  { key: 'cost',     label: '비용',        align: 'right', width: 'w-24' },
-  { key: 'duration', label: '소요',        align: 'right', width: 'w-20' },
+  { key: 'date',     label: 'Date / time', align: 'right', width: 'w-24' },
+  { key: 'activity', label: 'Activity / details', align: 'left'                 },
+  { key: 'location', label: 'Place',       align: 'left',  width: 'w-24' },
+  { key: 'purchase', label: 'Purchase',    align: 'left',  width: 'w-24' },
+  { key: 'cost',     label: 'Cost',        align: 'right', width: 'w-24' },
+  { key: 'duration', label: 'Duration',    align: 'right', width: 'w-20' },
 ];
 
 // Numeric columns default to descending on first click (newest / biggest first);
@@ -209,7 +209,7 @@ export default function SearchPage() {
             type="text"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder='검색어 입력… (예: Brita "정수기 필터")'
+            placeholder='Search… (e.g. Brita "water filter")'
             className="flex-1 bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded-lg px-4 py-3 text-stone-900 dark:text-zinc-50 placeholder-stone-400 focus:outline-none focus:border-stone-400 text-sm shadow-sm"
           />
           <button
@@ -217,14 +217,14 @@ export default function SearchPage() {
             disabled={loading}
             className="px-6 py-3 bg-stone-800 dark:bg-zinc-700 text-white rounded-lg text-sm font-medium hover:bg-stone-900 dark:hover:bg-zinc-600 dark:hover:bg-zinc-700 transition-colors disabled:opacity-40 whitespace-nowrap"
           >
-            {loading ? '검색 중…' : '검색'}
+            {loading ? 'Searching…' : 'Search'}
           </button>
         </div>
 
         {/* Active filters hint */}
         {query && hasActiveFilters && (
           <p className="text-xs text-stone-500 dark:text-zinc-300 mb-2 pl-1">
-            &ldquo;{query}&rdquo; + 아래 조건 적용 중
+            &ldquo;{query}&rdquo; + the conditions below
           </p>
         )}
 
@@ -235,7 +235,7 @@ export default function SearchPage() {
           className="text-xs text-stone-500 dark:text-zinc-300 hover:text-stone-800 dark:hover:text-zinc-100 dark:text-zinc-300 transition-colors flex items-center gap-1 pl-1"
         >
           <span>{showAdvanced ? '▾' : '▸'}</span>
-          <span>상세 검색</span>
+          <span>Advanced search</span>
           {hasActiveFilters && <span className="ml-1 text-stone-500 dark:text-zinc-400">●</span>}
         </button>
 
@@ -245,7 +245,7 @@ export default function SearchPage() {
 
             {/* Date range */}
             <div>
-              <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">기간</p>
+              <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">Period</p>
               <div className="flex gap-3 items-center">
                 <input
                   type="date"
@@ -261,14 +261,14 @@ export default function SearchPage() {
                   className="bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-3 py-2 text-stone-800 dark:text-zinc-100 text-xs focus:outline-none focus:border-stone-400"
                 />
                 {(dateFrom || dateTo) && (
-                  <button type="button" onClick={() => { setDateFrom(''); setDateTo(''); }} className="text-stone-500 dark:text-zinc-300 hover:text-stone-800 dark:hover:text-zinc-100 dark:text-zinc-300 text-xs">초기화</button>
+                  <button type="button" onClick={() => { setDateFrom(''); setDateTo(''); }} className="text-stone-500 dark:text-zinc-300 hover:text-stone-800 dark:hover:text-zinc-100 dark:text-zinc-300 text-xs">Reset</button>
                 )}
               </div>
             </div>
 
             {/* Field conditions */}
             <div>
-              <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">필드 조건 (AND)</p>
+              <p className="text-xs text-stone-500 dark:text-zinc-400 mb-2">Field conditions (AND)</p>
               <div className="space-y-2">
                 {conditions.map(cond => (
                   <div key={cond.id} className="flex gap-2 items-center">
@@ -285,7 +285,7 @@ export default function SearchPage() {
                       type="text"
                       value={cond.value}
                       onChange={e => updateCondition(cond.id, 'value', e.target.value)}
-                      placeholder="값 입력…"
+                      placeholder="Value…"
                       className="flex-1 bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-3 py-2 text-stone-800 dark:text-zinc-100 placeholder-stone-400 text-xs focus:outline-none focus:border-stone-400"
                     />
                     <button
@@ -303,7 +303,7 @@ export default function SearchPage() {
                 onClick={addCondition}
                 className="mt-2 text-xs text-stone-500 dark:text-zinc-300 hover:text-stone-900 dark:hover:text-zinc-50 dark:text-zinc-200 transition-colors flex items-center gap-1"
               >
-                <span>+</span> 조건 추가
+                <span>+</span> Add condition
               </button>
             </div>
 
@@ -321,14 +321,14 @@ export default function SearchPage() {
       {/* Aggregations */}
       {hasAggregations && (
         <div className="mb-6">
-          <p className="text-xs text-stone-500 dark:text-zinc-400 uppercase tracking-widest mb-3">집계</p>
+          <p className="text-xs text-stone-500 dark:text-zinc-400 uppercase tracking-widest mb-3">Totals</p>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {Object.entries(response!.aggregations).map(([field, agg]) => (
               <div key={field} className="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded-lg px-4 py-3 shadow-sm">
                 <p className="text-xs text-stone-500 dark:text-zinc-300 mb-1.5">{AGG_LABELS[field] ?? field}</p>
-                <p className="text-sm font-medium text-stone-800 dark:text-zinc-100">합계 {formatAggValue(field, agg.sum)}</p>
-                <p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">평균 {formatAggValue(field, agg.avg)} · {agg.count}건</p>
-                <p className="text-xs text-stone-500 dark:text-zinc-300 mt-0.5">최소 {formatAggValue(field, agg.min)} · 최대 {formatAggValue(field, agg.max)}</p>
+                <p className="text-sm font-medium text-stone-800 dark:text-zinc-100">Total {formatAggValue(field, agg.sum)}</p>
+                <p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">Average {formatAggValue(field, agg.avg)} · {agg.count} records</p>
+                <p className="text-xs text-stone-500 dark:text-zinc-300 mt-0.5">Min {formatAggValue(field, agg.min)} · Max {formatAggValue(field, agg.max)}</p>
               </div>
             ))}
           </div>
@@ -339,13 +339,13 @@ export default function SearchPage() {
       {response && (
         <>
           <p className="text-xs text-stone-500 dark:text-zinc-400 uppercase tracking-widest mb-3">
-            {response.total}건의 결과
+            {response.total} results
             {response.searchMode === 'regex' && (
-              <span className="ml-2 normal-case text-stone-500 dark:text-zinc-300">· 포함 검색</span>
+              <span className="ml-2 normal-case text-stone-500 dark:text-zinc-300">· contains</span>
             )}
           </p>
           {response.total === 0 ? (
-            <p className="text-stone-500 dark:text-zinc-300 text-sm">검색 결과가 없습니다.</p>
+            <p className="text-stone-500 dark:text-zinc-300 text-sm">No results.</p>
           ) : (
             <div className="border border-stone-200 dark:border-zinc-700 rounded-lg overflow-x-auto shadow-sm">
               <table className="w-full text-sm min-w-[640px]">
@@ -388,7 +388,7 @@ export default function SearchPage() {
                         {!entry.allDay && entry.start?.hour && (
                           <p className="text-stone-500 dark:text-zinc-300 mt-0.5">{entry.start.hour}</p>
                         )}
-                        {entry.allDay && <p className="text-stone-500 dark:text-zinc-300 mt-0.5">하루종일</p>}
+                        {entry.allDay && <p className="text-stone-500 dark:text-zinc-300 mt-0.5">All day</p>}
                       </td>
                       <td className="px-3 py-2">
                         <p className="text-stone-500 dark:text-zinc-300 text-xs">{entry.activity?.category ?? ''} · {entry.activity?.name ?? '—'}</p>

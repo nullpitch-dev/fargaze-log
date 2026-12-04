@@ -1318,7 +1318,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
               <Field label="Category">
                 <PickText value={f.cost.category || f.cost.categoryDetail ? `${f.cost.category}\u0000${f.cost.categoryDetail}` : ''}
                   onChange={v => { const [category = '', categoryDetail = ''] = v ? v.split('\u0000') : []; patch('cost', { category, categoryDetail }); }}
-                  options={lookups.costs} placeholder="Type to search, e.g. 외식" />
+                  options={lookups.costs} placeholder="Type to search, e.g. dinner out" />
               </Field>
               {/* The currency decides which amount is typed (Hyoje, 5 Nov): none → KRW;
                   a currency → the foreign amount, and KRW = foreign × rate. The rate starts
