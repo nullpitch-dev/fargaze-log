@@ -31,7 +31,7 @@ import { zonedDate, addDays } from '@/lib/calendar/calendar';
 import { useIsDark } from '@/app/insights/_lib/hooks';
 import { ModalShell } from '@/app/insights/_components/ModalShell';
 import {
-  monthGrid, applyFilters, isReading, touches, readingProgress, READING_NAMES,
+  monthGrid, applyFilters, isReading, touches, readingProgress,
 } from './_lib/month-layout';
 import { MonthView, DayList } from './_components/MonthView';
 import { CalendarFilters, type FilterState } from './_components/CalendarFilters';
@@ -49,6 +49,7 @@ import { SearchBox, type SearchSpec, EMPTY_SEARCH, isEmptySearch } from './_comp
 import { SearchResultsView } from './_components/SearchResultsView';
 import { closeModalThen } from '@/app/_components/useBackToClose';
 
+import { DEFAULT_NAMES } from '@/lib/names/names';
 const COMPACT_BELOW = 640;   // px of page width
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // 3day (Hyoje, 11 Nov): three days from the date (Today → today and the next two); the
@@ -90,7 +91,7 @@ const SIDEBAR_KEY = 'fargaze.calendar.sidebarOpen';   // per device, like the pa
 
 const DEFAULT_FILTERS: FilterState = {
   hiddenCategories: [], hiddenCrossActivities: [], colors: {}, showReading: true, hiddenRows: [], hides: [],
-  hiddenNames: ['정식 운동', '약식 운동'],   // same starting list as the API, so nothing flashes before settings load
+  hiddenNames: DEFAULT_NAMES.hiddenByDefault,   // the usual starting list (names.ts), so nothing flashes before settings load
 };
 
 export default function CalendarPage() {
@@ -300,8 +301,9 @@ function CalendarInner() {
       from: range.from, to: range.to, tz, shape: 'days',
       hides: hidesParam(filters.hides),
       excludeCrossActivities: filters.hiddenCrossActivities.join(','),
-      excludeNames: [...filters.hiddenNames, ...READING_NAMES].join(','),
+      excludeNames: filters.hiddenNames.join(','),
       excludeRows: filters.hiddenRows.join(','),
+      excludeReading: '1',
     });
     fetch(`/api/calendar?${q}`, { signal: ctl.signal })
       .then(r => r.json())

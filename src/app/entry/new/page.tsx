@@ -21,8 +21,7 @@ import { localNow, zoneCodeFor } from '@/lib/entry/time';
 import type { RecordForm } from '@/lib/records/form';
 import { getOutbox, type OutboxItem } from '@/lib/offline/outbox';
 
-const DEFAULT_CROSS = '평시';
-
+import { DEFAULT_NAMES } from '@/lib/names/names';
 function NewEntry() {
   const params = useSearchParams();
   const outboxId = params.get('outbox');
@@ -64,7 +63,9 @@ function NewEntry() {
         else if (preset) f = presetForm(preset, now);
         else if (copy?.form) f = copyForm(copy.form, now, (date, hour) => zoneCodeFor(iana, date, hour, rules.zones ?? []), params.get('from') === 'plan');
         else f = { ...blankForm(), start: now };
-        if (!f.activity.crossActivity) f.activity = { ...f.activity, crossActivity: DEFAULT_CROSS };
+        // The default cross activity is the user's (names.ts); rules kept on the phone before
+        // 3 Dec have no names yet → the defaults.
+        if (!f.activity.crossActivity) f.activity = { ...f.activity, crossActivity: (rules.names ?? DEFAULT_NAMES).defaultCross };
         if (live) setInitial(f);
       } catch (e: any) {
         if (live) setError(String(e.message ?? e));

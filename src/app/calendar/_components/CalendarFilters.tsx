@@ -13,7 +13,6 @@
 import React, { useMemo, useState } from 'react';
 import { MultiSelectDropdown } from '@/app/insights/_components/MultiSelectDropdown';
 import { colorFor } from '../_lib/calendar-colors';
-import { QUIET_ROWS } from '@/lib/calendar/quietRows';
 import { SCOPES, sameHide, scopeLabel, type HideEntry, type HideScope } from '@/lib/calendar/hides';
 
 export interface FilterState {
@@ -24,6 +23,8 @@ export interface FilterState {
   showReading: boolean;
   /** Quiet rows switched off (quietRows.ts; Hyoje, 17 Nov). */
   hiddenRows: string[];
+  /** (3 Dec) the quiet rows and their labels (the user's names), from GET settings; read only */
+  quietRows?: { key: string; label: string }[];
   /** Exact activity names never shown — set on /admin/calendar-settings, not here. */
   hiddenNames: string[];
   /** The Hide list (hides.ts). */
@@ -83,7 +84,7 @@ export function CalendarFilters({
       <Section title="Hide">
         {/* The fixed switches: long or background records (Hyoje, 17 Nov). Ticked = hidden. */}
         <Tick checked={!state.showReading} onChange={v => onChange({ showReading: !v })}>Reading &amp; study</Tick>
-        {QUIET_ROWS.map(r => (
+        {(state.quietRows ?? []).map(r => (
           <Tick key={r.key} checked={state.hiddenRows.includes(r.key)}
             onChange={v => onChange({ hiddenRows: v ? [...state.hiddenRows, r.key] : state.hiddenRows.filter(k => k !== r.key) })}>
             {r.label}

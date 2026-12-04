@@ -37,17 +37,16 @@ import { RESETTABLE, resetSection, HOME_CURRENCY, type ResettableSection } from 
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
 import { dropOutbox, fetchWithin, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
 
+import { DEFAULT_NAMES, type Names } from '@/lib/names/names';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 interface Loaded { id: string; form: RecordForm; updatedAt: string; category: string | null; tab: string | null; findRow: string; noSheet?: boolean }
 interface Check { problems: string[]; warnings: string[]; tab: string; findRow: string; moveTo: string | null; lines: Line[]; changes: Plain[]; kind?: 'record' | 'plan' }
 export type EditorMode = 'edit' | 'new' | 'plan';
-interface EntryOptions { groups: EntryGroup[]; activities: { name: string; category: string; groups?: { required?: string[]; shown?: string[] } }[]; labels: string[]; zones: ZoneRow[] }
+interface EntryOptions { groups: EntryGroup[]; activities: { name: string; category: string; groups?: { required?: string[]; shown?: string[] } }[]; labels: string[]; zones: ZoneRow[]; /** 3 Dec; absent in rules kept on the phone before then */ names?: Names }
 
 /** Presets are deferred (Hyoje, 10 Nov): Copy recent covers the need for now. */
 const PRESETS_ON = false;
-/** Bowel values kept out of sight until asked for (Hyoje, 9 Nov). */
-const BOWEL_FOLDED = ['길에서', '바지에'];
 /** Minutes between two form points, or null. */
 function minutesBetween(a: RecordForm['start'], b: RecordForm['start']): number | null {
   if (!a.date || !a.hour || !b.date || !b.hour) return null;
@@ -61,12 +60,12 @@ const GROUP_SECTION: Record<string, Optional | 'place' | 'notes' | null> = {
   people: 'people', transport: 'transport', bowel: 'bowel', body: 'body', sleep: 'sleep', exercise: 'exercise',
   reading: 'reading', movie: 'movie', golf: 'golf', income: 'income', travel: 'travel',
 };
-/** Sleep quality pills, worst to best (the order of insights/sleep.ts QUALITY_SCORE);
+/** Sleep quality pills, worst to best (names.sleepQuality, the order of insights/sleep.ts);
  *  any other value used before follows. */
-const SLEEP_ORDER = ['나쁨', '보통', '좋음'];
-const sleepOptions = (used: string[]) => {
+const sleepOptions = (used: string[], q: Names['sleepQuality']) => {
+  const order = [q.bad, q.ok, q.good];
   const seen = [...new Set(used.map(x => x.trim()).filter(Boolean))];
-  return [...SLEEP_ORDER, ...seen.filter(x => !SLEEP_ORDER.includes(x))];
+  return [...order, ...seen.filter(x => !order.includes(x))];
 };
 /** "회사 - 회의실 1" → ["회사", "회의실 1"]: the place and its detail (67.8). */
 const splitPlace = (v: string): [string, string] => { const i = v.indexOf(' - '); return i < 0 ? [v, ''] : [v.slice(0, i), v.slice(i + 3)]; };
@@ -192,14 +191,14 @@ export const formJson = (v: unknown) => JSON.stringify(v, (k, x) => (k === 'port
 
 /** Ticking Whole meal: portions from the foods' own amounts (equal when those can't tell),
  *  the whole = their sum. `safe` = nothing typed would be lost (one unit, amounts that add up). */
-function wholeFrom(foods: FormFood[]): { foods: Portioned[]; whole: { amount: number | null; unit: string }; safe: boolean } {
+function wholeFrom(foods: FormFood[], servingUnit: string): { foods: Portioned[]; whole: { amount: number | null; unit: string }; safe: boolean } {
   const shares = portionsFromAmounts(foods);
   const out: Portioned[] = foods.map((x, i) => ({ ...x, portion: shares[i] ?? 100 / foods.length }));
   const units = [...new Set(out.map(x => x.unit.trim()).filter(Boolean))];
   const nums = out.map(x => Number(String(x.amount).replace(/,/g, '')));
   const sum = out.length && nums.every(n => Number.isFinite(n) && String(out[0].amount).trim() !== '') ? nums.reduce((a, b) => a + b, 0) : null;
-  // Unit: the foods' own one; none yet → 인분 (Hyoje, 12 Nov; can be changed); mixed → empty.
-  return { foods: out, whole: { amount: sum != null ? round3(sum) : null, unit: units.length === 1 ? units[0] : units.length ? '' : '인분' }, safe: !out.length || (sum != null && units.length <= 1) };
+  // Unit: the foods' own one; none yet → servings (인분; Hyoje, 12 Nov; can be changed); mixed → empty.
+  return { foods: out, whole: { amount: sum != null ? round3(sum) : null, unit: units.length === 1 ? units[0] : units.length ? '' : servingUnit }, safe: !out.length || (sum != null && units.length <= 1) };
 }
 
 function shareWhole(foods: Portioned[], w: { amount: any; unit: string }): Portioned[] {
@@ -257,6 +256,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // phone's own checks; the server checks it again when it is sent.
   const [checkOffline, setCheckOffline] = useState(false);
   const [entryOpts, setEntryOpts] = useState<EntryOptions | null>(null);
+  // (3 Dec) The user's names come with the rules; rules kept on the phone before then have none.
+  const names = entryOpts?.names ?? DEFAULT_NAMES;
   // A clock for the Now button's colour on a copy (27 Nov) and on a plan (29 Nov). Every 5 s
   // (was 20 s), so it turns red within seconds of the start minute passing.
   const colourNow = (mode === 'new' && !!copied) || mode === 'plan';
@@ -332,6 +333,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           if (!x.ok) throw new Error(b.error ?? `HTTP ${x.status}`);
           keep(key, b);
           if (live) set(b);
+          return b as T;
         };
         const oJob = opts ? null : fresh<FormOptions>('/api/records/options', KEPT_OPTIONS, setOpts);
         const eJob = entryOpts ? null : fresh<any>('/api/entry/rules', KEPT_RULES, setEntryOpts);
@@ -357,7 +359,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         // baseline (portions are page-only).
         let form0 = rb.form, whole0: { amount: any; unit: string } | null = null;
         if (mode !== 'edit' && rb.form?.food) {
-          const w = wholeFrom(rb.form.food.foods ?? []);
+          const rulesNow: EntryOptions | null = keptE ?? (eJob ? await eJob.catch(() => null) : null);
+          const w = wholeFrom(rb.form.food.foods ?? [], (rulesNow?.names ?? DEFAULT_NAMES).servingUnit);
           if (w.safe) { whole0 = w.whole; form0 = { ...rb.form, food: { ...rb.form.food, foods: shareWhole(w.foods, w.whole) } }; }
         }
         // A repeating plan: its repeat, shown on the form (24 Nov).
@@ -850,7 +853,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const set = <K extends keyof RecordForm>(k: K, v: RecordForm[K]) => setForm(prev => (prev ? { ...prev, [k]: v } : prev));
   const patch = <K extends keyof RecordForm>(k: K, p: Partial<RecordForm[K]>) => setForm(prev => (prev ? { ...prev, [k]: { ...(prev[k] as object), ...p } } : prev));
   // A 이동 record always has its journey: shown, and no Remove (Hyoje, 7 Nov).
-  const journeyNeeded = lookups.actCat.get(f.activity.name.trim()) === '이동';
+  const journeyNeeded = lookups.actCat.get(f.activity.name.trim()) === names.transportCategory;
   const rules = entryMode && entryOpts ? rulesFor(f.activity.name.trim(), entryOpts.activities) : null;
   const ruleSections = new Set((rules?.shown ?? []).map(k => GROUP_SECTION[k]).filter(Boolean));
   const requiredSections = new Set((rules?.required ?? []).map(k => GROUP_SECTION[k]).filter(Boolean));
@@ -877,7 +880,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   };
   const toggleWhole = (on: boolean) => {
     if (!on) { setWhole(null); patch('food', { foods: f.food.foods.map((x: Portioned) => { const y = { ...x }; delete y.portion; return y; }) }); return; }
-    const w = wholeFrom(f.food.foods);
+    const w = wholeFrom(f.food.foods, names.servingUnit);
     setWholeMeal(w.whole, w.foods);
   };
   const fatKg = (weight: unknown, pct: unknown) =>
@@ -1231,7 +1234,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             <div className="grid grid-cols-2 gap-3">
               <Field label="Cross activity" group><Choice value={f.activity.crossActivity} onChange={v => patch('activity', { crossActivity: v })} options={ref('activity.crossActivity')} cols={2} /></Field>
               <Field label="Relationship">
-                <div aria-readonly data-testid="relationship" className="rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-2 py-1.5 text-sm text-stone-600 dark:text-zinc-300">{relationshipOf(f.people)}</div>
+                <div aria-readonly data-testid="relationship" className="rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-2 py-1.5 text-sm text-stone-600 dark:text-zinc-300">{relationshipOf(f.people, names)}</div>
               </Field>
             </div>
           </Section>
@@ -1297,8 +1300,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                 <Field label="To"><Text value={f.transport.to} onChange={v => patch('transport', { to: v })} suggest={placeSuggest} /></Field>
               </div>
               {(() => {
-                const home = f.transport.to.trim() === '집' || f.transport.to.trim().startsWith('집 - ');
-                const needReturn = (home && f.transport.purpose === '귀가') || !!f.transport.returnType;
+                const home = f.transport.to.trim() === names.home || f.transport.to.trim().startsWith(`${names.home} - `);
+                const needReturn = (home && f.transport.purpose === names.purpose.home) || !!f.transport.returnType;
                 return (
                   <div className={`grid gap-2.5 sm:gap-3 ${needReturn ? 'grid-cols-3' : 'grid-cols-2'}`}>
                     <Field label="Purpose" group><Choice value={f.transport.purpose} onChange={v => patch('transport', { purpose: v })} options={ref('transport.purpose')} cols={2} /></Field>
@@ -1438,7 +1441,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             <Section title={`Sleep${req('sleep')}`} onRemove={removeBtn('sleep')} onReset={resetBtn('sleep')}>
               {/* Pills (Hyoje, 17 Nov: it is always 나쁨, 보통 or 좋음); the values used before,
                   worst to best; more than six → the picker. */}
-              <Field label="Quality"><Choice value={f.sleep.quality} options={sleepOptions(used.sleep)} onChange={v => patch('sleep', { quality: v })} /></Field>
+              <Field label="Quality"><Choice value={f.sleep.quality} options={sleepOptions(used.sleep, names.sleepQuality)} onChange={v => patch('sleep', { quality: v })} /></Field>
             </Section>
           )}
 
@@ -1450,11 +1453,11 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                   onChange={v => patch('bowel', { amount: v.filter(x => x !== f.bowel.amount)[0] ?? '' })} /></div>
               <div className="flex flex-col gap-1"><span className={subhead}>Quality</span>
                 <ToggleChips values={f.bowel.quality} onChange={v => patch('bowel', { quality: v })}
-                  options={bowelMore ? opts.bowel.quality : opts.bowel.quality.filter(o => !BOWEL_FOLDED.includes(o) || f.bowel.quality.includes(o))} /></div>
+                  options={bowelMore ? opts.bowel.quality : opts.bowel.quality.filter(o => !names.bowelFolded.includes(o) || f.bowel.quality.includes(o))} /></div>
               <div className="flex flex-col gap-1"><span className={subhead}>Characteristics</span>
                 <ToggleChips values={f.bowel.characteristics} onChange={v => patch('bowel', { characteristics: v })}
-                  options={bowelMore ? opts.bowel.characteristics : opts.bowel.characteristics.filter(o => !BOWEL_FOLDED.includes(o) || f.bowel.characteristics.includes(o))} /></div>
-              {!bowelMore && [...opts.bowel.quality, ...opts.bowel.characteristics].some(o => BOWEL_FOLDED.includes(o) && !f.bowel.characteristics.includes(o) && !f.bowel.quality.includes(o)) && (
+                  options={bowelMore ? opts.bowel.characteristics : opts.bowel.characteristics.filter(o => !names.bowelFolded.includes(o) || f.bowel.characteristics.includes(o))} /></div>
+              {!bowelMore && [...opts.bowel.quality, ...opts.bowel.characteristics].some(o => names.bowelFolded.includes(o) && !f.bowel.characteristics.includes(o) && !f.bowel.quality.includes(o)) && (
                 <div><button type="button" className="text-xs text-stone-500 dark:text-zinc-400 underline" onClick={() => setBowelMore(true)}>More</button></div>
               )}
             </Section>

@@ -2,7 +2,7 @@
 //
 // GET /api/calendar?from=YYYY-MM-DD&to=YYYY-MM-DD&tz=Europe/London
 //   optional: excludeCategories=a,b   crossActivities=x,y   shape=days
-//             excludeCrossActivities=x,y   excludeNames=n1,n2   excludeRows=k1,k2 (quiet rows) (the Year view's counts)
+//             excludeCrossActivities=x,y   excludeNames=n1,n2   excludeRows=k1,k2 (quiet rows)   excludeReading=1 (the Year view's counts)
 //
 // `from` / `to` are DISPLAY dates in `tz`, both inclusive. Returns every record
 // touching the range (events), or per-day counts (shape=days, for the Year
@@ -17,6 +17,7 @@ import Log from '@/models/Log';
 import LogPlan from '@/models/LogPlan';
 import { syncSoon } from '@/lib/gcal/sync';
 import { hidesFromParam } from '@/lib/calendar/hides';
+import { loadNames } from '@/lib/names/names-db';
 import {
   isValidZone, daySpan, resolveRange, candidateFilter, CANDIDATE_PROJECTION,
   buildCalendarEvents, buildRecordEvents, countByDay, MAX_RANGE_DAYS, PLAN_PROJECTION, buildPlanEvents, sortEvents,
@@ -59,7 +60,9 @@ export async function GET(req: NextRequest) {
     excludeCrossActivities: list(sp.get('excludeCrossActivities')),
     excludeNames:      list(sp.get('excludeNames')),
     excludeRows:       list(sp.get('excludeRows')),
+    excludeReading:    sp.get('excludeReading') === '1',
     hides:             hidesFromParam(sp.get('hides')),   // the Hide list (26 Nov): the Year counts
+    names:             await loadNames(userId),
   };
   const { events, diagnostics } = days
     ? buildCalendarEvents(docs, range, Date.now(), filters)

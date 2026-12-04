@@ -33,6 +33,7 @@ import { sheetChange, deleteRowLines, addRowLines, findRowText, type ChangeLine,
 import { isOpen, missingRequired } from '../entry/groups';
 import { allowUnfinished, endAheadToPlanned, plannedEndChanged, relaxOpen, tightenOnEnd, NO_END_NOTE } from '../entry/drafts';
 
+import { loadNames } from '@/lib/names/names-db';
 const APP_ONLY = ['Nothing to do in the sheet.'];
 /** No sheet step: made in the app, or any record once the sheet is frozen. */
 const appMade = (doc: any) => !SHEET_IS_TRUTH || doc?.origin === 'app';
@@ -57,6 +58,7 @@ export async function loadFormContext(userId: string): Promise<FormContext> {
     activityCategory: new Map((acts as any[]).map(a => [a.name, a.category])),
     zones: new Map((zones as any[]).map(z => [z.code, { offset: z.offsetUTC, iana: z.ianaTimezone || undefined }])),
     sheetIsTruth: SHEET_IS_TRUTH,
+    names: await loadNames(userId),
   };
 }
 
@@ -147,7 +149,7 @@ async function prepare(userId: string, id: string, form: RecordForm): Promise<{ 
   }
 
   const archiveUntil = await getArchiveUntil(userId);
-  const change = sheetChange(base, doc, yearTabFor(base, archiveUntil), yearTabFor(doc, archiveUntil));
+  const change = sheetChange(base, doc, yearTabFor(base, archiveUntil), yearTabFor(doc, archiveUntil), ctx.names);
   if (!change.lines.length && !plannedEndChanged(base, doc) && !calendarChanged(base, doc)) problems.push('Nothing changed');
   const tight = tightenOnEnd(base, doc, [...new Set(problems)], warnings);
   let relaxed = relaxOpen(doc, tight.problems, tight.warnings);
@@ -311,7 +313,7 @@ export async function undoRecordChange(userId: string, ch: any) {
     if (!current) return fail(409, 'Undo is no longer possible: the record was deleted or rebuilt by a migration since. Edit it again instead.');
     if (iso(current.updatedAt) !== iso(ch.extra?.afterUpdatedAt)) return fail(409, 'Undo is no longer possible: the record was changed again since. Edit it again instead.');
     restore = { ...ch.before, updatedAt: now };
-    const c = sheetChange(current, ch.before, yearTabFor(current, archiveUntil), yearTabFor(ch.before, archiveUntil));
+    const c = sheetChange(current, ch.before, yearTabFor(current, archiveUntil), yearTabFor(ch.before, archiveUntil), await loadNames(userId));
     ({ tab, findRow, moveTo, lines, changes } = c);
     kind = 'edit';
   } else {

@@ -276,11 +276,11 @@ async function loadRecords(
   }).lean();
 
   // Hidden activities (/admin → Calendar settings). No saved settings → the
-  // Calendar's own default (api/calendar/settings DEFAULTS).
+  // Calendar's own default (names.hiddenByDefault).
   const settings = await CalendarSettings.findOne({ userId }, { hiddenNames: 1 }).lean() as any;
-  const hidden = new Set<string>(settings?.hiddenNames ?? ['정식 운동', '약식 운동']);
-
   const names = await loadNames(userId);
+  const hidden = new Set<string>(settings?.hiddenNames ?? names.hiddenByDefault);
+
   return (docs as any[]).filter(d => !isExcluded(d, names, hidden)).map(d => toRecord(d, names))
     .filter((r): r is TimeUseRecord => r !== null);
 }

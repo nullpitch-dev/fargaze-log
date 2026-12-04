@@ -30,6 +30,11 @@ export interface Names {
   periodSuffix: string;
   /** The cross activity when none is chosen */
   defaultCross: string;
+  /** Activities hidden on the Calendar and left out of Time Use until the user saves their
+   *  own list on /admin/calendar-settings (Hidden activities) */
+  hiddenByDefault: string[];
+  /** The form's unit for a meal's whole amount when its foods have none (servings) */
+  servingUnit: string;
 
   // ── Quiet rows (Calendar) and Time Use ──
   /** The Calendar's quiet work row */
@@ -63,6 +68,8 @@ export interface Names {
   bowelHow: string[];
   /** Bowel: quality, hardest first */
   bowelQuality: string[];
+  /** Bowel values the form keeps folded until asked for */
+  bowelFolded: string[];
   /** Exercise: the set style meaning a day total with no set split */
   exerciseDayTotal: string;
   /** A stand-in person ("and others"), never counted as a person */
@@ -83,6 +90,8 @@ export const DEFAULT_NAMES: Names = {
   readingRows: ['독서(기간)', '공부(기간)'],
   periodSuffix: '(기간)',
   defaultCross: '평시',
+  hiddenByDefault: ['정식 운동', '약식 운동'],
+  servingUnit: '인분',
   quietWork: '평일 업무',
   quietDrink: '음료',
   quietPlaces: ['집', '회사', '사이트', '2단지'],
@@ -100,6 +109,7 @@ export const DEFAULT_NAMES: Names = {
   sleepQuality: { good: '좋음', ok: '보통', bad: '나쁨' },
   bowelHow: ['편하게', '급하게', '힘들게'],
   bowelQuality: ['토끼똥', '딱딱함', '푸석함', '가늠', '좋음', '보통', '무름', '묽음', '설사'],
+  bowelFolded: ['길에서', '바지에'],
   exerciseDayTotal: '총',
   placeholderPerson: '등',
   caffeineWords: ['커피', '카페인'],

@@ -17,7 +17,8 @@
 // logged dates whatever the display zone. The logged end date is INCLUSIVE —
 // the last day shown.
 
-import { isQuiet } from './quietRows';
+import { quietKeyOf } from './quietRows';
+import type { Names } from '@/lib/names/names';
 import { isHiddenBy, type HideEntry } from './hides';
 
 // Look-back for timed records that started before the range and still run.
@@ -166,7 +167,7 @@ export const PLAN_PROJECTION = {
 };
 
 /** Open plans as events: drawn from start to the planned end (an older plan: its end). */
-export function buildPlanEvents(plans: any[], r: CalendarRange, nowMs: number, filters: EventFilters = {}): CalendarEvent[] {
+export function buildPlanEvents(plans: any[], r: CalendarRange, nowMs: number, filters: EventFilters): CalendarEvent[] {
   const docs = plans.map(p => (p.plannedEnd?.year ? { ...p, end: p.plannedEnd } : p));
   const today = zonedDate(nowMs, r.tz);
   // Overdue: still open after its start (an all-day one: from the day after).
@@ -205,7 +206,7 @@ function goingUntil(d: any, r: CalendarRange, nowMs: number): any | null {
 
 /** Records still going: drawn to their planned end, or to now (untilPlanned, striped).
  *  The rest as they are. */
-export function buildRecordEvents(docs: any[], r: CalendarRange, nowMs: number, filters: EventFilters = {}) {
+export function buildRecordEvents(docs: any[], r: CalendarRange, nowMs: number, filters: EventFilters) {
   const going = new Map<string, string | null>();   // id → its logged end, as entered
   const ready = docs.map(d => {
     if (!isGoing(d)) return d;
@@ -242,6 +243,10 @@ export interface CalendarEvent {
   place: string | null;
   /** activity.relationship (혼자 / 함께 / 타인): quiet rows are only records done alone. */
   relationship: string | null;
+  /** (3 Dec) one of the reading rows (names.readingRows): drawn as a reading bar */
+  reading: boolean;
+  /** (3 Dec) the quiet row it falls in (quietRows.ts key), or null */
+  quiet: string | null;
   start: string | null;      // ISO moment (timed / point)
   end:   string | null;      // ISO moment (timed only)
   startDate: string;         // display date the record starts on (all-day: logged date)
@@ -274,6 +279,9 @@ export interface EventFilters {
   excludeCrossActivities?: string[];   // the page's own rule: hide these, keep records without one
   excludeNames?: string[];             // activity.name, exact
   excludeRows?: string[];              // quiet rows switched off (quietRows.ts keys)
+  excludeReading?: boolean;            // the reading rows (the Year view's counts)
+  /** (3 Dec) the user's names: reading rows and quiet rows */
+  names: Names;
   hides?: HideEntry[];                 // the Hide list (hides.ts; 26 Nov): category – activity | All, records / plans
   plans?: boolean;                     // these documents are plans (buildPlanEvents sets it)
 }
@@ -285,7 +293,7 @@ function loggedLabel(e: any): string | null {
 }
 
 export function buildCalendarEvents(
-  docs: any[], r: CalendarRange, nowMs: number, filters: EventFilters = {},
+  docs: any[], r: CalendarRange, nowMs: number, filters: EventFilters,
 ): { events: CalendarEvent[]; diagnostics: CalendarDiagnostics } {
   const diag: CalendarDiagnostics = {
     candidates: docs.length, noStart: 0, noOffset: 0, endBeforeStart: 0,
@@ -306,13 +314,17 @@ export function buildCalendarEvents(
     if (cross.size && !cross.has(a.crossActivity ?? '')) continue;
     if (a.crossActivity && xCross.has(a.crossActivity)) continue;
     if (a.name && xNames.has(a.name)) continue;
-    if (xRows.length && isQuiet(a.name, d.location?.activity, a.relationship, xRows)) continue;
+    const quiet = quietKeyOf(a.name, d.location?.activity, a.relationship, filters.names);
+    if (quiet && xRows.includes(quiet)) continue;
+    const reading = !!a.name && filters.names.readingRows.includes(a.name);
+    if (reading && filters.excludeReading) continue;
     if (isHiddenBy(filters.hides, category, a.name, !!filters.plans)) continue;
 
     const base = {
       id: String(d._id), category,
       name: a.name ?? null, title: a.title ?? null, crossActivity: a.crossActivity || null,
       place: d.location?.activity || null, relationship: a.relationship || null,
+      reading, quiet,
       logged: { start: loggedLabel(d.start) ?? '', end: loggedLabel(d.end) },
     };
 

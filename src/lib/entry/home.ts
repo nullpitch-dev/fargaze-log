@@ -20,6 +20,7 @@ import { listPresets } from './presets';
 import { listStamps } from './stamps';
 import { addDays, instantOf, localNow } from './time';
 
+import { loadNames } from '@/lib/names/names-db';
 const COMING_DAYS = 7;
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d ? new Date(d as any).toISOString() : '');
 
@@ -42,7 +43,6 @@ function item(d: any, extra: Record<string, unknown> = {}) {
 const pad = (x: unknown) => String(x ?? '').padStart(2, '0');
 const dateOf = (p: any) => (p?.year && p?.month && p?.day ? `${p.year}-${pad(p.month)}-${pad(p.day)}` : '');
 
-const SLEEP = '수면';
 /** 'YYYY-MM-DD HH:mm' for ordering; an all-day point sorts at the start of its day. */
 const key = (p: { date: string; hour: string }) => `${p.date} ${(p.hour || '0:00').padStart(5, '0')}`;
 const isOpenRec = (r: any) => !r?.end?.year || (!!r?.start?.hour && !r?.end?.hour);
@@ -51,6 +51,7 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
   // Speed (25 Nov): the repeats first (they may make today's plans), then every other read at
   // once — they ran one after another. Timings go to the server log: "[timing] home …".
   const t0 = Date.now(), lap: string[] = [];
+  const SLEEP = (await loadNames(userId)).sleep.name;   // a sleep started yesterday stays In progress
   const refreshed = await refresh(userId, now);
   lap.push(`repeats ${Date.now() - t0}`);
   const today = localNow(iana, now).date;

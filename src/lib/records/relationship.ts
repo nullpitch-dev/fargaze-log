@@ -5,6 +5,8 @@
 // migration gives it to each group), so the rule reads the different methods (5 Nov:
 // 246 가족 기록 records with two 타인 groups are 타인, not 함께).
 
+import type { Names } from '@/lib/names/names';
+
 type Person = { method?: string | null; category?: string | null; target?: string | null };
 
 /** ['타인', '타인'] → ['타인']: the sheet's way of writing a value every group shares. */
@@ -26,8 +28,9 @@ export function peopleMethodCell(people: Person[] | null | undefined): string {
   return oneIfSame(groups.map(g => g.m)).join('|');
 }
 
-/** 혼자 (no people), 타인 (the method cell is exactly 타인), otherwise 함께. */
-export function relationshipOf(people: Person[] | null | undefined): string {
+/** 혼자 (no people), 타인 (the method cell is exactly 타인), otherwise 함께 — in the user's
+ *  words (names.relationship, names.othersMethod; 3 Dec). */
+export function relationshipOf(people: Person[] | null | undefined, n: Pick<Names, 'relationship' | 'othersMethod'>): string {
   const bb = peopleMethodCell(people);
-  return bb === '타인' ? '타인' : bb !== '' ? '함께' : '혼자';
+  return bb === n.othersMethod ? n.relationship.others : bb !== '' ? n.relationship.together : n.relationship.alone;
 }

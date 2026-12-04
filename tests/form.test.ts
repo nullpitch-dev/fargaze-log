@@ -3,9 +3,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRecord } from '@/lib/records/form';
 import { blankForm } from '@/lib/entry/forms';
+import { DEFAULT_NAMES } from '@/lib/names/names';
 
 const ctx: any = {
-  activityCategory: new Map([['대변', '생리']]), sheetIsTruth: false,
+  activityCategory: new Map([['대변', '생리']]), sheetIsTruth: false, names: DEFAULT_NAMES,
   zones: new Map([['GMT', { offset: 0, iana: 'Europe/London' }], ['BST', { offset: 1, iana: 'Europe/London' }], ['UTC', { offset: 0 }]]),
 };
 const zoneWarnings = (date: string, hour: string, tz: string, base: any = null) => {

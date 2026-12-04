@@ -8,7 +8,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/auth';
 import connectDB from '@/lib/mongodb';
 import CalendarSettings from '@/models/CalendarSettings';
-import { QUIET_KEYS } from '@/lib/calendar/quietRows';
+import { QUIET_KEYS, quietRowsOf } from '@/lib/calendar/quietRows';
+import { loadNames } from '@/lib/names/names-db';
+import type { Names } from '@/lib/names/names';
 import { hidesFrom, parseHides, type HideEntry } from '@/lib/calendar/hides';
 
 interface CalendarSettingsDTO {
@@ -20,24 +22,27 @@ interface CalendarSettingsDTO {
   hiddenNames: string[];
   hides: HideEntry[];
   timeZone: string | null;
+  /** (3 Dec) read only: the quiet rows' labels, from the user's names */
+  quietRows: { key: string; label: string }[];
 }
 
-const DEFAULTS: CalendarSettingsDTO = {
-  hiddenCategories: [], hiddenCrossActivities: [], colors: {}, showReading: true, hiddenRows: [],
-  // Starting list until the first change is saved (Hyoje, 28 Sep 2026).
-  hiddenNames: ['정식 운동', '약식 운동'],
-  hides: [],
+const DEFAULTS = {
+  hiddenCategories: [] as string[], hiddenCrossActivities: [] as string[], colors: {} as Record<string, string>, showReading: true, hiddenRows: [] as string[],
+  hides: [] as HideEntry[],
   timeZone: null,
 };
 
-function toDTO(doc: any): CalendarSettingsDTO {
+// hiddenNames: the starting list until the first change is saved (Hyoje, 28 Sep 2026) —
+// names.hiddenByDefault since 3 Dec.
+function toDTO(doc: any, names: Names): CalendarSettingsDTO {
   return {
+    quietRows:             quietRowsOf(names),
     hiddenCategories:      doc?.hiddenCategories ?? DEFAULTS.hiddenCategories,
     hiddenCrossActivities: doc?.hiddenCrossActivities ?? DEFAULTS.hiddenCrossActivities,
     colors:                doc?.colors ?? DEFAULTS.colors,
     showReading:           doc?.showReading ?? DEFAULTS.showReading,
     hiddenRows:            doc?.hiddenRows ?? DEFAULTS.hiddenRows,
-    hiddenNames:           doc?.hiddenNames ?? DEFAULTS.hiddenNames,
+    hiddenNames:           doc?.hiddenNames ?? names.hiddenByDefault,
     // The Hide list replaced the category ticks (26 Nov): until it is first saved, the
     // categories ticked off become "<category> – All · Both".
     timeZone:              typeof doc?.timeZone === 'string' && isZone(doc.timeZone) ? doc.timeZone : null,
@@ -63,7 +68,7 @@ export async function GET() {
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 403 });
   await connectDB();
   const doc = await CalendarSettings.findOne({ userId }).lean();
-  return NextResponse.json(toDTO(doc));
+  return NextResponse.json(toDTO(doc, await loadNames(userId)));
 }
 
 export async function PUT(req: NextRequest) {
@@ -116,5 +121,5 @@ export async function PUT(req: NextRequest) {
   const doc = await CalendarSettings.findOneAndUpdate(
     { userId }, { $set: set, $setOnInsert: { userId } }, { upsert: true, new: true },
   ).lean();
-  return NextResponse.json(toDTO(doc));
+  return NextResponse.json(toDTO(doc, await loadNames(userId)));
 }

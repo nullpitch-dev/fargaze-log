@@ -16,15 +16,14 @@
 //     ONE row per week: ▶ title on a start day, ✓ title on a finish day,
 //     otherwise the number of books being read.
 
-import { isQuiet } from '@/lib/calendar/quietRows';
 import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { addDays } from '@/lib/calendar/calendar';
 import { isHiddenBy, type HideEntry } from '@/lib/calendar/hides';
 
 const DAY_MS = 86_400_000;
 
-export const READING_NAMES = new Set(['독서(기간)', '공부(기간)']);
-export const isReading = (e: CalendarEvent) => READING_NAMES.has(e.name ?? '');
+/** A reading row (names.readingRows): the server marks it (3 Dec). */
+export const isReading = (e: CalendarEvent) => !!e.reading;
 
 export function isBar(e: CalendarEvent): boolean {
   if (e.kind === 'allDay') return true;
@@ -168,7 +167,7 @@ export function applyFilters(
   return events.filter(e => !isHiddenBy(hides, e.category, e.name, !!e.plan)
     && !(e.crossActivity && hx.has(e.crossActivity))
     && !(e.name && hn.has(e.name))
-    && !(hiddenRows.length && isQuiet(e.name, e.place, e.relationship, hiddenRows)));
+    && !(e.quiet && hiddenRows.includes(e.quiet)));
 }
 
 /** ISO 8601 week number (weeks start on Monday; week 1 holds the year's first Thursday). */

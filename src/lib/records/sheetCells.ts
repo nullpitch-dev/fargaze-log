@@ -23,6 +23,7 @@
 
 import { oneIfSame } from './relationship';
 import { ordinal, transportMissing } from './form';
+import type { Names } from '@/lib/names/names';
 import { weekdayOf } from '../migration/transform';
 
 export interface ChangeLine {
@@ -430,7 +431,7 @@ function peoplePlain(before: any, after: any): PlainChange[] {
 }
 
 /** The change in plain lines, in the sheet's column order. */
-export function plainChanges(before: any, after: any): PlainChange[] {
+export function plainChanges(before: any, after: any, names: Pick<Names, 'purpose' | 'home'>): PlainChange[] {
   const out: PlainChange[] = [];
   const done = new Set<string>();
   const once = (k: string) => (done.has(k) ? false : (done.add(k), true));
@@ -445,7 +446,7 @@ export function plainChanges(before: any, after: any): PlainChange[] {
       if (once(c.part)) out.push({ text: `${c.part === 'start' ? 'Start' : 'End'}: ${pointPlain(before?.[c.part])} → ${pointPlain(after?.[c.part])}`, part: c.part });
     } else if (c.i >= 56 && c.i <= 60 && !hasTransport(before)) {
       // A journey added to a record: one line, once it is whole (Hyoje, 7 Nov).
-      if (once('transport') && !transportMissing(after?.transport ?? {}).length) {
+      if (once('transport') && !transportMissing(after?.transport ?? {}, names).length) {
         out.push({ text: `Added journey: ${journeyPlain(after)}`, part: 'transport' });
       }
     } else if (c.i >= 56 && c.i <= 60 && !hasTransport(after)) {
@@ -469,14 +470,14 @@ export function plainChanges(before: any, after: any): PlainChange[] {
 }
 
 /** The whole change for the sheet: same tab → changed cells; another tab → delete + add. */
-export function sheetChange(before: any, after: any, tabBefore: string | null, tabAfter: string | null):
+export function sheetChange(before: any, after: any, tabBefore: string | null, tabAfter: string | null, names: Pick<Names, 'purpose' | 'home'>):
   { tab: string; findRow: string; moveTo: string | null; lines: ChangeLine[]; changes: PlainChange[] } {
   const tab = tabBefore ?? '(no tab)';
   if (tabAfter && tabAfter !== tabBefore) {
     // A move to another tab comes from the start date: the Row lines' × puts the start back.
     const lines = [...deleteRowLines(before, tab), ...addRowLines(after, tabAfter)].map(l => (l.column === 'Row' ? { ...l, part: 'start' } : l));
-    const changes = [{ text: `Moves from tab ${tab} to ${tabAfter} (the start date)`, part: 'start' }, ...plainChanges(before, after).filter(c => c.part !== 'start')];
+    const changes = [{ text: `Moves from tab ${tab} to ${tabAfter} (the start date)`, part: 'start' }, ...plainChanges(before, after, names).filter(c => c.part !== 'start')];
     return { tab, findRow: findRowText(before), moveTo: tabAfter, lines, changes };
   }
-  return { tab, findRow: findRowText(before), moveTo: null, lines: changeLines(before, after), changes: plainChanges(before, after) };
+  return { tab, findRow: findRowText(before), moveTo: null, lines: changeLines(before, after), changes: plainChanges(before, after, names) };
 }

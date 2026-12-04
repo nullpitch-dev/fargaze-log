@@ -21,6 +21,7 @@ import connectDB from '@/lib/mongodb';
 import Log from '@/models/Log';
 import LogPlan from '@/models/LogPlan';
 import { hidesFromParam } from '@/lib/calendar/hides';
+import { loadNames } from '@/lib/names/names-db';
 import {
   isValidZone, resolveRange, buildCalendarEvents, buildPlanEvents, CANDIDATE_PROJECTION, PLAN_PROJECTION, zonedDayStart, addDays,
 } from '@/lib/calendar/calendar';
@@ -74,12 +75,13 @@ export async function GET(req: NextRequest) {
   const range = resolveRange(from, to, tz);
   // The Hide list (26 Nov): records and plans each by their own entries.
   const hides = hidesFromParam(sp.get('hides'));
-  const { events } = buildCalendarEvents(docs, range, Date.now(), { hides });
+  const names = await loadNames(userId);
+  const { events } = buildCalendarEvents(docs, range, Date.now(), { hides, names });
   const inRange = events
     .filter(e => e.startDate >= from && e.startDate <= to)
     .sort((a, b) => b.startDate.localeCompare(a.startDate) || (b.start ?? '').localeCompare(a.start ?? ''));
 
-  const plans = buildPlanEvents(planDocs, range, Date.now(), { hides })
+  const plans = buildPlanEvents(planDocs, range, Date.now(), { hides, names })
     .filter(e => e.startDate >= from && e.startDate <= to)
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || (a.start ?? '').localeCompare(b.start ?? ''));
 

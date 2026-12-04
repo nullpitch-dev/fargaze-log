@@ -1,18 +1,14 @@
 // Quiet rows (Hyoje, 17 Nov 2026): long records that say little and crowd the Day view,
-// each with its own switch under the Calendar's Rows (beside Reading & study). Switched
+// each with its own switch under the Calendar's Hide (beside Reading & study). Switched
 // off = left out of every view, the Year counts included — but only when done alone
-// (Relationship 혼자): 음료 with someone at 회사 still shows (Hyoje, 17 Nov). Pure: the page uses it too.
-// The names are Hyoje's own data (like READING_NAMES); a per-user setting comes with the
-// English demo data.
+// (Relationship "alone"): a drink with someone at the office still shows (Hyoje, 17 Nov).
+// (3 Dec) The names are the user's (names.ts: quietWork, quietDrink, quietPlaces,
+// relationship.alone). The server marks each event with its row (CalendarEvent.quiet), so
+// the page needs no names; the Hide panel gets the rows' labels with the settings.
+import type { Names } from '@/lib/names/names';
 
-export interface QuietRow {
-  key: string;
-  label: string;
-  /** Matches a record by its activity name and its place ("회사 - 회의실 1" counts as 회사). */
-  test: (name: string, place: string) => boolean;
-}
-
-const DRINK_PLACES = new Set(['집', '회사', '사이트', '2단지']);
+/** The rows' keys, as saved in calendar_settings.hiddenRows. */
+export const QUIET_KEYS = new Set(['workday', 'drinks']);
 
 /** "회사 - 회의실 1" → "회사" (the place details rule, 67.8). */
 export const placeOf = (place: string | null | undefined) => {
@@ -21,19 +17,21 @@ export const placeOf = (place: string | null | undefined) => {
   return i < 0 ? p : p.slice(0, i).trim();
 };
 
-export const QUIET_ROWS: QuietRow[] = [
-  { key: 'workday', label: '평일 업무', test: name => name === '평일 업무' },
-  { key: 'drinks', label: '음료 @ 집, 회사, 사이트, 2단지', test: (name, place) => name === '음료' && DRINK_PLACES.has(placeOf(place)) },
-];
+type QuietNames = Pick<Names, 'quietWork' | 'quietDrink' | 'quietPlaces' | 'relationship'>;
 
-export const QUIET_KEYS = new Set(QUIET_ROWS.map(r => r.key));
+/** The rows with their labels, for the Hide panel. */
+export function quietRowsOf(n: QuietNames): { key: string; label: string }[] {
+  return [
+    { key: 'workday', label: n.quietWork },
+    { key: 'drinks', label: `${n.quietDrink} @ ${n.quietPlaces.join(', ')}` },
+  ];
+}
 
-/** Only records done alone are quiet (activity.relationship, a locked value). */
-export const QUIET_RELATIONSHIP = '혼자';
-
-/** Whether a record falls in one of the switched-off rows. */
-export function isQuiet(name: string | null | undefined, place: string | null | undefined, relationship: string | null | undefined, hidden: Iterable<string>): boolean {
-  const off = new Set(hidden);
-  if (!off.size || String(relationship ?? '').trim() !== QUIET_RELATIONSHIP) return false;
-  return QUIET_ROWS.some(r => off.has(r.key) && r.test(String(name ?? '').trim(), String(place ?? '')));
+/** The quiet row a record falls in (its key), or null. Only records done alone are quiet. */
+export function quietKeyOf(name: string | null | undefined, place: string | null | undefined, relationship: string | null | undefined, n: QuietNames): string | null {
+  if (String(relationship ?? '').trim() !== n.relationship.alone) return null;
+  const nm = String(name ?? '').trim();
+  if (nm === n.quietWork) return 'workday';
+  if (nm === n.quietDrink && n.quietPlaces.includes(placeOf(place))) return 'drinks';
+  return null;
 }
