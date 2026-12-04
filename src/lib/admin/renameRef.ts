@@ -59,7 +59,11 @@ interface Shape {
 }
 
 function shapeOf(def: ListDef): Shape {
-  const listName = listNameOf(def);
+  return refShape(listNameOf(def));
+}
+
+/** A reference list's record paths (4 Dec: also used for open plans and repeats, planFollow.ts). */
+export function refShape(listName: string): Shape {
   const ref = REFERENCE_LIST_NAMES.find(r => r.listName === listName)!;
   const paths: string[] = [];
   let peopleField: Shape['peopleField'] = null;

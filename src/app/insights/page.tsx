@@ -212,8 +212,8 @@ export default function InsightsPage() {
       />
 
       {GROUPS.map(group => (
+        <div key={group.id} data-group={group.id}>
         <WidgetGroup
-          key={group.id}
           title={group.title}
           widgetNames={group.subgroups.flatMap(s => s.widgets.filter(w => !isPlaceholder(w)).map(w => w.label))}
           plannedNames={group.subgroups.flatMap(s => s.widgets.filter(isPlaceholder).map(w => w.label))}
@@ -243,8 +243,52 @@ export default function InsightsPage() {
             </div>
           ))}
         </WidgetGroup>
+        </div>
       ))}
+      <QuickNav folded={folded} onFold={id => { if (!folded?.has(id)) toggleGroup(id); }} />
     </div>
     </NamesProvider>
+  );
+}
+
+// ── Quick way up (4 Dec, Hyoje: "the Insights page is a bit long") ───────────
+// Two small buttons, bottom right, once the page is scrolled past its top: ↑ Top, and Fold —
+// folds the group being read (the one across the top of the screen) and brings its heading
+// back into view, so the next group is right below.
+function QuickNav({ folded, onFold }: { folded: Set<string> | null; onFold: (id: string) => void }) {
+  const [shown, setShown] = useState(false);
+  const [current, setCurrent] = useState<string | null>(null);
+  useEffect(() => {
+    const look = () => {
+      setShown(window.scrollY > 400);
+      const line = Math.max(0, document.querySelector('header, nav')?.getBoundingClientRect().bottom ?? 0) + 12;
+      const el = [...document.querySelectorAll<HTMLElement>('[data-group]')].find(g => {
+        const r = g.getBoundingClientRect();
+        return r.top <= line && r.bottom > line;
+      });
+      setCurrent(el?.dataset.group ?? null);
+    };
+    look();
+    window.addEventListener('scroll', look, { passive: true });
+    window.addEventListener('resize', look);
+    return () => { window.removeEventListener('scroll', look); window.removeEventListener('resize', look); };
+  }, []);
+  if (!shown) return null;
+  const canFold = !!current && !(folded?.has(current) ?? false);
+  const fold = () => {
+    if (!current) return;
+    onFold(current);
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>(`[data-group="${current}"]`);
+      const top = Math.max(0, document.querySelector('header, nav')?.getBoundingClientRect().bottom ?? 0);
+      if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - top - 8 });
+    });
+  };
+  const btn = 'rounded-full border border-stone-200 dark:border-zinc-700 bg-white/95 dark:bg-zinc-900/95 shadow-md px-3 py-1.5 text-xs text-stone-700 dark:text-zinc-200 hover:bg-stone-50 dark:hover:bg-zinc-800 disabled:opacity-40';
+  return (
+    <div className="fixed bottom-4 right-4 z-40 flex gap-2">
+      <button type="button" className={btn} onClick={fold} disabled={!canFold} title="Fold the group you are reading">Fold</button>
+      <button type="button" className={btn} onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Back to the top">↑ Top</button>
+    </div>
   );
 }

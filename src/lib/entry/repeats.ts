@@ -30,7 +30,31 @@ const isLong = (rule: { freq: string; interval?: number | null }) => {
   const n = Math.max(1, rule.interval ?? 1);
   return rule.freq === 'yearly' || rule.freq === 'monthly' || (rule.freq === 'weekly' && n >= 2) || (rule.freq === 'daily' && n >= 14);
 };
-export const horizonFor = (rule: { freq: string; interval?: number | null }) => (isLong(rule) ? LONG_HORIZON_DAYS : HORIZON_DAYS);
+// (4 Dec, Hyoje) A repeat with an end — "On date" or "After N times" — is made in full,
+// whatever its frequency: a weekly one ending in six months showed only its next 60 days.
+// Safety: at most ENDED_MAX_DAYS ahead and MAX_PLANS plans per fill; the rest is topped up
+// as before once the made ones run low. "Ends never" keeps the rules above.
+const ENDED_MAX_DAYS = 3660;   // ten years
+export const MAX_PLANS = 1000;
+const ENDED_REFILL_WHEN_LEFT = 370;
+const FILLED_FOR_GOOD = '9999-12-31';
+/** Whether a rule needs topping up now. A repeat with an end: until its end is made (rules
+ *  made before 4 Dec held only 60 days, so they grow at once), then never; past the cap,
+ *  once fewer than ENDED_REFILL_WHEN_LEFT days are left. "Ends never": as before. */
+export function fillDue(r: { filledUntil?: string | null; until?: string | null; count?: number | null; freq: string; interval?: number | null }, today: string): boolean {
+  if (!r.filledUntil) return true;
+  if (r.until || r.count) {
+    if (r.filledUntil === FILLED_FOR_GOOD || (r.until && r.filledUntil >= r.until)) return false;
+    return daysBetween(today, r.filledUntil) < ENDED_REFILL_WHEN_LEFT;
+  }
+  return daysBetween(today, r.filledUntil) < refillWhenLeft(r);
+}
+export const horizonFor = (rule: { freq: string; interval?: number | null; until?: string | null; count?: number | null }, today?: string) => {
+  const base = isLong(rule) ? LONG_HORIZON_DAYS : HORIZON_DAYS;
+  if (rule.count) return ENDED_MAX_DAYS;
+  if (rule.until && today) return Math.min(ENDED_MAX_DAYS, Math.max(base, daysBetween(today, rule.until)));
+  return base;
+};
 const refillWhenLeft = (rule: { freq: string; interval?: number | null }) => (isLong(rule) ? LONG_REFILL_WHEN_LEFT : REFILL_WHEN_LEFT);
 
 type Fail = { ok: false; status: number; error: string };
@@ -160,9 +184,18 @@ async function zonesOf(userId: string): Promise<ZoneRow[]> {
 export async function fillRule(userId: string, rule: any, now = Date.now()): Promise<{ made: number; problem: string | null }> {
   if (rule.stoppedAt) return { made: 0, problem: null };
   const today = localNow(rule.iana, now).date;
-  const horizon = addDays(today, horizonFor(rule));
+  let horizon = addDays(today, horizonFor(rule, today));
   const startFrom = rule.filledUntil ? addDays(rule.filledUntil, 1) : (rule.from > today ? rule.from : today);
-  const dates = occurrences(rule, horizon).filter(d => d >= startFrom);
+  const all = occurrences(rule, horizon);
+  let dates = all.filter(d => d >= startFrom);
+  let capped = false;
+  if (dates.length > MAX_PLANS) {               // the cap: made up to here, topped up later
+    dates = dates.slice(0, MAX_PLANS);
+    horizon = dates[dates.length - 1];
+    capped = true;
+  }
+  // "After N times" all made: done for good (never refilled).
+  const finished = !!rule.count && !capped && all.length >= rule.count;
   const [ctx, zones] = await Promise.all([loadFormContext(userId), zonesOf(userId)]);
   const docs: any[] = [];
   let problem: string | null = null;
@@ -182,7 +215,7 @@ export async function fillRule(userId: string, rule: any, now = Date.now()): Pro
       made = e?.insertedDocs?.length ?? e?.result?.insertedCount ?? 0;
     }
   }
-  const filledUntil = rule.until && rule.until < horizon ? rule.until : horizon;
+  const filledUntil = finished ? FILLED_FOR_GOOD : rule.until && rule.until < horizon ? rule.until : horizon;
   await RepeatRule.updateOne({ _id: rule._id, userId }, { $set: { filledUntil } });
   return { made, problem };
 }
@@ -193,7 +226,7 @@ export async function refresh(userId: string, now = Date.now()): Promise<{ made:
   let made = 0;
   for (const r of rules) {
     const today = localNow(r.iana, now).date;
-    if (!r.filledUntil || daysBetween(today, r.filledUntil) < refillWhenLeft(r)) made += (await fillRule(userId, r, now)).made;
+    if (fillDue(r, today)) made += (await fillRule(userId, r, now)).made;
   }
   const auto = rules.filter(r => r.mode === 'auto').map(r => r._id);
   let settled = 0;
@@ -305,10 +338,12 @@ export async function getRule(userId: string, id: string) {
   return r ? { ok: true as const, rule: view(r) } : fail(404, 'This repeat no longer exists.');
 }
 
-/** The repeat a record came from (25 Nov: its edit form shows it), or null. */
+/** The repeat a record came from (25 Nov: its edit form shows it), or null. Also a plan's
+ *  own repeat, by the plan's id (4 Dec: the detail pane shows it for both). */
 export async function ruleOfRecord(userId: string, recordId: string) {
   if (!mongoose.isValidObjectId(recordId)) return { ok: true as const, rule: null };
-  const p = await LogPlan.findOne({ userId, 'plan.recordId': new mongoose.Types.ObjectId(recordId), 'plan.repeatId': { $ne: null } })
+  const oid = new mongoose.Types.ObjectId(recordId);
+  const p = await LogPlan.findOne({ userId, $or: [{ 'plan.recordId': oid }, { _id: oid }], 'plan.repeatId': { $ne: null } })
     .select('plan.repeatId').lean() as any;
   const r = p?.plan?.repeatId ? await RepeatRule.findOne({ _id: p.plan.repeatId, userId }).lean() as any : null;
   return { ok: true as const, rule: r ? view(r) : null };

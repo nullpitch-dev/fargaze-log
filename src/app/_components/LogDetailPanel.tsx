@@ -9,7 +9,7 @@
 // as written — and an Edit button that opens the record's edit page (/records/<id>), plus Copy
 // (13 Nov) that opens a new entry copied from it (/entry/new?copy=<id>).
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
@@ -79,6 +79,7 @@ export function formatTime(entry: LogEntry): string {
 
 // (28 Nov) One shared format for every page — see src/lib/format/duration.ts.
 import { formatDuration } from '@/lib/format/duration';
+import { describe, scheduleOf } from '@/app/records/_components/RepeatPicker';
 export { formatDuration };
 
 export function formatKRW(amount: number): string {
@@ -180,6 +181,19 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
   const here = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '';
   const back = here.startsWith('/calendar') ? `back=${encodeURIComponent(here)}` : '';
   const editHref = entry.plan ? `/entry/plan/${entry._id}${back ? `?${back}` : ''}` : `/records/${entry._id}`;
+  // (4 Dec, Hyoje) The repeat it belongs to — a plan's own, or the one a record came from —
+  // in the form's words ("Weekly on Mon, 20 times"). Nothing shown when it doesn't repeat
+  // or there's no signal.
+  const [repeatText, setRepeatText] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setRepeatText(null);
+    fetch(`/api/entry/repeats?record=${encodeURIComponent(String(entry._id))}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(b => { if (live && b?.rule) setRepeatText(describe(scheduleOf(b.rule), b.rule.from)); })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [entry._id]);
   // Copy (13 Nov): a new entry with the same fields, today at the source's time (as Copy recent).
   const copyHref = `/entry/new?copy=${entry._id}${entry.plan ? '&from=plan' : ''}${back ? `&${back}` : ''}`;
 
@@ -243,6 +257,7 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
             <DetailRow label="End" value={e?.year ? pointText(e) : undefined} />
             <DetailRow label="Planned end" value={!e?.year && entry.plannedEnd?.year ? pointText(entry.plannedEnd) : undefined} />
             <DetailRow label="Duration" value={formatDuration(entry.duration?.totalSeconds)} />
+            <DetailRow label="Repeats" value={repeatText ?? undefined} />
           </DetailSection>
 
           {entry.location && (entry.location.activity || entry.location.online || entry.location.other) && (

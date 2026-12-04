@@ -36,6 +36,7 @@ import { isItemList, previewItemRename, applyItemRename, undoItemChange, type It
 
 import { linkOf } from './nameLink';
 import { followNote, followRename, loadNames, restoreNames } from '@/lib/names/names-db';
+import { plansFollow, plansUndo, plansNote } from './planFollow';
 // ── What follows, per list ───────────────────────────────────────────────────
 
 interface Follow {
@@ -254,6 +255,8 @@ export async function addNamesNote(def: ListDef, userId: string, preview: { warn
   if (!l) return;
   const line = await followNote(userId, l.src, l.from, l.to, preview.plan?.action === 'merge');
   if (line) preview.warnings.push(line);
+  const plans = await plansNote(userId, l);
+  if (plans) preview.warnings.push(plans);
 }
 
 /** (4 Dec) After a change: the names holding its old value follow, and the change keeps
@@ -263,11 +266,17 @@ export async function namesAfterChange(def: ListDef, userId: string, changeId: s
   const l = linkOf(def, ch?.extra?.plan);
   if (!l) return;
   const moved = await followRename(userId, l.src, l.from, l.to, { toCategory: l.toCategory });
-  if (moved.keys.length) await MasterChange.updateOne({ _id: ch._id }, { $set: { 'extra.names': { ...l, keys: moved.keys, before: moved.before, after: moved.after } } });
+  // Open plans and repeat rules follow too (4 Dec), kept for Undo.
+  const plans = await plansFollow(userId, l);
+  const set: Record<string, unknown> = {};
+  if (moved.keys.length) set['extra.names'] = { ...l, keys: moved.keys, before: moved.before, after: moved.after };
+  if (plans.plans.length || plans.rules.length) set['extra.plansFollowed'] = plans;
+  if (Object.keys(set).length) await MasterChange.updateOne({ _id: ch._id }, { $set: set });
 }
 
 /** (4 Dec) After an undo: the names that followed the change go back. */
 async function namesAfterUndo(userId: string, ch: any) {
+  await plansUndo(userId, ch?.extra?.plansFollowed);
   const n = ch?.extra?.names;
   if (!n?.before) return;
   await restoreNames(userId, n.before, n.after);
