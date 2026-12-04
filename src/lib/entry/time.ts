@@ -62,6 +62,14 @@ export function localNow(iana: string, ms = Date.now()): { date: string; hour: s
   };
 }
 
+/** (4 Dec) The day a saved point falls on where the viewer is (`iana`): 06:00 KST on 5 Dec is
+ *  4 Dec in London. A point with no time (all day) keeps its own date. */
+export function dayHere(p: any, iana: string): string {
+  const own = p?.year && p?.month && p?.day ? `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}` : '';
+  const t = p?.hour ? instantOf(p) : null;
+  return t != null ? localNow(iana, t).date : own;
+}
+
 /** A local date and time moved by some minutes (wall clock). */
 export function addMinutes(date: string, hour: string, minutes: number): { date: string; hour: string } {
   const [y, mo, d] = date.split('-').map(Number);

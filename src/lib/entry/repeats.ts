@@ -370,7 +370,14 @@ export async function createRule(userId: string, body: any) {
   }
   const [r] = await RepeatRule.create([{ userId, ...v.rule }]);
   const rule = (r as any).toObject();
-  if (body?.adopt?.planId) await adopt(userId, String(body.adopt.planId), rule._id, v.rule.from);
+  if (body?.adopt?.planId) {
+    // (4 Dec) The plan becomes the first occurrence only when its date is one of the rule's
+    // dates. "Monthly on day 5, or the Monday after" saved on Saturday 5 Dec: the first
+    // occurrence is Monday 7 Dec, so the plan typed on the 5th goes and the fill makes the 7th
+    // (it was kept, and the 7th was made too).
+    if (occurrences(rule, v.rule.from)[0] === v.rule.from) await adopt(userId, String(body.adopt.planId), rule._id, v.rule.from);
+    else await LogPlan.deleteOne({ _id: String(body.adopt.planId), userId, 'plan.state': 'open' });
+  }
   const filled = await fillRule(userId, rule);
   if (body?.doneAs?.date && mongoose.isValidObjectId(body?.doneAs?.recordId)) {
     const now = new Date();
@@ -423,7 +430,11 @@ export async function splitRule(userId: string, id: string, body: any) {
   await endBefore(userId, old, v.rule.from);
   const [r] = await RepeatRule.create([{ userId, ...v.rule }]);
   const rule = (r as any).toObject();
-  if (a.kind === 'plan') await adopt(userId, planId, rule._id, v.rule.from);
+  // As for a new repeat (4 Dec): kept as the first occurrence only on one of the rule's dates.
+  if (a.kind === 'plan') {
+    if (occurrences(rule, v.rule.from)[0] === v.rule.from) await adopt(userId, planId, rule._id, v.rule.from);
+    else await LogPlan.deleteOne({ _id: planId, userId, 'plan.state': 'open' });
+  }
   const filled = await fillRule(userId, rule);
   return { ok: true as const, rule: view(rule), made: filled.made, problem: filled.problem, kind: a.kind, id: a.id };
 }

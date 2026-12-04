@@ -47,3 +47,20 @@ test('when a rule is topped up', () => {
   assert.equal(fillDue({ ...r, until: '2027-06-30', filledUntil: '2027-06-30' }, '2026-12-04'), false);  // all made
   assert.equal(fillDue({ ...r, count: 40, filledUntil: '9999-12-31' }, '2026-12-04'), false);           // "after N times" all made
 });
+
+test('a repeat saved on a day off its rule: the first occurrence is the Monday after (4 Dec)', () => {
+  const rule: any = { freq: 'monthly', interval: 1, from: '2026-12-05', monthDay: 5, monthShift: 'after' };
+  assert.notEqual(occurrences(rule, rule.from)[0], rule.from);        // the plan on Sat 5 Dec isn't kept
+  assert.deepEqual(occurrences(rule, '2027-02-28'), ['2026-12-07', '2027-01-05', '2027-02-05']);
+  const onDay: any = { ...rule, from: '2027-01-05' };
+  assert.equal(occurrences(onDay, onDay.from)[0], onDay.from);       // on a rule date: kept
+});
+
+test('Coming up: a plan\'s day where the viewer is (4 Dec)', async () => {
+  const { dayHere } = await import('@/lib/entry/time');
+  // 06:00 KST (+9) on Sat 5 Dec = 21:00 GMT on Fri 4 Dec
+  const kst = { year: 2026, month: 12, day: 5, hour: '06:00', datetime: new Date('2026-12-05T06:00:00Z'), timezoneOffset: 9 };
+  assert.equal(dayHere(kst, 'Europe/London'), '2026-12-04');
+  assert.equal(dayHere(kst, 'Asia/Seoul'), '2026-12-05');
+  assert.equal(dayHere({ year: 2026, month: 12, day: 5, hour: '' }, 'Europe/London'), '2026-12-05');   // all day
+});

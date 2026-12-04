@@ -18,7 +18,7 @@ import LogPlan from '../../models/LogPlan';
 import { refresh } from './repeats';
 import { listPresets } from './presets';
 import { listStamps } from './stamps';
-import { addDays, instantOf, localNow } from './time';
+import { addDays, dayHere, instantOf, localNow } from './time';
 
 import { loadNames } from '@/lib/names/names-db';
 const COMING_DAYS = 7;
@@ -79,8 +79,10 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     Log.find({ userId, needsDetails: true }).sort({ 'start.datetime': -1 }).limit(100).lean(),
   ]);
   lap.push(`reads ${Date.now() - t1}`);
+  // (4 Dec) A plan's day is judged where the viewer is: 06:00 KST on 5 Dec is 21:00 on 4 Dec in
+  // London, so it is in Coming up on the 4th there. An all-day plan keeps its own date.
   const comingUp = plans
-    .filter(p => dateOf(p.start) && dateOf(p.start) <= today)
+    .filter(p => dateOf(p.start) && dayHere(p.start, iana) <= today)
     .map(p => item(p, { repeat: !!p.plan?.repeatId, repeatId: p.plan?.repeatId ? String(p.plan.repeatId) : null, occurrence: p.plan?.occurrence ?? null, started: (instantOf(p.start) ?? 0) <= now }))
     .sort((a, b) => key(b.start).localeCompare(key(a.start)));
 
