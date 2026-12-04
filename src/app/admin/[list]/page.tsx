@@ -672,7 +672,7 @@ export default function AdminListPage() {
             <p className="mt-1 text-stone-700 dark:text-zinc-200">
               {pv.counts.total === 0
                 ? 'No record says it: only favourite-place periods change.'
-                : <>{recs(pv.counts.total)} ({pv.counts.first === pv.counts.last ? pv.counts.first : `${pv.counts.first}–${pv.counts.last}`}) will change: {pv.counts.byTab.filter(t => t.n).map(t => `${t.n.toLocaleString()} in ${t.tab}`).join(', ')}.</>}
+                : <>{recs(pv.counts.total)} ({pv.counts.first === pv.counts.last ? pv.counts.first : `${pv.counts.first}–${pv.counts.last}`}) will change.</>}
             </p>
             {pv.warnings.length > 0 && (
               <ul className="mt-1 text-amber-800 dark:text-amber-300">{pv.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
@@ -817,7 +817,7 @@ export default function AdminListPage() {
               <p className="mt-1 text-stone-700 dark:text-zinc-200">
                 {preview.data.counts.total === 0
                   ? 'No record uses it: only the list changes.'
-                  : <>{recs(preview.data.counts.total)} ({preview.data.counts.first === preview.data.counts.last ? preview.data.counts.first : `${preview.data.counts.first}–${preview.data.counts.last}`}) will change: {preview.data.counts.byTab.filter(t => t.n).map(t => `${t.n.toLocaleString()} in ${t.tab}`).join(', ')}.</>}
+                  : <>{recs(preview.data.counts.total)} ({preview.data.counts.first === preview.data.counts.last ? preview.data.counts.first : `${preview.data.counts.first}–${preview.data.counts.last}`}) will change.</>}
               </p>
               {preview.data.warnings.length > 0 && (
                 <ul className="mt-1 text-amber-800 dark:text-amber-300">

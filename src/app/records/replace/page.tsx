@@ -267,7 +267,6 @@ export default function FindReplacePage() {
             <p className="text-sm text-stone-700 dark:text-zinc-200 mt-1">
               {plural(preview.records, 'record')}, {plural(preview.places, 'place')}
               {preview.skipped > 0 && <> · {n(preview.skipped)} already say it (skipped)</>}
-              {preview.byTab.length > 0 && <span className="text-stone-500 dark:text-zinc-400"> · {preview.byTab.map(t => `${n(t.n)} in ${t.tab}`).join(', ')}</span>}
             </p>
           </div>
           {preview.problems.length > 0 && (

@@ -329,13 +329,41 @@ async function previewListRename(def: ListDef, userId: string, req: RenameReques
 
 // ── Calendar settings ────────────────────────────────────────────────────────
 
-type CalFields = { hiddenCategories?: string[]; colors?: Record<string, string>; hiddenNames?: string[] };
+type CalFields = { hiddenCategories?: string[]; colors?: Record<string, string>; hiddenNames?: string[]; hides?: HideRow[] };
+type HideRow = { category: string; name: string | null; scope: string; on: boolean };
+
+/** (4 Dec, Hyoje: "생리 - 수면 · Plans" stayed after 수면 → 잠) The Calendar's Hide list after a
+ *  change. Rename: entries follow (an activity's category too, when it moved). Merge: an
+ *  activity entry is dropped (the one merged into keeps its own, as Hidden activities do);
+ *  a category merge moves its activity entries and drops its "All" entry. Kept once. */
+export function hidesAfter(hides: HideRow[], p: Plan): HideRow[] {
+  const out: HideRow[] = [];
+  for (const h of hides) {
+    let x: HideRow | null = h;
+    if (p.mode === 'category') {
+      if (h.category === p.from) x = p.action === 'merge' && h.name == null ? null : { ...h, category: p.to };
+    } else if (h.name === p.from.key && h.category === p.from.cat) {
+      x = p.action === 'merge' ? null : { ...h, name: p.to.key, category: p.to.cat };
+    }
+    if (x && !out.some(o => o.category === x!.category && o.name === x!.name && o.scope === x!.scope)) out.push(x);
+  }
+  return out;
+}
 
 /** The Calendar settings a change carries over. Writes only when `write` is set (inside the transaction). */
-async function calendarChange(userId: string, p: Plan, write: boolean, session?: mongoose.ClientSession): Promise<string | null> {
+async function calendarChange(userId: string, p: Plan, write: boolean, session?: mongoose.ClientSession, kept?: { hides?: { before: HideRow[]; after: HideRow[] } }): Promise<string | null> {
   const doc = await CalendarSettings.findOne({ userId }).session(session ?? null).lean() as any;
   const set: CalFields = {};
   const said: string[] = [];
+  // The Hide list (4 Dec): written with the rest; the change keeps before / after for Undo.
+  const hidesBefore = (doc?.hides ?? []) as HideRow[];
+  const hidesNow = hidesAfter(hidesBefore, p);
+  const hidesMoved = JSON.stringify(hidesNow) !== JSON.stringify(hidesBefore);
+  if (hidesMoved) {
+    if (kept) kept.hides = { before: hidesBefore, after: hidesNow };
+    if (write) await CalendarSettings.updateOne({ userId }, { $set: { hides: hidesNow } }, { session });
+  }
+  const hideLine = hidesMoved ? ' The Calendar’s Hide list follows.' : '';
 
   if (p.mode === 'category') {
     const colors = { ...(doc?.colors ?? {}) } as Record<string, string>;
@@ -349,20 +377,20 @@ async function calendarChange(userId: string, p: Plan, write: boolean, session?:
       if (p.action === 'rename' && !set.hiddenCategories.includes(p.to)) set.hiddenCategories.push(p.to);
       said.push('hidden tick');
     }
-    if (!said.length) return null;
+    if (!said.length) return hidesMoved ? hideLine.trim() : null;
     if (write) await CalendarSettings.updateOne({ userId }, { $set: set }, { upsert: true, session });
-    return `The Calendar's ${said.join(' and ')} for ${p.from} ${p.action === 'rename' ? `moves to ${p.to}` : `is dropped (${p.to} keeps its own)`}.`;
+    return `The Calendar's ${said.join(' and ')} for ${p.from} ${p.action === 'rename' ? `moves to ${p.to}` : `is dropped (${p.to} keeps its own)`}.${hideLine}`;
   }
 
-  if (p.from.key === p.to.key) return null;
+  if (p.from.key === p.to.key) return hidesMoved ? hideLine.trim() : null;
   const names = [...(doc?.hiddenNames ?? (await loadNames(userId)).hiddenByDefault)] as string[];
-  if (!names.includes(p.from.key)) return null;
+  if (!names.includes(p.from.key)) return hidesMoved ? hideLine.trim() : null;
   set.hiddenNames = names.filter(x => x !== p.from.key);
   if (p.action !== 'merge' && !set.hiddenNames.includes(p.to.key)) set.hiddenNames.push(p.to.key);
   if (write) await CalendarSettings.updateOne({ userId }, { $set: set }, { upsert: true, session });
-  return p.action === 'merge'
+  return (p.action === 'merge'
     ? `${p.from.key} was hidden in the Calendar; ${p.to.key} keeps its own setting.`
-    : `${p.from.key} is hidden in the Calendar; ${p.to.key} will be hidden instead.`;
+    : `${p.from.key} is hidden in the Calendar; ${p.to.key} will be hidden instead.`) + hideLine;
 }
 
 // ── Apply ────────────────────────────────────────────────────────────────────
@@ -424,13 +452,14 @@ async function applyRenameOnly(def: ListDef, userId: string, req: RenameRequest,
         await Log.updateMany({ _id: { $in: ids } }, { $set: recordSet(f, p.from, p.to) }, { session });
         after = { [f.keyCol]: p.to.key, category: p.to.cat };
       }
-      if (f.calendar) await calendarChange(userId, p, true, session);
+      const calKept: { hides?: { before: HideRow[]; after: HideRow[] } } = {};
+      if (f.calendar) await calendarChange(userId, p, true, session, calKept);
 
       const [ch] = await MasterChange.create([{
         userId, list: def.slug, kind, rowId, before, after,
         recordsChanged: ids.length, recordIds: ids,
         sheetSteps: pv.preview.sheetSteps,
-        extra: { title: pv.preview.title, plan: p, counts },
+        extra: { title: pv.preview.title, plan: p, counts, ...(calKept.hides ? { calendarHides: calKept.hides } : {}) },
       }], { session });
       changeId = String(ch._id);
       changed = ids.length;
@@ -538,7 +567,7 @@ async function undoListChange(userId: string, ch: any, defOf: (slug: string) => 
         }
         await Log.updateMany({ _id: { $in: ids } }, { $set: recordSet(f, p.to, p.from) }, { session });
       }
-      if (f.calendar) await calendarUndo(userId, p, session);
+      if (f.calendar) await calendarUndo(userId, p, session, ch.extra?.calendarHides);
 
       const now = new Date();
       await MasterChange.updateOne({ _id: ch._id }, {
@@ -564,10 +593,12 @@ async function undoListChange(userId: string, ch: any, defOf: (slug: string) => 
 }
 
 /** Puts back only the Calendar settings the change touched. */
-async function calendarUndo(userId: string, p: Plan, session: mongoose.ClientSession) {
+async function calendarUndo(userId: string, p: Plan, session: mongoose.ClientSession, hides?: { before: HideRow[]; after: HideRow[] }) {
   const doc = await CalendarSettings.findOne({ userId }).session(session).lean() as any;
   if (!doc) return;
   const set: CalFields = {};
+  // The Hide list goes back if it is still as the change left it (4 Dec).
+  if (hides && JSON.stringify(doc.hides ?? []) === JSON.stringify(hides.after)) set.hides = hides.before;
   if (p.mode === 'category') {
     const colors = { ...(doc.colors ?? {}) } as Record<string, string>;
     if (p.action === 'rename' && p.to in colors) { colors[p.from] = colors[p.to]; delete colors[p.to]; }

@@ -54,3 +54,20 @@ test('what a change renamed (each kind of plan)', () => {
   assert.deepEqual(rowLink(ref, { value: '점심' }), { src: 'ref:food.type', value: '점심' });
   assert.deepEqual(rowLink(act, { name: '수면' }), { src: 'activity', value: '수면' });
 });
+
+test('the Calendar Hide list follows a rename (4 Dec)', async () => {
+  const { hidesAfter } = await import('@/lib/admin/rename');
+  const hides = [
+    { category: '생리', name: '수면', scope: 'plans', on: true },
+    { category: '생리', name: null, scope: 'both', on: true },
+    { category: '운동', name: '정식 운동', scope: 'records', on: true },
+  ];
+  const ren: any = { mode: 'row', action: 'rename', from: { key: '수면', cat: '생리' }, to: { key: '잠', cat: '생리' } };
+  assert.deepEqual(hidesAfter(hides, ren)[0], { category: '생리', name: '잠', scope: 'plans', on: true });
+  const merge: any = { ...ren, action: 'merge' };
+  assert.equal(hidesAfter(hides, merge).length, 2);                        // the merged-away entry goes
+  const cat: any = { mode: 'category', action: 'rename', from: '생리', to: '신체' };
+  assert.deepEqual(hidesAfter(hides, cat).map(h => h.category), ['신체', '신체', '운동']);
+  const catMerge: any = { ...cat, action: 'merge' };
+  assert.deepEqual(hidesAfter(hides, catMerge).map(h => `${h.category}/${h.name}`), ['신체/수면', '운동/정식 운동']);
+});
