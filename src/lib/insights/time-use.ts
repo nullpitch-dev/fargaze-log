@@ -27,6 +27,15 @@
 //     records' whole real times (not the piece in the period); two records with the
 //     same times are not inside each other and split. Nested deeper, the innermost
 //     wins; what is left over among the inner ones splits evenly as before.
+//   • Except for PARALLEL activities (Hyoje, 5 Dec; Names › Parallel activities, e.g. 공부 봐주기,
+//     병행 식사): when either record of a nested pair is one, they split evenly as any overlap —
+//     things done side by side, not an interruption.
+//   • Split | Sum (Hyoje, 5 Dec). Split (above) shares each moment, so it adds up to the clock.
+//     Sum gives every record its whole length in the period, overlaps counted in each (이동
+//     10–12 with 독서 10:30–11:30 → 이동 2h, 독서 1h): it can add up to more than the clock.
+//     The exclusions and the meal split are the same; background work counts as itself (평일
+//     업무 / 휴일 근무, not 일상 업무), and the switches leave out the 수면 records / the work
+//     records themselves.
 //   • 평일 업무 and 휴일 근무 are BACKGROUND: whenever anything else runs, the
 //     others take that time in full (sharing evenly among themselves) and the
 //     work record gets none. What is left of the work record is "일상 업무".
@@ -49,6 +58,7 @@ import { loadNames } from '@/lib/names/names-db';
 // 음주, 간식 — 간식 since 29 Nov), the categories that aren't time (기록, 기념, 29 Nov), sleep,
 // the period suffix, someone else's doing (타인) and a drink alone at a quiet place.
 
+export type TimeUseMode = 'split' | 'sum';
 export interface TimeUseItem { name: string; seconds: number }
 export interface TimeUseCategory { category: string; seconds: number; items: TimeUseItem[] }
 export interface TimeUseSummary {
@@ -60,6 +70,10 @@ export interface TimeUseSummary {
   workSeconds: number;     // 일상 업무 time taken out (0 when it is in)
   days: number;            // totalSeconds / 86 400 (for "per day")
   records: number;         // records that added time
+  /** (5 Dec) 'split' | 'sum' — which way `categories` were counted */
+  mode: TimeUseMode;
+  /** (5 Dec) the categories' total: = recordedSeconds in Split, more when records overlap in Sum */
+  sumSeconds: number;
   categories: TimeUseCategory[];
   /** (29 Nov) seconds per category and per Activity-view line AS IF 수면 and 일상 업무 were both
    *  on — only to rank the colours, so they stay put when a switch is turned off (Hyoje). */
@@ -74,6 +88,8 @@ export interface TimeUseRecord {
   line: string;
   background: boolean;
   sleep: boolean;
+  /** (5 Dec) one of the parallel activities: a nest with it splits evenly */
+  parallel?: boolean;
   /** naive wall clock, ms (datetime as stored) */
   startWall: number;
   endWall: number;
@@ -87,8 +103,10 @@ export interface TimeUseRecord {
 /** Real start / end (ms): wall clock − offset. */
 const realSpan = (r: TimeUseRecord) => ({ s: r.startWall - r.startOffset * 3_600_000, e: r.endWall - r.endOffset * 3_600_000 });
 
-/** `outer` holds `inner` wholly, and they are not the same span. */
+/** `outer` holds `inner` wholly, and they are not the same span. A parallel activity on
+ *  either side (5 Dec) holds nothing and is held by nothing: the pair splits evenly. */
 export function holds(outer: TimeUseRecord, inner: TimeUseRecord): boolean {
+  if (outer.parallel || inner.parallel) return false;
   const o = realSpan(outer), i = realSpan(inner);
   return o.s <= i.s && o.e >= i.e && (o.s < i.s || o.e > i.e);
 }
@@ -130,6 +148,7 @@ export function toRecord(doc: any, names: Names): TimeUseRecord | null {
     name,
     line: names.backgroundWork.includes(name) ? names.routineWork : name,
     background: names.backgroundWork.includes(name),
+    parallel: (names.parallelActivities ?? []).includes(name),
     // as before 2 Dec: the sleep NAME, as an activity or as a category
     sleep: name === names.sleep.name || String(doc.activity?.category ?? '').trim() === names.sleep.name,
     startWall, endWall,
@@ -148,9 +167,12 @@ const H = 3_600_000;
  */
 export function computeTimeUse(
   records: TimeUseRecord[], fromWall: number, toWall: number, withSleep = true, withWork = true,
-  /** Told each share as it is given (the records pop-up, 29 Nov). */
+  /** Told each share as it is given (the records pop-up, 29 Nov) — the Split share. */
   onGive?: (record: number, ms: number) => void,
+  /** (5 Dec) Sum instead of Split; `onGiveSum` is told each record's Sum time. */
+  opts: { mode?: TimeUseMode; onGiveSum?: (record: number, ms: number) => void } = {},
 ): Omit<TimeUseSummary, 'from' | 'to'> {
+  const mode: TimeUseMode = opts.mode === 'sum' ? 'sum' : 'split';
   const periodSeconds = Math.max(0, (toWall - fromWall) / 1000);
   let slept = 0, worked = 0;
 
@@ -171,10 +193,25 @@ export function computeTimeUse(
   for (const p of pieces) { events.push({ t: p.s, r: p.r, d: 1 }, { t: p.e, r: p.r, d: -1 }); }
   events.sort((a, b) => a.t - b.t || a.d - b.d);
 
-  const share = new Map<string, Map<string, number>>();   // category → name → ms
-  const give = (cat: string, name: string, ms: number) => {
-    let m = share.get(cat); if (!m) { m = new Map(); share.set(cat, m); }
+  const share = new Map<string, Map<string, number>>();   // category → name → ms (Split)
+  const sumShare = new Map<string, Map<string, number>>(); // the same for Sum (5 Dec)
+  const giveTo = (to: Map<string, Map<string, number>>, cat: string, name: string, ms: number) => {
+    let m = to.get(cat); if (!m) { m = new Map(); to.set(cat, m); }
     m.set(name, (m.get(name) ?? 0) + ms);
+  };
+  const give = (cat: string, name: string, ms: number) => giveTo(share, cat, name, ms);
+  const sumUsed = new Set<number>();
+  // Sum (5 Dec): every running record gets the whole slice — but not the 수면 records with 수면
+  // off, nor the work records with 일상 업무 off; background work under its own name.
+  const giveSum = (active: number[], len: number) => {
+    for (const i of active) {
+      const rec = records[i];
+      if (!withSleep && rec.sleep) continue;
+      if (!withWork && rec.background) continue;
+      giveTo(sumShare, rec.category, rec.background ? rec.name : rec.line, len);
+      opts.onGiveSum?.(i, len);
+      sumUsed.add(i);
+    }
   };
   // The same shares as if both switches were on (29 Nov): ranks the colours only.
   const colourCat: Record<string, number> = {}, colourAct: Record<string, number> = {};
@@ -190,6 +227,7 @@ export function computeTimeUse(
       {
         const front0 = active.filter(i => !records[i].background);
         const inner0 = front0.filter(i => !front0.some(j => j !== i && holds(records[i], records[j])));
+        giveSum(active, len);
         const takers0 = inner0.length ? inner0 : front0.length ? front0 : active;
         for (const i of takers0) {
           const l = lineOf(records[i]), each = len / takers0.length / 1000;
@@ -231,7 +269,7 @@ export function computeTimeUse(
     if (n > 0) running.set(ev.r, n); else running.delete(ev.r);
   }
 
-  const categories: TimeUseCategory[] = [...share.entries()].map(([category, m]) => {
+  const categories: TimeUseCategory[] = [...(mode === 'sum' ? sumShare : share).entries()].map(([category, m]) => {
     const items = [...m.entries()].map(([name, ms]) => ({ name, seconds: ms / 1000 }))
       .filter(i => i.seconds > 0).sort((a, b) => b.seconds - a.seconds);
     return { category, seconds: items.reduce((t, i) => t + i.seconds, 0), items };
@@ -245,7 +283,9 @@ export function computeTimeUse(
     // Per day stays per CALENDAR day, so a day's figures add up to the day's
     // hours without sleep.
     days: periodSeconds / 86_400,
-    records: used.size,
+    records: mode === 'sum' ? sumUsed.size : used.size,
+    mode,
+    sumSeconds: categories.reduce((t, c) => t + c.seconds, 0),
     categories,
     colourSeconds: { categories: colourCat, activities: colourAct },
   };
@@ -293,15 +333,16 @@ export async function computeTimeUseSummary(
   userId: string, start: Date, end: Date, nowWall: number, crossActivities: string[],
   withSleep = true,
   withWork = true,
+  mode: TimeUseMode = 'split',
 ): Promise<TimeUseSummary> {
   const fromWall = start.getTime();
   const toWall = Math.min(end.getTime() + 1, nowWall);
   if (toWall <= fromWall) {
-    return { from: ymd(fromWall), to: ymd(fromWall), totalSeconds: 0, recordedSeconds: 0, sleepSeconds: 0, workSeconds: 0, days: 0, records: 0, categories: [], colourSeconds: { categories: {}, activities: {} } };
+    return { from: ymd(fromWall), to: ymd(fromWall), totalSeconds: 0, recordedSeconds: 0, sleepSeconds: 0, workSeconds: 0, days: 0, records: 0, mode, sumSeconds: 0, categories: [], colourSeconds: { categories: {}, activities: {} } };
   }
 
   const records = await loadRecords(userId, fromWall, toWall, crossActivities);
-  const result = computeTimeUse(records, fromWall, toWall, withSleep, withWork);
+  const result = computeTimeUse(records, fromWall, toWall, withSleep, withWork, undefined, { mode });
   return { from: ymd(fromWall), to: ymd(toWall - 1), ...result };
 }
 
@@ -312,8 +353,8 @@ export async function computeTimeUseSummary(
 
 /** The line a record lands on: in Category view `category` + `name`; in Activity view the
  *  name with a split category's cross activity passed on ("점심 · 업무"). */
-export function lineOf(rec: TimeUseRecord): { category: string; name: string; flat: string } {
-  const name = rec.line;
+export function lineOf(rec: TimeUseRecord, mode: TimeUseMode = 'split'): { category: string; name: string; flat: string } {
+  const name = mode === 'sum' && rec.background ? rec.name : rec.line;   // Sum: work as itself (5 Dec)
   const cut = rec.category.indexOf(' · ');
   return { category: rec.category, name, flat: cut >= 0 ? `${name}${rec.category.slice(cut)}` : name };
 }
@@ -321,26 +362,30 @@ export function lineOf(rec: TimeUseRecord): { category: string; name: string; fl
 export interface TimeUseRecordRow {
   id: string; title: string; place: string;
   start: { date: string; hour: string }; end: { date: string; hour: string };
-  /** the record's own length, and what it gave this line in the period */
+  /** the record's own length, and what it gave this line in the period (in the mode asked) */
   seconds: number; counted: number;
+  /** (5 Dec) what it gave in Split — shown in Sum when less ("45m in Split") */
+  split: number;
 }
 
 export async function computeTimeUseRecords(
   userId: string, start: Date, end: Date, nowWall: number, crossActivities: string[],
   withSleep: boolean, withWork: boolean, line: { category?: string; name: string },
+  mode: TimeUseMode = 'split',
 ): Promise<{ rows: TimeUseRecordRow[]; counted: number; more: number }> {
   const fromWall = start.getTime();
   const toWall = Math.min(end.getTime() + 1, nowWall);
   if (toWall <= fromWall) return { rows: [], counted: 0, more: 0 };
   const records = await loadRecords(userId, fromWall, toWall, crossActivities);
   const wanted = records.map(r => {
-    const l = lineOf(r);
+    const l = lineOf(r, mode);
     return line.category != null ? l.category === line.category && l.name === line.name : l.flat === line.name;
   });
-  const got = new Map<number, number>();
+  const got = new Map<number, number>(), split = new Map<number, number>();
   computeTimeUse(records, fromWall, toWall, withSleep, withWork, (i, ms) => {
-    if (wanted[i]) got.set(i, (got.get(i) ?? 0) + ms);
-  });
+    split.set(i, (split.get(i) ?? 0) + ms);
+    if (mode === 'split' && wanted[i]) got.set(i, (got.get(i) ?? 0) + ms);
+  }, { mode, onGiveSum: (i, ms) => { if (mode === 'sum' && wanted[i]) got.set(i, (got.get(i) ?? 0) + ms); } });
   const all = [...got.entries()].map(([i, ms]) => {
     const r = records[i];
     return {
@@ -348,6 +393,7 @@ export async function computeTimeUseRecords(
       start: r.ref?.start ?? { date: '', hour: '' }, end: r.ref?.end ?? { date: '', hour: '' },
       seconds: Math.round((r.endWall - r.startWall - (r.endOffset - r.startOffset) * H) / 1000),
       counted: Math.round(ms / 1000),
+      split: Math.round((split.get(i) ?? 0) / 1000),
     };
   }).filter(x => x.counted > 0)
     .sort((a, b) => `${b.start.date} ${b.start.hour.padStart(5, '0')}`.localeCompare(`${a.start.date} ${a.start.hour.padStart(5, '0')}`));
@@ -366,7 +412,7 @@ export interface TimeUseTrend { grain: TrendGrain; buckets: TimeUseTrendBucket[]
 
 export async function computeTimeUseTrend(
   userId: string, grain: TrendGrain, start: Date, end: Date, nowWall: number,
-  crossActivities: string[], withSleep = true, withWork = true,
+  crossActivities: string[], withSleep = true, withWork = true, mode: TimeUseMode = 'split',
 ): Promise<TimeUseTrend> {
   const windowTo = Math.min(end.getTime() + 86_400_000, nowWall);
   const records = await loadRecords(userId, start.getTime(), windowTo, crossActivities);
@@ -379,7 +425,7 @@ export async function computeTimeUseTrend(
     const fromWall = Math.max(b.getTime(), start.getTime());
     const toWall = Math.min(next.getTime(), windowTo);
     if (toWall <= fromWall) continue;
-    const { records: _n, ...r } = computeTimeUse(records, fromWall, toWall, withSleep, withWork);
+    const { records: _n, ...r } = computeTimeUse(records, fromWall, toWall, withSleep, withWork, undefined, { mode });
     buckets.push({ label: bucketLabel(grain, b), from: ymd(fromWall), to: ymd(toWall - 1), ...r });
   }
   return { grain, buckets };

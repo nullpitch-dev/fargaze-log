@@ -27,6 +27,9 @@ export interface TimeUseTrendBucket {
   sleepSeconds: number;
   workSeconds: number;
   days: number;
+  /** (5 Dec) Split | Sum, and the categories' total */
+  mode?: 'split' | 'sum';
+  sumSeconds?: number;
   categories: { category: string; seconds: number; items: { name: string; seconds: number }[] }[];
   colourSeconds?: ColourSeconds;
 }
@@ -70,6 +73,7 @@ export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChang
   );
   if (!data) return <div className="flex flex-col gap-3">{controls}</div>;
 
+  const isSum = data.buckets[0]?.mode === 'sum';
   const per = data.buckets.map(b => secondsOf(b, byActivity));
   const totals = new Map<string, number>();
   per.forEach(m => m.forEach((v, k) => totals.set(k, (totals.get(k) ?? 0) + v)));
@@ -87,7 +91,7 @@ export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChang
   const series: StackedAreaSegmentDef[] = [
     ...top.map(k => ({ key: k, label: k, color: colors[k] })),
     ...(hasOthers ? [{ key: OTHERS, label: OTHERS, color: isDark ? '#71717a' : '#a8a29e' }] : []),
-    { key: UNRECORDED, label: UNRECORDED, color: isDark ? '#3f3f46' : '#e7e5e4' },
+    ...(isSum ? [] : [{ key: UNRECORDED, label: UNRECORDED, color: isDark ? '#3f3f46' : '#e7e5e4' }]),
   ];
   const hoursPerDay = (sec: number, days: number) => (days > 0 ? sec / days / 3600 : 0);
   const points: StackedAreaPoint[] = data.buckets.map((b, i) => {
@@ -95,16 +99,18 @@ export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChang
     let rest = 0;
     per[i].forEach((v, k) => { if (top.includes(k)) segments[k] = hoursPerDay(v, b.days); else rest += v; });
     if (hasOthers) segments[OTHERS] = hoursPerDay(rest, b.days);
-    segments[UNRECORDED] = hoursPerDay(Math.max(0, b.totalSeconds - b.recordedSeconds), b.days);
+    if (!isSum) segments[UNRECORDED] = hoursPerDay(Math.max(0, b.totalSeconds - b.recordedSeconds), b.days);
     return {
       label: b.label,
-      total: hoursPerDay(b.recordedSeconds, b.days),
+      // Sum (5 Dec): the line is the summed time, which can pass 24 h; no Unrecorded band.
+      total: hoursPerDay(isSum ? (b.sumSeconds ?? b.recordedSeconds) : b.recordedSeconds, b.days),
       segments,
       meta: `recorded ${b.totalSeconds > 0 ? Math.round((b.recordedSeconds / b.totalSeconds) * 100) : 0}%`,
     };
   });
 
   const recorded = data.buckets.reduce((t, b) => t + b.recordedSeconds, 0);
+  const summed = data.buckets.reduce((t, b) => t + (b.sumSeconds ?? b.recordedSeconds), 0);
   const period = data.buckets.reduce((t, b) => t + b.totalSeconds, 0);
   const days = data.buckets.reduce((t, b) => t + b.days, 0);
   const first = data.buckets[0], last = data.buckets[data.buckets.length - 1];
@@ -115,14 +121,14 @@ export function TimeUseTrendView({ data, isDark, byActivity, grain, onGrainChang
       {first && (
         <p className="text-[11px] text-stone-400 dark:text-zinc-500 tabular-nums">
           {first.from} → {last.to} · recorded {period > 0 ? Math.round((recorded / period) * 100) : 0}%
-          · {days > 0 ? formatDuration(recorded / days) : '–'} / day
+          · {days > 0 ? formatDuration((isSum ? summed : recorded) / days) : '–'} / day{isSum ? ' summed' : ''}
         </p>
       )}
       <span className="text-[10px] uppercase tracking-wide text-stone-400 dark:text-zinc-500">
         Hours per day <span className="normal-case tracking-normal">· tap a point for its full breakdown</span>
       </span>
       <CssStackedAreaChart points={points} segmentDefs={series} isDark={isDark} mode="absolute"
-        baselineZero highlightable maxXLabels={12} height={190} totalLabel="Recorded" onPointClick={onOpenBucket}
+        baselineZero highlightable maxXLabels={12} height={190} totalLabel={isSum ? 'Sum' : 'Recorded'} onPointClick={onOpenBucket}
         formatY={v => formatDuration(v * 3600)} />
     </div>
   );

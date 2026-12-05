@@ -392,7 +392,7 @@ export async function GET(req: NextRequest) {
     const nowWall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(nowParam)
       ? new Date(`${nowParam}:00Z`).getTime() : end.getTime() + 1;
     const summary = await computeTimeUseSummary(userId, start, end, nowWall, crossActivities,
-      sp.get('sleep') !== '0', sp.get('work') !== '0');
+      sp.get('sleep') !== '0', sp.get('work') !== '0', sp.get('mode') === 'sum' ? 'sum' : 'split');
     return NextResponse.json({ summary });
   }
 
@@ -407,7 +407,8 @@ export async function GET(req: NextRequest) {
     if (!name) return NextResponse.json({ error: 'name is required' }, { status: 400 });
     const category = sp.get('category');
     const out = await computeTimeUseRecords(userId, start, end, nowWall, crossActivities,
-      sp.get('sleep') !== '0', sp.get('work') !== '0', { name, ...(category != null ? { category } : {}) });
+      sp.get('sleep') !== '0', sp.get('work') !== '0', { name, ...(category != null ? { category } : {}) },
+      sp.get('mode') === 'sum' ? 'sum' : 'split');
     return NextResponse.json(out);
   }
 
@@ -424,7 +425,7 @@ export async function GET(req: NextRequest) {
     const nowWall = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(nowParam)
       ? new Date(`${nowParam}:00Z`).getTime() : end.getTime() + 86_400_000;
     const trend = await computeTimeUseTrend(userId, grain, start, end, nowWall, crossActivities,
-      sp.get('sleep') !== '0', sp.get('work') !== '0');
+      sp.get('sleep') !== '0', sp.get('work') !== '0', sp.get('mode') === 'sum' ? 'sum' : 'split');
     return NextResponse.json(trend);
   }
 

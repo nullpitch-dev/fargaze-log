@@ -54,9 +54,15 @@ interface Summary {
   workSeconds: number;
   days: number;
   records?: number;
+  /** (5 Dec) Split | Sum, and the categories' total (more than recorded in Sum) */
+  mode?: Mode;
+  sumSeconds?: number;
   categories: Category[];
   colourSeconds?: ColourSeconds;
 }
+/** (5 Dec, Hyoje) Split: overlaps shared, adds up to the clock. Sum: each record's whole length. */
+type Mode = 'split' | 'sum';
+const MODES: [Mode, string][] = [['split', 'Split'], ['sum', 'Sum']];
 
 /** How much of the recorded time the list shows (29 Nov): the top lines up to that share. */
 type Share = 80 | 90 | 100;
@@ -146,6 +152,10 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
   });
 
   if (!data.totalSeconds) return <p className="text-xs text-stone-400 dark:text-zinc-500">This period hasn’t started yet.</p>;
+  // Sum (5 Dec): the bar and the % are shares of the summed time, so they agree; no Unrecorded.
+  const isSum = data.mode === 'sum';
+  const whole = isSum ? (data.sumSeconds ?? 0) : data.totalSeconds;   // what the bar is a share of
+  const listTotal = data.sumSeconds ?? data.recordedSeconds;          // what the list's % is of
 
   const flat = listBy === 'activity' ? flatItems(data.categories) : [];
   // Activity colours as the Trend gives them (4 Dec): ranked as if 수면 and 일상 업무 were on.
@@ -158,7 +168,7 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
     ...(listBy === 'activity'
       ? flat.map(f => ({ key: f.name, seconds: f.seconds, color: actColors[f.name] }))
       : data.categories.map(c => ({ key: c.category, seconds: c.seconds, color: colors[c.category] }))),
-    ...(unrecorded > 0 ? [{ key: 'Unrecorded', seconds: unrecorded, color: grey }] : []),
+    ...(!isSum && unrecorded > 0 ? [{ key: 'Unrecorded', seconds: unrecorded, color: grey }] : []),
   ];
   const hovered = segs.find(s => s.key === hover);
 
@@ -168,7 +178,7 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
   const hiddenGroups = groupSeconds.length - shownGroups;
   const lines = listBy === 'activity'
     ? flat.slice(0, shownGroups).map(f => (
-        <Row key={f.name} label={f.name} seconds={f.seconds} recorded={data.recordedSeconds}
+        <Row key={f.name} label={f.name} seconds={f.seconds} recorded={listTotal}
           days={data.days} frac={f.seconds / flatMax} color={actColors[f.name]} isDark={isDark}
           onClick={onPick && (() => onPick({ name: f.name, label: f.name }))} />
       ))
@@ -176,11 +186,11 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
     const isOpen = open.has(c.category);
     return [
       <Row key={c.category} label={`${isOpen ? '▾' : '▸'} ${c.category}`} seconds={c.seconds}
-        recorded={data.recordedSeconds} days={data.days} frac={c.seconds / max}
+        recorded={listTotal} days={data.days} frac={c.seconds / max}
         color={colors[c.category]} isDark={isDark} onClick={() => toggle(c.category)} />,
       ...(isOpen ? c.items.map(i => (
         <Row key={`${c.category}/${i.name}`} label={i.name} seconds={i.seconds}
-          recorded={data.recordedSeconds} days={data.days} frac={i.seconds / max}
+          recorded={listTotal} days={data.days} frac={i.seconds / max}
           color={neutral} isDark={isDark} indent
           onClick={onPick && (() => onPick({ category: c.category, name: i.name, label: `${c.category} › ${i.name}` }))} />
       )) : []),
@@ -193,15 +203,17 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div className="flex flex-col">
           <span className="text-2xl font-medium text-stone-800 dark:text-zinc-100 leading-none tabular-nums">
-            {formatDuration(data.recordedSeconds)}
+            {formatDuration(isSum ? listTotal : data.recordedSeconds)}
           </span>
           <span className="text-xs text-stone-400 dark:text-zinc-500 mt-0.5">
-            recorded of {formatDuration(data.totalSeconds)}{outText(data, names)} · {pctText(data.recordedSeconds, data.totalSeconds)}
+            {isSum
+              ? <>summed, overlaps in each · {formatDuration(data.recordedSeconds)} recorded of {formatDuration(data.totalSeconds)}{outText(data, names)}</>
+              : <>recorded of {formatDuration(data.totalSeconds)}{outText(data, names)} · {pctText(data.recordedSeconds, data.totalSeconds)}</>}
           </span>
         </div>
         <div className="flex flex-col items-start @[34rem]:items-end">
           <span className="text-sm font-medium text-stone-700 dark:text-zinc-200 tabular-nums">
-            {data.days > 0 ? formatDuration(data.recordedSeconds / data.days) : '–'} / day
+            {data.days > 0 ? formatDuration((isSum ? listTotal : data.recordedSeconds) / data.days) : '–'} / day
           </span>
           <span className="text-[11px] text-stone-400 dark:text-zinc-500">
             {data.from === data.to ? data.from : `${data.from} → ${data.to}`}
@@ -214,13 +226,14 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
         <div className="flex h-4 w-full rounded overflow-hidden">
           {segs.map(s => (
             <div key={s.key} className="h-full" onMouseEnter={() => setHover(s.key)} onClick={() => setHover(s.key)}
-              style={{ width: `${(s.seconds / data.totalSeconds) * 100}%`, background: s.color,
+              style={{ width: `${whole > 0 ? (s.seconds / whole) * 100 : 0}%`, background: s.color,
                 opacity: hover && hover !== s.key ? 0.45 : 1 }} />
           ))}
         </div>
         <div className="h-4 text-[11px] text-stone-500 dark:text-zinc-400 tabular-nums">
           {hovered
-            ? `${hovered.key} · ${formatDuration(hovered.seconds)} · ${pctText(hovered.seconds, data.totalSeconds)} of the period`
+            ? `${hovered.key} · ${formatDuration(hovered.seconds)} · ${pctText(hovered.seconds, whole)} of the ${isSum ? 'sum' : 'period'}`
+            : isSum ? 'Each record’s whole length: time done side by side counts in each'
             : `Unrecorded ${formatDuration(unrecorded)} · ${pctText(unrecorded, data.totalSeconds)}`}
         </div>
       </div>
@@ -230,7 +243,7 @@ function TimeUseSummaryView({ data, isDark, listBy, onPick }: { data: Summary; i
         <div className="flex flex-col gap-1 min-w-0">
           <div className="flex items-center gap-2 pb-0.5">
             <div className="shrink-0 whitespace-nowrap">
-              <Title>Recorded time</Title>
+              <Title>{isSum ? 'Summed time' : 'Recorded time'}</Title>
             </div>
             <Segmented<Share> value={shareShown} onChange={setShareShown} options={SHARES} compact />
             <span className="flex-1" />
@@ -255,6 +268,8 @@ interface RecordRow {
   id: string; title: string; place: string;
   start: { date: string; hour: string }; end: { date: string; hour: string };
   seconds: number; counted: number;
+  /** (5 Dec) its Split share — shown in Sum when less */
+  split?: number;
 }
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -269,8 +284,8 @@ const timesText = (r: RecordRow) => {
   return e && e !== r.start.hour ? `${s}–${e}` : s;
 };
 
-function RecordsModal({ line, filter, withSleep, withWork, onClose }: {
-  line: Line; filter: GlobalFilter; withSleep: boolean; withWork: boolean; onClose: () => void;
+function RecordsModal({ line, filter, withSleep, withWork, mode, onClose }: {
+  line: Line; filter: GlobalFilter; withSleep: boolean; withWork: boolean; mode: Mode; onClose: () => void;
 }) {
   const [data, setData] = useState<{ rows: RecordRow[]; counted: number; more: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -280,11 +295,12 @@ function RecordsModal({ line, filter, withSleep, withWork, onClose }: {
     if (line.category != null) extra.category = line.category;
     if (!withSleep) extra.sleep = '0';
     if (!withWork) extra.work = '0';
+    if (mode === 'sum') extra.mode = 'sum';
     fetch(`/api/insights/stats?${buildParams(extra, filter)}`)
       .then(r => r.json())
       .then(d => { if (d.error) setError(d.error); else setData(d); })
       .catch(() => setError('Failed to load'));
-  }, [line, filter, withSleep, withWork]);
+  }, [line, filter, withSleep, withWork, mode]);
   const open = (id: string) => {
     fetch(`/api/calendar/record?id=${encodeURIComponent(id)}`)
       .then(r => r.json()).then(d => { if (!d.error) setPane(d); else setError(d.error); })
@@ -312,15 +328,19 @@ function RecordsModal({ line, filter, withSleep, withWork, onClose }: {
                   </span>
                   <span className="shrink-0 flex flex-col items-end font-mono">
                     <span className="text-[11px] text-stone-700 dark:text-zinc-200">{formatDuration(r.counted)}</span>
-                    {Math.abs(r.seconds - r.counted) >= 60 && (
-                      <span className="text-[10px] text-stone-400 dark:text-zinc-500">of {formatDuration(r.seconds)}</span>
-                    )}
+                    {mode === 'sum'
+                      ? r.split != null && r.counted - r.split >= 60 && (
+                          <span className="text-[10px] text-stone-400 dark:text-zinc-500">{formatDuration(r.split)} in Split</span>)
+                      : Math.abs(r.seconds - r.counted) >= 60 && (
+                          <span className="text-[10px] text-stone-400 dark:text-zinc-500">of {formatDuration(r.seconds)}</span>)}
                   </span>
                 </button>
               ))}
             </div>
             <p className="text-[10px] text-stone-400 dark:text-zinc-500">
-              Counted = what the record gave this line in the period: less than its length when it ran past the period or overlapped other records.
+              {mode === 'sum'
+                ? 'Sum: each record’s whole length in the period, even where it ran alongside others; “in Split” = its share when overlaps are split.'
+                : 'Counted = what the record gave this line in the period: less than its length when it ran past the period or overlapped other records.'}
             </p>
           </div>
         )}
@@ -331,11 +351,11 @@ function RecordsModal({ line, filter, withSleep, withWork, onClose }: {
 
 // The two switches are remembered on this device.
 const KEEP = 'fg-time-use-view';
-function kept(): { listBy: ListBy; sleep: boolean; work: boolean } {
+function kept(): { listBy: ListBy; sleep: boolean; work: boolean; mode: Mode } {
   try {
     const v = JSON.parse(localStorage.getItem(KEEP) ?? '{}');
-    return { listBy: v.listBy === 'activity' ? 'activity' : 'category', sleep: v.sleep !== false, work: v.work !== false };
-  } catch { return { listBy: 'category', sleep: true, work: true }; }
+    return { listBy: v.listBy === 'activity' ? 'activity' : 'category', sleep: v.sleep !== false, work: v.work !== false, mode: v.mode === 'sum' ? 'sum' : 'split' };
+  } catch { return { listBy: 'category', sleep: true, work: true, mode: 'split' }; }
 }
 
 export function TimeUseWidget({ globalFilter }: WidgetProps) {
@@ -344,12 +364,13 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
   const [listBy, setListBy] = useState<ListBy>('category');
   const [withSleep, setWithSleep] = useState(true);
   const [withWork, setWithWork] = useState(true);
+  const [mode, setMode] = useState<Mode>('split');
   const [ready, setReady] = useState(false);
-  useEffect(() => { const k = kept(); setListBy(k.listBy); setWithSleep(k.sleep); setWithWork(k.work); setReady(true); }, []);
+  useEffect(() => { const k = kept(); setListBy(k.listBy); setWithSleep(k.sleep); setWithWork(k.work); setMode(k.mode); setReady(true); }, []);
   useEffect(() => {
     if (!ready) return;
-    try { localStorage.setItem(KEEP, JSON.stringify({ listBy, sleep: withSleep, work: withWork })); } catch { /* private mode */ }
-  }, [listBy, withSleep, withWork, ready]);
+    try { localStorage.setItem(KEEP, JSON.stringify({ listBy, sleep: withSleep, work: withWork, mode })); } catch { /* private mode */ }
+  }, [listBy, withSleep, withWork, mode, ready]);
   const [data, setData] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -370,7 +391,7 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
     if (!ready || viewMode !== 'summary') return;
     setLoading(true);
     setError(null);
-    fetch(`/api/insights/stats?${buildParams({ metric: 'timeUse.summary', now: nowLocal(), ...(!withSleep && { sleep: '0' }), ...(!withWork && { work: '0' }) }, globalFilter)}`)
+    fetch(`/api/insights/stats?${buildParams({ metric: 'timeUse.summary', now: nowLocal(), ...(!withSleep && { sleep: '0' }), ...(!withWork && { work: '0' }), ...(mode === 'sum' && { mode: 'sum' }) }, globalFilter)}`)
       .then(r => r.json())
       .then(d => {
         if (d.error) { setError(d.error); setLoading(false); return; }
@@ -378,7 +399,7 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
         setLoading(false);
       })
       .catch(() => { setError('Failed to load'); setLoading(false); });
-  }, [globalFilter, withSleep, withWork, ready, viewMode]);
+  }, [globalFilter, withSleep, withWork, mode, ready, viewMode]);
 
   useEffect(() => {
     if (!ready || viewMode !== 'trend') return;
@@ -386,7 +407,7 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
     setError(null);
     const params = buildParams({
       metric: 'timeUse.trend', grain, buckets: String(count), now: nowLocal(),
-      ...(!withSleep && { sleep: '0' }), ...(!withWork && { work: '0' }),
+      ...(!withSleep && { sleep: '0' }), ...(!withWork && { work: '0' }), ...(mode === 'sum' && { mode: 'sum' }),
     }, globalFilter);
     fetch(`/api/insights/stats?${params}`)
       .then(r => r.json())
@@ -396,7 +417,7 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
         setLoading(false);
       })
       .catch(() => { setError('Failed to load'); setLoading(false); });
-  }, [globalFilter, withSleep, withWork, ready, viewMode, grain, count]);
+  }, [globalFilter, withSleep, withWork, mode, ready, viewMode, grain, count]);
 
   return (
     <WidgetCard title="Time Use" floor={1} loading={loading} error={error}
@@ -404,8 +425,11 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
       {(viewMode === 'summary' ? data : true) && (
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 flex-wrap -mt-1">
-            <Segmented<ListBy> value={listBy} onChange={setListBy}
-              options={[['category', 'Category'], ['activity', 'Activity']]} />
+            <div className="flex items-center gap-2 flex-wrap">
+              <Segmented<ListBy> value={listBy} onChange={setListBy}
+                options={[['category', 'Category'], ['activity', 'Activity']]} />
+              <Segmented<Mode> value={mode} onChange={setMode} options={MODES} />
+            </div>
             <div className="flex items-center gap-3">
               {([[names.sleep.name, withSleep, setWithSleep], [names.routineWork, withWork, setWithWork]] as const).map(([label, on, set]) => (
                 <label key={label} className="flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-300 cursor-pointer select-none">
@@ -449,7 +473,7 @@ export function TimeUseWidget({ globalFilter }: WidgetProps) {
         </ModalShell>
       )}
       {picked && (
-        <RecordsModal line={picked.line} filter={picked.filter} withSleep={withSleep} withWork={withWork}
+        <RecordsModal line={picked.line} filter={picked.filter} withSleep={withSleep} withWork={withWork} mode={mode}
           onClose={() => setPicked(null)} />
       )}
     </WidgetCard>
