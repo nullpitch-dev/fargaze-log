@@ -33,9 +33,6 @@ export interface Names {
   /** Activities hidden on the Calendar and left out of Time Use until the user saves their
    *  own list on /admin/calendar-settings (Hidden activities) */
   hiddenByDefault: string[];
-  /** (5 Dec) Activities done side by side with another (공부 봐주기, 병행 식사 …): in Time Use's
-   *  Split, a nest with one of them splits evenly instead of the inner one taking it all */
-  parallelActivities: string[];
   /** The form's unit for a meal's whole amount when its foods have none (servings) */
   servingUnit: string;
 
@@ -103,7 +100,6 @@ export const DEFAULT_NAMES: Names = {
   periodSuffix: '(기간)',
   defaultCross: '평시',
   hiddenByDefault: ['정식 운동', '약식 운동'],
-  parallelActivities: [],
   servingUnit: '인분',
   quietWork: '평일 업무',
   quietDrink: '음료',
@@ -197,8 +193,6 @@ export const ROLES: RoleDef[] = [
   { key: 'routineWork', group: 'Calendar & Time Use', label: 'Routine work label', usedBy: 'Time Use (time when only work runs)', source: 'free' },
   { key: 'hiddenByDefault', group: 'Calendar & Time Use', label: 'Starting hidden activities', usedBy: 'the Calendar, Time Use', source: 'activity',
     note: 'Only used until Hidden activities is saved in Calendar settings.' },
-  { key: 'parallelActivities', group: 'Calendar & Time Use', label: 'Parallel activities', usedBy: 'Time Use (Split: a nest with one of them splits evenly)', source: 'activity',
-    note: 'Things done side by side with something else, e.g. helping with homework while working. Empty = none.' },
   { key: 'home', group: 'Places', label: 'Home', usedBy: 'Journeys, the return-type rule', source: 'place' },
   { key: 'noPlaceWords', group: 'Places', label: '“No place” words', usedBy: 'Google Calendar (no location)', source: 'free' },
   { key: 'relationship', group: 'Fixed values', label: 'Relationship', usedBy: 'worked out from People; Diet, Drinking, Interactions, Time Use', source: 'ref:activity.relationship',

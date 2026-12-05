@@ -29,6 +29,7 @@ import type { FormOptions } from '@/lib/records/formOptions';
 import { Choice, Field, IngredientsNote, ItemList, NoteBox, NumberBox, PickText, Row, Section, Select, TagInput, Text, ToggleChips, OnePills, addBtn, inputCls } from './fields';
 import { PeopleEditor } from './PeopleEditor';
 import { RepeatField, ScopeDialog, describe, sameSchedule, scheduleOf, type Schedule } from './RepeatPicker';
+import { OverlapBlock, checkOverlaps, questionsKey, type OverlapChoice, type OverlapInfo } from './OverlapBlock';
 import { ChangeTable, type Line, type Plain } from './ChangeTable';
 import { relationshipOf } from '@/lib/records/relationship';
 import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
@@ -305,6 +306,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const [repeatNote, setRepeatNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [scopeAsk, setScopeAsk] = useState<null | 'save' | 'delete'>(null);
   const [saveError, setSaveError] = useState<{ text: string; problems?: string[]; conflict?: boolean } | null>(null);
+  // Overlaps (5 Dec, §15.17): the questions for this span, and the answers for records in (b).
+  const [overlapInfo, setOverlapInfo] = useState<OverlapInfo | null>(null);
+  const [overlapOthers, setOverlapOthers] = useState<Record<string, OverlapChoice>>({});
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
   const [resultError, setResultError] = useState('');
@@ -445,7 +449,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const offlineReady = checkOffline && !current && offlineProblems.length === 0;
   // Edit (25 Nov): a record made to repeat can be saved with nothing else changed.
   const repeatOnly = mode === 'edit' && !!repeat && !fromRule && !changed && !!form && !result;
-  const canSave = (dirty && !saving && (current ? current.problems.length === 0 : offlineReady)) || (repeatOnly && !saving);
+  // (5 Dec, §15.17) Only an answer for another record in Overlaps changed: saved on its own.
+  const othersOnly = mode === 'edit' && !changed && !!form && !result
+    && !!overlapInfo?.during.some(d => overlapOthers[d.id] && overlapOthers[d.id] !== d.stored);
+  const canSave = (dirty && !saving && (current ? current.problems.length === 0 : offlineReady)) || ((repeatOnly || othersOnly) && !saving);
 
   // Unsaved changes: ask before leaving (closing the tab, or a link in the app) — not when
   // leaving because it was just saved: with no signal the move to Home is a full page load,
@@ -637,9 +644,39 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     });
   }
 
+  /** (§15.17) On Save: the questions again — if others appeared while the form was open, show
+   *  them first (null = stop). Then the form's own choice: as shown, '' when nothing ran. */
+  async function withOverlap(fm: RecordForm): Promise<RecordForm | null> {
+    if (planning || !fm.start.hour) return fm;
+    let info = overlapInfo;
+    try {
+      const fresh = await checkOverlaps(fm, id);
+      if (questionsKey(fresh) !== questionsKey(overlapInfo)) {
+        setOverlapInfo(fresh);
+        if (fresh.atStart.top.length || fresh.during.length) {
+          setSaveError({ text: 'Overlaps changed while the form was open: check them in Time, then save again.' });
+          return null;
+        }
+      }
+      info = fresh;
+    } catch { /* no signal: decided later by the usual rule */ return fm; }
+    if (!info?.applies || !info.atStart.top.length) return { ...fm, overlap: '' };
+    const own = fm.overlap === 'interrupt' || fm.overlap === 'share' ? fm.overlap : info.atStart.inferred ?? 'interrupt';
+    return { ...fm, overlap: own };
+  }
+  /** (§15.17) After a save: the answers for records that started during this one. */
+  async function saveOtherOverlaps() {
+    const set = (overlapInfo?.during ?? []).filter(d => overlapOthers[d.id] && overlapOthers[d.id] !== d.stored)
+      .map(d => ({ id: d.id, overlap: overlapOthers[d.id] }));
+    if (!set.length) return;
+    await fetch('/api/entry/overlaps', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ set }) }).catch(() => {});
+  }
+
   async function save(override?: RecordForm, plain = false) {
-    const fm = override ?? form;
-    if (!rec || !fm || (!override && !canSave) || saving) return;
+    const fm0 = override ?? form;
+    if (!rec || !fm0 || (!override && !canSave) || saving) return;
+    const fm = await withOverlap(fm0);
+    if (!fm) return;
     // Repeats (24 Nov): a repeating plan asks which ones; a new entry or a plan made to repeat
     // saves its repeat too.
     if (!plain && mode === 'plan' && rule) {
@@ -692,6 +729,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         const b = await r.json().catch(() => ({}));
         if (!r.ok) { setSaveError({ text: b.error ?? `HTTP ${r.status}`, problems: b.problems, conflict: r.status === 409 }); return; }
         if (mode === 'new') dropOutbox(id);   // reopened from the outbox and saved with a signal
+        if (b.kind === 'record') await saveOtherOverlaps();
         const saved = new URLSearchParams({ saved: b.kind, id: b.id ?? id });
         if (mode === 'plan') saved.set('from', 'plan');
         leaveTo(backTo() ?? `/entry?${saved}`);
@@ -719,6 +757,13 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
       }
     };
     try {
+      if (othersOnly && !makeRepeat) {
+        await saveOtherOverlaps();
+        markDone();
+        setResult({ kind: 'saved', noSheet: true, changeId: '', tab: '', findRow: '', moveTo: null, lines: [], changes: [], sheetDone: true, undone: null, repeatOnly: true, overlapsOnly: true } as any);
+        window.scrollTo({ top: 0 });
+        return;
+      }
       if (makeRepeat && !changed) {
         // Nothing else changed: the repeat alone.
         await addRepeat();
@@ -734,6 +779,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
       if (!r.ok) { setSaveError({ text: b.error ?? `HTTP ${r.status}`, problems: b.problems, conflict: r.status === 409 }); return; }
       // Back to Coming up (17 Nov): the record is a plan now, so Today shows it there.
       if (b.toPlan) { leaveTo(backTo() ?? `/entry?${new URLSearchParams({ saved: 'plan', id: b.planId, from: 'moved' })}`); return; }
+      await saveOtherOverlaps();
       if (makeRepeat) await addRepeat();
       markDone();
       setResult({ kind: 'saved', noSheet: !!b.noSheet, changeId: b.changeId, tab: b.tab, findRow: b.findRow, moveTo: b.moveTo, lines: b.lines, changes: b.changes ?? [], sheetDone: !!b.noSheet, undone: null });
@@ -813,7 +859,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             {result.undone ? (result.kind === 'saved' ? 'Edit undone' : 'Delete undone') : result.kind === 'saved' ? 'Saved' : 'Deleted'}
           </h1>
           <p className="text-sm text-stone-600 dark:text-zinc-300 mt-1">
-            {u ? 'The record is back as it was.' : (result as any).repeatOnly ? 'The record is unchanged.' : result.kind === 'saved' ? 'The record is saved.' : 'The record is in the trash.'}
+            {u ? 'The record is back as it was.' : (result as any).overlapsOnly ? 'The record is unchanged; the other records’ overlaps are saved.' : (result as any).repeatOnly ? 'The record is unchanged.' : result.kind === 'saved' ? 'The record is saved.' : 'The record is in the trash.'}
           </p>
           {repeatNote && (
             <p className={`text-sm mt-1 ${repeatNote.bad ? 'text-red-600 dark:text-red-400' : 'text-stone-600 dark:text-zinc-300'}`}>↻ {repeatNote.text}</p>
@@ -1263,6 +1309,12 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                   <span className="text-xs text-stone-400 dark:text-zinc-500">From a repeat: change or stop it from one of its plans.</span>
                 </div>
               : <RepeatField value={repeat} onChange={setRepeat} date={f.start.date} disabled={saving} />)}
+            {/* Overlaps (5 Dec, §15.17): what ran at its start, and what started during it. */}
+            {!planning && (
+              <OverlapBlock form={f} selfId={id} value={f.overlap ?? ''} onChange={v => set('overlap', v)}
+                others={overlapOthers} onOthers={setOverlapOthers} info={overlapInfo} onInfo={setOverlapInfo} disabled={saving}
+                onEndAt={p => set('end', p)} />
+            )}
             {/* Google Calendar (§15.9, Hyoje 26 Nov): sent to the chosen calendar — Family for now. */}
             <CalendarTick value={f.calendar ?? ''} onChange={v => set('calendar', v)} disabled={saving} />
             <p className="text-xs text-stone-400 dark:text-zinc-500">{planning

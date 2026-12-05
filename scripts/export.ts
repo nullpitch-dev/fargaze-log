@@ -39,6 +39,9 @@ import { loadValidLevel2, loadBowelVocabulary, useCellSeparators } from '../src/
 import { loadMasterChecks, prepareSheet, type MasterCheck } from '../src/lib/migration/checkRecords';
 import { getSheetData } from '../src/lib/migration/sheet';
 import Log from '../src/models/Log';
+import CalendarSettings from '../src/models/CalendarSettings';
+import { loadNames } from '../src/lib/names/names-db';
+import { overlapStarts } from '../src/lib/entry/overlaps';
 import {
   recordRow, displayed, compareRecords, yearOf, isYearTab, roundTripDiffs, ROW_FORMAT, FIRST_ROW, type Cell,
 } from '../src/lib/export/rows';
@@ -176,7 +179,11 @@ async function main() {
   const total = years.reduce((n, y) => n + byYear.get(y)!.length, 0);
   say(`✅ ${total} records in ${years.length} years (${years[0]}–${years[years.length - 1]})`);
   report('Records with no start year (left out)', noYear.map(d => `${d._id} ${d.activity?.name ?? ''}`));
-  const built = new Map(years.map(y => [y, byYear.get(y)!.map(recordRow)]));
+  // Overlaps (5 Dec, §15.17): every record's start against the layers, over the whole history.
+  const names = await loadNames(USER_ID);
+  const cal = await CalendarSettings.findOne({ userId: USER_ID }, { hiddenNames: 1 }).lean() as any;
+  const starts = overlapStarts([...years.flatMap(y => byYear.get(y)!)], names, new Set(cal?.hiddenNames ?? names.hiddenByDefault));
+  const built = new Map(years.map(y => [y, byYear.get(y)!.map(d => recordRow(d, starts.get(String(d._id))))]));
 
   let trouble = 0;
   const check = (y: number, shown: string[][]) => {

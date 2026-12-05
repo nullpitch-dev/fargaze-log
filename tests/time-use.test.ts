@@ -32,23 +32,58 @@ test('recorded time is never counted twice', () => {
   assert.equal(r.recordedSeconds, 3 * 3600);
 });
 
-// ── 5 Dec: parallel activities and Split | Sum ───────────────────────────────
-const withParallel = { ...DEFAULT_NAMES, parallelActivities: ['공부 봐주기', '병행 식사'] };
-const prec = (name: string, from: number, to: number) => toRecord({
-  activity: { category: 'X', name, crossActivity: '평시' },
-  start: { datetime: new Date(from), timezoneOffset: 0 }, end: { datetime: new Date(to), timezoneOffset: 0 },
-}, withParallel)!;
+// ── 5 Dec: overlaps as layers (§15.17) and Split | Sum ──────────────────────
+const orec = (name: string, from: number, to: number, overlap?: 'interrupt' | 'share') => {
+  const r = rec(name, from, to);
+  return overlap ? { ...r, overlap } : r;
+};
 
-test('a parallel activity nested in another splits evenly (5 Dec)', () => {
-  // 개발 10–14 with 병행 식사 12–13 inside: 30 / 30 in that hour, not 60 to the meal
-  const r = computeTimeUse([prec('개발', day(10), day(14)), prec('병행 식사', day(12), day(13))], day(0), day(24));
-  assert.deepEqual(minutes(r), { '개발': 210, '병행 식사': 30 });
-  // a parallel OUTER record splits too
-  const o = computeTimeUse([prec('공부 봐주기', day(18), day(20)), prec('설거지', day(18, 30), day(19))], day(0), day(24));
-  assert.deepEqual(minutes(o), { '공부 봐주기': 105, '설거지': 15 });
-  // not parallel: the inner one still takes it all (29 Nov)
-  const n = computeTimeUse([prec('개발', day(10), day(12)), prec('대변', day(10, 30), day(10, 45))], day(0), day(24));
-  assert.deepEqual(minutes(n), { '개발': 105, '대변': 15 });
+test('layers: interrupt pauses what runs; share joins the top layer (5 Dec)', () => {
+  // 개발 08:00–09:00; 아침 준비 08:10–08:40 interrupts; 공부 봐주기 08:20–08:40 shares with it
+  const r = computeTimeUse([
+    orec('개발', day(8), day(9)),
+    orec('아침 준비', day(8, 10), day(8, 40), 'interrupt'),
+    orec('공부 봐주기', day(8, 20), day(8, 40), 'share'),
+  ], day(0), day(24));
+  assert.deepEqual(minutes(r), { '개발': 30, '아침 준비': 20, '공부 봐주기': 10 });
+  // 공부 봐주기 interrupts instead: 아침 준비 pauses too
+  const i = computeTimeUse([
+    orec('개발', day(8), day(9)),
+    orec('아침 준비', day(8, 10), day(8, 40), 'interrupt'),
+    orec('공부 봐주기', day(8, 20), day(8, 40), 'interrupt'),
+  ], day(0), day(24));
+  assert.deepEqual(minutes(i), { '개발': 30, '아침 준비': 10, '공부 봐주기': 20 });
+  // 아침 준비 shares with 개발, then 공부 봐주기 shares: three ways
+  const s3 = computeTimeUse([
+    orec('개발', day(8), day(9)),
+    orec('아침 준비', day(8, 10), day(8, 40), 'share'),
+    orec('공부 봐주기', day(8, 20), day(8, 40), 'share'),
+  ], day(0), day(24));
+  assert.deepEqual(minutes(s3), { '개발': 10 + 5 + 7 + 20, '아침 준비': 5 + 7, '공부 봐주기': 7 });
+});
+
+test('layers: stored choices override the shape (5 Dec)', () => {
+  // 공부 봐주기 3 h holding 개발 2 h 50 m, chosen as SHARE → split, not all to 개발
+  const share = computeTimeUse([orec('공부 봐주기', day(14), day(17)), orec('개발', day(14, 5), day(16, 55), 'share')], day(0), day(24));
+  assert.deepEqual(minutes(share), { '공부 봐주기': 95, '개발': 85 });
+  // 대변 inside 공부 봐주기, no choice → inferred interrupt
+  const poo = computeTimeUse([orec('공부 봐주기', day(18), day(20)), orec('대변', day(18, 30), day(18, 45))], day(0), day(24));
+  assert.deepEqual(minutes(poo), { '공부 봐주기': 105, '대변': 15 });
+  // a partial overlap chosen as INTERRUPT: the later one takes the overlap
+  const part = computeTimeUse([orec('저녁 준비', day(18), day(19)), orec('공부 봐주기', day(18, 30), day(19, 15), 'interrupt')], day(0), day(24));
+  assert.deepEqual(minutes(part), { '저녁 준비': 30, '공부 봐주기': 45 });
+});
+
+test('layers: a paused record takes the time again when the layer above ends (5 Dec)', () => {
+  const r = computeTimeUse([orec('개발', day(10), day(12)), orec('통화', day(10, 30), day(11), 'interrupt')], day(0), day(24));
+  assert.deepEqual(minutes(r), { '개발': 90, '통화': 30 });
+});
+
+test('layers: a record that began before the period keeps its layer (5 Dec)', () => {
+  // 개발 from 23:00 the day before; 대변 interrupts at 00:10 → only 대변 counts then
+  const prevDay = (h: number, m = 0) => Date.UTC(2026, 10, 1, h, m);
+  const r = computeTimeUse([orec('개발', prevDay(23), day(1)), orec('대변', day(0, 10), day(0, 20), 'interrupt')], day(0), day(24));
+  assert.deepEqual(minutes(r), { '개발': 50, '대변': 10 });
 });
 
 test('Sum: each record its whole length, overlaps counted in each (5 Dec)', () => {

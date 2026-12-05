@@ -6,6 +6,9 @@
 //   CJ  record id     (so a later re-import can match rows to records)
 //   CK  planned end   (the sheet has no column for it; '2026-11-16 12:00', zone added when it
 //                      differs from the start zone)
+//   CL  overlap       (5 Dec, §15.17) how it met what ran at its start: 'interrupt' / 'share',
+//                      '… (inferred)' when not chosen; empty when nothing ran
+//   CM  overlap with  the top layer it met, e.g. '개발' or '아침 준비 • 공부 봐주기'
 // E, CG, CH (Google Calendar sync) stay empty: the sync from the sheet stops at cutover.
 //
 // The cells come from sheetCells() (#70) with the export file's separators (13 Nov): ' • '
@@ -19,13 +22,15 @@
 import { sheetCells, colLetter, EXPORT_SEPS } from '../records/sheetCells';
 import { weekdayOf } from '../migration/transform';
 
-/** Columns A–CK. */
-export const EXPORT_WIDTH = 89;
+/** Columns A–CM. */
+export const EXPORT_WIDTH = 91;
 export const COL_ID = 87;          // CJ
 export const COL_PLANNED_END = 88; // CK
+export const COL_OVERLAP = 89;     // CL (5 Dec)
+export const COL_OVERLAP_WITH = 90; // CM
 export const FIRST_ROW = 4;
 /** Bump when the row layout changes: every tab is then rewritten on the next run. */
-export const ROW_FORMAT = 3; // 3: • and ‖ separators (13 Nov)
+export const ROW_FORMAT = 4; // 3: • and ‖ separators (13 Nov); 4: CL / CM overlaps (5 Dec)
 
 // Columns written as numbers (when the whole cell is one plain number), so sums work in the
 // sheet. Everything else, times included ('9:30'), is written as text exactly as stored.
@@ -68,8 +73,9 @@ export function plannedEndText(doc: any): string {
   return `${p.year}-${pad(p.month)}-${pad(p.day)}${p.hour ? ` ${p.hour}` : ''}${zone}`;
 }
 
-/** The record as a row A–CK, ready for the Sheets API (valueInputOption RAW). */
-export function recordRow(doc: any): Cell[] {
+/** The record as a row A–CM, ready for the Sheets API (valueInputOption RAW). `overlap`: how
+ *  it met the layers at its start (overlapStarts), if it met any. */
+export function recordRow(doc: any, overlap?: { choice: string; stored: boolean; with: string[] }): Cell[] {
   const row: Cell[] = new Array(EXPORT_WIDTH).fill('');
   for (const c of sheetCells(doc, EXPORT_SEPS)) row[c.i] = c.value;
   row[11] = weekdayOf(doc?.start?.year, doc?.start?.month, doc?.start?.day) ?? '';
@@ -79,6 +85,10 @@ export function recordRow(doc: any): Cell[] {
   row[25] = durationText(doc?.duration?.totalSeconds);
   row[COL_ID] = doc?._id != null ? String(doc._id) : '';
   row[COL_PLANNED_END] = plannedEndText(doc);
+  if (overlap) {
+    row[COL_OVERLAP] = overlap.stored ? overlap.choice : `${overlap.choice} (inferred)`;
+    row[COL_OVERLAP_WITH] = overlap.with.join(' • ');
+  }
   for (const i of NUMERIC) {
     const v = row[i];
     if (typeof v === 'string' && PLAIN_NUMBER.test(v.trim())) row[i] = Number(v.trim());

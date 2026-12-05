@@ -7,6 +7,8 @@ export interface ILog extends Document {
   allDay?: boolean;
   /** Ended, required details still to come (29 Nov). */
   needsDetails?: boolean;
+  /** (5 Dec, §15.17) 'interrupt' | 'share' — how it met what ran at its start; null = inferred */
+  overlap?: 'interrupt' | 'share' | null;
   sync?: {
     status?: string;
     eventId?: string;
@@ -165,6 +167,7 @@ const LogSchema = new Schema<ILog>({
   // Ended, but required details are still to come (29 Nov; entry/drafts.ts allowUnfinished):
   // Today keeps it in In progress until a save with everything clears it.
   needsDetails: Boolean,
+  overlap: { type: String, default: undefined },   // §15.17
   sync: {
     status: String,
     eventId: String,

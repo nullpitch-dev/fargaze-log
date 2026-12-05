@@ -36,7 +36,7 @@ async function call<T>(step: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 const CHUNK = 2000;
-const LAST_COL = colLetter(EXPORT_WIDTH - 1); // CK
+const LAST_COL = colLetter(EXPORT_WIDTH - 1); // CM (5 Dec; was CK)
 
 export async function sheetsClient(): Promise<sheets_v4.Sheets> {
   const auth = new google.auth.GoogleAuth({
@@ -89,7 +89,7 @@ export async function writeYearTab(api: sheets_v4.Sheets, fileId: string, year: 
   const q = `'${tab.title}'`;
   const need = FIRST_ROW - 1 + Math.max(rows.length, 1);
 
-  // Room first: enough rows and columns A–CK.
+  // Room first: enough rows and columns A–CM.
   const grow: sheets_v4.Schema$Request[] = [];
   if (tab.rows < need) grow.push({ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: need - tab.rows } });
   if (tab.cols < EXPORT_WIDTH) grow.push({ appendDimension: { sheetId: tab.sheetId, dimension: 'COLUMNS', length: EXPORT_WIDTH - tab.cols } });
@@ -118,7 +118,7 @@ export async function writeYearTab(api: sheets_v4.Sheets, fileId: string, year: 
       valueInputOption: 'RAW',
       data: [
         { range: `${q}!CJ1`, values: [[`Exported ${stamp}`]] },
-        { range: `${q}!CJ3:CK3`, values: [['Record id', 'Planned end']] },
+        { range: `${q}!CJ3:CM3`, values: [['Record id', 'Planned end', 'Overlap', 'Overlap with']] },
       ],
     },
   }));
@@ -133,7 +133,7 @@ export async function writeYearTab(api: sheets_v4.Sheets, fileId: string, year: 
   }
 }
 
-/** One year tab as displayed, from row 4, columns A–CK (to prove the round trip on test). */
+/** One year tab as displayed, from row 4, columns A–CM (to prove the round trip on test). */
 export async function readYearTab(api: sheets_v4.Sheets, fileId: string, year: number): Promise<string[][]> {
   const res = await call(`${year}: reading back`, () => api.spreadsheets.values.get({ spreadsheetId: fileId, range: `'${year}'!A${FIRST_ROW}:${LAST_COL}` }));
   return (res.data.values ?? []) as string[][];

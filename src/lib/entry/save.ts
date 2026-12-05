@@ -16,6 +16,7 @@
 // The checks are the edit feature's: master lists, ingredients, the same record twice;
 // plus the activity's required field groups (groups.ts).
 
+import { defaultOverlap } from './overlaps';
 import mongoose from 'mongoose';
 import Log from '../../models/Log';
 import LogTrash from '../../models/LogTrash';
@@ -234,7 +235,9 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
   if (c.problems.length) return fail(422, 'Not saved: adjust it first.', c.problems);
   try {
     const made = await happen(userId, p, c.doc, 'confirmed', undefined, recordId);
-    return { ok: true as const, recordId: String(made) };
+    // §15.17: a one-tap start interrupts what was running; the phone's toast offers Share.
+    const interrupted = await defaultOverlap(userId, String(made));
+    return { ok: true as const, recordId: String(made), interrupted };
   } catch (e: any) {
     if (e?.conflict) return fail(409, CHANGED);
     throw e;

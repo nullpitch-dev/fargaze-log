@@ -12,6 +12,7 @@
 		"plans": "tsx scripts/upload-plans.ts",
 		"export": "tsx scripts/export.ts",
 		"gcal": "tsx scripts/gcal.ts",
+		"overlaps": "tsx --tsconfig tsconfig.json scripts/overlaps.ts",
 		"test": "MONGODB_URI=${MONGODB_URI:-mongodb://test.invalid} tsx --tsconfig tsconfig.json --test tests/*.test.ts"
   },
   "dependencies": {

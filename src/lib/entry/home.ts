@@ -19,6 +19,7 @@ import { refresh } from './repeats';
 import { listPresets } from './presets';
 import { listStamps } from './stamps';
 import { addDays, dayHere, instantOf, localNow } from './time';
+import { standingOf, type Standing } from './overlaps';
 
 import { loadNames } from '@/lib/names/names-db';
 const COMING_DAYS = 7;
@@ -108,6 +109,9 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     const it = item(r, { needsDetails: true });
     if (day < today && !(day === yesterday && r.activity?.name === SLEEP)) ongoing.push(it); else inProgress.push(it);
   }
+  // §15.17 (5 Dec): paused under an interruption, or sharing the time with others.
+  const standing = await standingOf(userId, [...inProgress, ...ongoing].map(x => x.id), now).catch(() => ({} as Record<string, Standing>));
+  for (const x of [...inProgress, ...ongoing]) if (standing[x.id]) x.standing = standing[x.id];
   // Newest first in every list (Hyoje, 9 Nov): the older, the lower.
   inProgress.sort((a, b) => key(b.start).localeCompare(key(a.start)));
   ongoing.sort((a, b) => key(b.start).localeCompare(key(a.start)));

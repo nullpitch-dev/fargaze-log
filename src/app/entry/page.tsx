@@ -27,11 +27,13 @@ import { newEntryId } from '@/lib/entry/forms';
 interface Point { date: string; hour: string; timezone: string }
 interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
   /** changed on the phone, not sent yet (offline slice 3) */ local?: boolean;
-  /** pressed with a signal, being sent now (22 Nov) */ sending?: boolean }
+  /** pressed with a signal, being sent now (22 Nov) */ sending?: boolean;
+  /** (5 Dec, §15.17) paused under an interruption, or sharing the time */
+  standing?: { state: 'paused'; by: string; at: Point } | { state: 'shared'; with: string[] } }
 interface Preset { id: string; name: string; order: number; time: { kind: 'open' | 'moment' | 'length'; minutes: number | null } }
 interface Stamp { id: string; note: string; start: Point; end: Point; updatedAt: string; /** saved on the phone, not sent yet (offline) */ local?: boolean }
 interface Home { today: string; stamps: Stamp[]; comingUp: Item[]; inProgress: Item[]; done: Item[]; ongoing: Item[]; recent: Item[]; presets: Preset[] }
-interface Toast { text: string; undo?: () => Promise<string | null> }
+interface Toast { text: string; undo?: () => Promise<string | null>; /** the button's word (default Undo) and what it says after */ action?: string; doneText?: string }
 
 const btn = 'px-3 py-1.5 rounded text-sm border disabled:opacity-40 disabled:cursor-not-allowed';
 const primary = `${btn} border-stone-800 bg-stone-800 text-white hover:bg-stone-700 dark:border-zinc-200 dark:bg-zinc-200 dark:text-zinc-900 dark:hover:bg-white`;
@@ -43,6 +45,8 @@ const planTag = 'shrink-0 self-center text-[10px] px-1.5 py-0.5 rounded bg-stone
 const card = 'bg-white dark:bg-zinc-900 border-[1.5px] sm:border border-stone-400 dark:border-zinc-500 rounded-lg';   // outer line only (1.5 px on a phone, 1 px on a computer, 13 Nov); rows keep their thin lines
 /** Changed or saved on the phone, not sent yet (offline): a badge that stands out (Hyoje, 12 Nov). */
 /** Pressed with a signal, still on its way (22 Nov): quiet, it lands in a moment. */
+/** (5 Dec, §15.17) paused under an interruption / sharing the time: a quiet tag. */
+const standingTag = 'mr-1.5 inline-block align-[1px] rounded px-1 py-px text-[10px] bg-stone-100 text-stone-500 dark:bg-zinc-800 dark:text-zinc-400';
 const sendingTag = 'ml-1.5 inline-block align-[1px] text-[10px] text-stone-400 dark:text-zinc-500';
 const onPhone = 'ml-1.5 inline-block align-[1px] rounded px-1 py-px text-[10px] font-semibold uppercase tracking-wide bg-amber-200 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200';
 
@@ -386,6 +390,15 @@ function EntryHome() {
         else setToast({ text: why });
         load(); return 'failed';
       }
+      // A one-tap start interrupts what was running (5 Dec, §15.17): Share instead, within the toast.
+      if (Array.isArray(b.interrupted) && b.interrupted.length && b.recordId) {
+        const rid = String(b.recordId);
+        setToast({
+          text: `${name(it)} — interrupting ${b.interrupted.map((w: any) => w.name).join(' + ')}`,
+          action: 'Share instead', doneText: `${name(it)} shares the time`,
+          undo: async () => { const x = await call('/api/entry/overlaps', 'PUT', { set: [{ id: rid, overlap: 'share' }] }); return x.ok ? null : x.b.error ?? 'Failed'; },
+        });
+      }
       // Ended, but details are still to come (29 Nov): it stays in In progress to be filled in.
       if (b.needsDetails) setToast({ text: `${label} — ${name(it)} needs details: tap it to fill them in` });
       // The new Home first, then the stand-in goes — unless that Home was the saved copy.
@@ -526,12 +539,13 @@ function EntryHome() {
   const endPlanned = (it: Item) => end(it, { date: it.plannedEnd!.date, hour: it.plannedEnd!.hour, timezone: it.plannedEnd!.timezone || it.start.timezone }, 'Ended', { text: `${it.activity} ended as planned` });
   const endNow = (it: Item) => end(it, nowPoint(), 'Ended', { text: `${it.activity} ended` });
   /** No duration: ends at its own start (a thing done in a moment, recorded afterwards). */
+  const endWhenPaused = (it: Item) => { if (it.standing?.state === 'paused') end(it, it.standing.at, 'Ended', { text: `${it.activity} ended at ${it.standing.at.hour}, when ${it.standing.by} began` }); };
   const endAtStart = (it: Item) => end(it, { date: it.start.date, hour: it.start.hour, timezone: it.start.timezone }, 'Ended', { text: `${it.activity} ended at its start` });
 
   async function undoToast() {
     if (!toast?.undo) return;
     const err = await toast.undo();
-    setToast(err ? { text: err } : { text: 'Undone' });
+    setToast(err ? { text: err } : { text: toast.doneText ?? 'Undone' });
     await load();
   }
 
@@ -617,7 +631,9 @@ function EntryHome() {
 
   // A long press on End now: Ended as planned, for when you only remember afterwards;
   // Ended at start (13 Nov) for a moment's activity recorded afterwards (no duration).
-  const endMenu = (it: Item) => press(() => setMenu({ title: name(it), actions: [
+  const endMenu = (it: Item) => press(() => setMenu({ title: it.standing?.state === 'shared' ? `${name(it)} — sharing the time with ${it.standing.with.join(', ')}` : name(it), actions: [
+    // (5 Dec, §15.17) paused under an interruption and not going back to it
+    ...(it.standing?.state === 'paused' && it.standing.at.hour ? [{ label: `End when paused (${it.standing.at.hour})`, hint: `Paused by ${it.standing.by}: ends it then`, run: () => endWhenPaused(it) }] : []),
     ...(it.plannedEnd && (it.plannedEnd.hour || it.plannedEnd.date) ? [{ label: `Ended as planned (${it.plannedEnd.hour || dayLabel(it.plannedEnd.date, today)})`, hint: 'Ends it at its planned end', run: () => endPlanned(it) }] : []),
     ...(it.start.hour ? [{ label: `Ended at start (${it.start.hour})`, hint: 'No duration: ends at its start time', run: () => endAtStart(it) }] : []),
     { label: 'End now', run: () => endNow(it) },
@@ -639,7 +655,7 @@ function EntryHome() {
           : href
           ? <Link href={href} prefetch={false} {...copyMenu(it, plan)} className="block text-sm text-stone-800 dark:text-zinc-100 hover:underline truncate select-none">{name(it)}</Link>
           : <span className="block text-sm text-stone-800 dark:text-zinc-100 truncate">{name(it)}</span>}
-        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}</span>
+        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : `Sharing the time with ${it.standing.with.join(', ')}`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}</span>
       </div>
       {right}
     </li>
@@ -824,7 +840,7 @@ function EntryHome() {
       {toast && (
         <div role="status" className="fixed bottom-4 inset-x-4 z-50 mx-auto max-w-md rounded-lg bg-stone-800 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-3 text-sm flex items-center gap-3 shadow-lg">
           <span className="flex-1 min-w-0">{toast.text}</span>
-          {toast.undo && <button onClick={undoToast} className="font-semibold underline">Undo</button>}
+          {toast.undo && <button onClick={undoToast} className="font-semibold underline whitespace-nowrap">{toast.action ?? 'Undo'}</button>}
           <button onClick={() => setToast(null)} aria-label="Close" className="opacity-70">×</button>
         </div>
       )}

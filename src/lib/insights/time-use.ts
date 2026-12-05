@@ -19,17 +19,15 @@
 //     With 일상 업무 off, the time when only 평일 업무 / 휴일 근무 run is taken
 //     out the same way (what you did during work still counts).
 //   • Recorded = time covered by at least one record (overlaps not counted twice).
-//   • Overlaps split evenly, moment by moment: 저녁 준비 18:00–19:00 with
-//     공부 봐주기 18:30–19:15 → 45 min and 30 min.
-//   • But a record lying wholly INSIDE another one (Hyoje, 29 Nov) takes that time in
-//     full, and the outer one gets none of it — the 일상 업무 way: 대변 during
-//     fargaze-log 개발 → 대변 keeps all its minutes, 개발 loses them. Judged on the
-//     records' whole real times (not the piece in the period); two records with the
-//     same times are not inside each other and split. Nested deeper, the innermost
-//     wins; what is left over among the inner ones splits evenly as before.
-//   • Except for PARALLEL activities (Hyoje, 5 Dec; Names › Parallel activities, e.g. 공부 봐주기,
-//     병행 식사): when either record of a nested pair is one, they split evenly as any overlap —
-//     things done side by side, not an interruption.
+//   • Overlaps as LAYERS (Hyoje, 5 Dec; Design §15.17; src/lib/entry/layers.ts): a record that
+//     starts while others run either interrupts them (a new layer on top; they pause) or
+//     shares with them (it joins the top layer). At each moment the top layer's records take
+//     the time, split evenly: 저녁 준비 18:00–19:00 shared by 공부 봐주기 18:30–19:15 → 45 min
+//     and 30 min; 대변 interrupting 개발 → 대변 keeps all its minutes, 개발 pauses. The choice
+//     is stored on the later record (log.overlap); with none (older records) it is read by the
+//     29 Nov rule: wholly inside a running record → interrupt, otherwise share. The layers
+//     follow the records' whole real times, not the pieces in the period. (Replaces the 29 Nov
+//     "innermost wins" rule and the short-lived Parallel activities setting of 5 Dec.)
 //   • Split | Sum (Hyoje, 5 Dec). Split (above) shares each moment, so it adds up to the clock.
 //     Sum gives every record its whole length in the period, overlaps counted in each (이동
 //     10–12 with 독서 10:30–11:30 → 이동 2h, 독서 1h): it can add up to more than the clock.
@@ -46,6 +44,7 @@
 //     different zones only overlap when they really did. The current period
 //     stops at the viewer's "now" (sent by the page as local wall clock).
 
+import { Layers, holdsSpan, isOverlap, layerEvents, type Overlap, type Span } from '@/lib/entry/layers';
 import Log from '@/models/Log';
 import CalendarSettings from '@/models/CalendarSettings';
 import { placeOf } from '@/lib/calendar/quietRows';
@@ -88,8 +87,8 @@ export interface TimeUseRecord {
   line: string;
   background: boolean;
   sleep: boolean;
-  /** (5 Dec) one of the parallel activities: a nest with it splits evenly */
-  parallel?: boolean;
+  /** (5 Dec, §15.17) the stored overlap choice; null = inferred */
+  overlap?: Overlap | null;
   /** naive wall clock, ms (datetime as stored) */
   startWall: number;
   endWall: number;
@@ -103,13 +102,13 @@ export interface TimeUseRecord {
 /** Real start / end (ms): wall clock − offset. */
 const realSpan = (r: TimeUseRecord) => ({ s: r.startWall - r.startOffset * 3_600_000, e: r.endWall - r.endOffset * 3_600_000 });
 
-/** `outer` holds `inner` wholly, and they are not the same span. A parallel activity on
- *  either side (5 Dec) holds nothing and is held by nothing: the pair splits evenly. */
+/** `outer` holds `inner` wholly, and they are not the same span (the 29 Nov rule, now the
+ *  inferred overlap choice — layers.ts). */
 export function holds(outer: TimeUseRecord, inner: TimeUseRecord): boolean {
-  if (outer.parallel || inner.parallel) return false;
-  const o = realSpan(outer), i = realSpan(inner);
-  return o.s <= i.s && o.e >= i.e && (o.s < i.s || o.e > i.e);
+  return holdsSpan(realSpan(outer), realSpan(inner));
 }
+/** The record as a layer span (real time). */
+const spanOf = (r: TimeUseRecord): Span => ({ ...realSpan(r), overlap: r.overlap ?? null, background: r.background });
 
 // ── Labels and exclusions ───────────────────────────────────────────────────
 
@@ -148,7 +147,7 @@ export function toRecord(doc: any, names: Names): TimeUseRecord | null {
     name,
     line: names.backgroundWork.includes(name) ? names.routineWork : name,
     background: names.backgroundWork.includes(name),
-    parallel: (names.parallelActivities ?? []).includes(name),
+    overlap: isOverlap(doc.overlap) ? doc.overlap : null,
     // as before 2 Dec: the sleep NAME, as an activity or as a category
     sleep: name === names.sleep.name || String(doc.activity?.category ?? '').trim() === names.sleep.name,
     startWall, endWall,
@@ -188,10 +187,16 @@ export function computeTimeUse(
     if (e > s) pieces.push({ r, s, e });
   });
 
-  // Sweep: at every boundary the set of running records changes.
-  const events: { t: number; r: number; d: 1 | -1 }[] = [];
+  // Sweep: at every boundary the set of running records changes. Two kinds of event: a
+  // piece starting / ending (what is counted in this period) and a record starting / ending
+  // on its whole real span (the layers, §15.17 — a record that began before the period still
+  // stands in its layer).
+  const spans = records.map(spanOf);
+  const layers = new Layers(spans);
+  const events: { t: number; r: number; d: 1 | -1; layer?: true }[] = [];
   for (const p of pieces) { events.push({ t: p.s, r: p.r, d: 1 }, { t: p.e, r: p.r, d: -1 }); }
-  events.sort((a, b) => a.t - b.t || a.d - b.d);
+  for (const ev of layerEvents(spans)) events.push({ t: ev.t, r: ev.i, d: ev.d, layer: true });
+  events.sort((a, b) => a.t - b.t || a.d - b.d || a.r - b.r);
 
   const share = new Map<string, Map<string, number>>();   // category → name → ms (Split)
   const sumShare = new Map<string, Map<string, number>>(); // the same for Sum (5 Dec)
@@ -220,15 +225,23 @@ export function computeTimeUse(
   const used = new Set<number>();
   let prev = events.length ? events[0].t : 0;
 
+  const step = (ev: { r: number; d: 1 | -1; layer?: true }) => {
+    if (ev.layer) { if (ev.d === 1) layers.start(ev.r); else layers.end(ev.r); return; }
+    const n = (running.get(ev.r) ?? 0) + ev.d;
+    if (n > 0) running.set(ev.r, n); else running.delete(ev.r);
+  };
   for (const ev of events) {
     const len = ev.t - prev;
     if (len > 0 && running.size) {
       const active = [...running.keys()];
+      // Who takes the time (§15.17): the top layer's records that are counted now; with no
+      // layer, background work (→ 일상 업무); else whatever runs.
+      const front = active.filter(i => !records[i].background);
+      const top = layers.takers(new Set(front));
+      const takers = top.length ? top : front.length ? front : active;
       {
-        const front0 = active.filter(i => !records[i].background);
-        const inner0 = front0.filter(i => !front0.some(j => j !== i && holds(records[i], records[j])));
         giveSum(active, len);
-        const takers0 = inner0.length ? inner0 : front0.length ? front0 : active;
+        const takers0 = takers;
         for (const i of takers0) {
           const l = lineOf(records[i]), each = len / takers0.length / 1000;
           colourCat[l.category] = (colourCat[l.category] ?? 0) + each;
@@ -239,23 +252,17 @@ export function computeTimeUse(
       if (!withSleep && active.some(i => records[i].sleep)) {
         slept += len;
         prev = ev.t;
-        const n0 = (running.get(ev.r) ?? 0) + ev.d;
-        if (n0 > 0) running.set(ev.r, n0); else running.delete(ev.r);
+        step(ev);
         continue;
       }
-      const front = active.filter(i => !records[i].background);
       // 일상 업무 off: only work running → taken out of the period.
       if (!withWork && !front.length) {
         worked += len;
         prev = ev.t;
-        const n1 = (running.get(ev.r) ?? 0) + ev.d;
-        if (n1 > 0) running.set(ev.r, n1); else running.delete(ev.r);
+        step(ev);
         continue;
       }
       covered += len;
-      // A record holding another running one gives way to it (29 Nov).
-      const inner = front.filter(i => !front.some(j => j !== i && holds(records[i], records[j])));
-      const takers = inner.length ? inner : front.length ? front : active;
       const each = len / takers.length;
       for (const i of takers) {
         const rec = records[i];
@@ -265,8 +272,7 @@ export function computeTimeUse(
       }
     }
     prev = ev.t;
-    const n = (running.get(ev.r) ?? 0) + ev.d;
-    if (n > 0) running.set(ev.r, n); else running.delete(ev.r);
+    step(ev);
   }
 
   const categories: TimeUseCategory[] = [...(mode === 'sum' ? sumShare : share).entries()].map(([category, m]) => {
@@ -312,8 +318,8 @@ async function loadRecords(
     'activity.title': 1, 'location.activity': 1,
     'start.datetime': 1, 'start.timezoneOffset': 1, 'end.datetime': 1, 'end.timezoneOffset': 1,
     'start.year': 1, 'start.month': 1, 'start.day': 1, 'start.hour': 1,
-    'end.year': 1, 'end.month': 1, 'end.day': 1, 'end.hour': 1,
-  }).lean();
+    'end.year': 1, 'end.month': 1, 'end.day': 1, 'end.hour': 1, overlap: 1,
+  }).sort({ 'start.datetime': 1, _id: 1 }).lean();   // saved order breaks start-time ties (§15.17)
 
   // Hidden activities (/admin → Calendar settings). No saved settings → the
   // Calendar's own default (names.hiddenByDefault).

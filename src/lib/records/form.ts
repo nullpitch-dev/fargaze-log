@@ -15,6 +15,7 @@ import type { Names } from '@/lib/names/names';
 import { tidyPlace } from '../places/details';
 import { relationshipOf } from './relationship';
 import { computeTotalSeconds, weekdayOf } from '../migration/transform';
+import { isOverlap } from '../entry/layers';
 import { CALENDARS, DEFAULT_CALENDAR } from '../gcal/calendars';
 
 // ── Shape ────────────────────────────────────────────────────────────────────
@@ -53,6 +54,9 @@ export interface RecordForm {
   /** Google Calendar sync (§15.9, 26 Nov): the calendar key ('family') or '' = not sent.
    *  Optional: forms saved before it (presets, repeats) leave the record's setting as it is. */
   calendar?: string;
+  /** (5 Dec, §15.17) how this record met what was running at its start: 'interrupt' |
+   *  'share', '' = not chosen (inferred). Optional: a form without it keeps the record's. */
+  overlap?: string;
 }
 
 /** What buildRecord needs from the master lists. */
@@ -114,6 +118,7 @@ export function fromRecord(doc: any): RecordForm {
     travel: { city: s(doc?.travel?.city), theme: s(doc?.travel?.theme) },
     notes: s(doc?.notes),
     calendar: s(doc?.sync?.export).toUpperCase() === 'Y' ? (s(doc?.sync?.calendar) || DEFAULT_CALENDAR) : '',
+    overlap: isOverlap(doc?.overlap) ? doc.overlap : '',
   };
 }
 
@@ -373,6 +378,8 @@ export function buildRecord(form: RecordForm, base: any | null, ctx: FormContext
     userId: base?.userId,
     allDay,
     sync: syncOf(f?.calendar, base?.sync, problems),
+    // (5 Dec, §15.17) absent → the record's own; '' → none (inferred)
+    overlap: f?.overlap === undefined ? (isOverlap(base?.overlap) ? base.overlap : null) : isOverlap(f.overlap) ? f.overlap : null,
     activity: {
       category, name: str(name), title: str(f?.activity?.title), additionalInfo: str(f?.activity?.additionalInfo),
       // Relationship follows People, like the sheet's formula in G (5 Nov); not typed.
@@ -476,6 +483,11 @@ function syncOf(calendar: unknown, base: any, problems: string[]) {
   if (!key) return { ...was, export: null, calendar: null };
   if (!CALENDARS.some(c => c.key === key)) { problems.push(`Google Calendar '${key}' is not a calendar the app knows`); return was; }
   return { ...was, export: 'Y', calendar: key };
+}
+
+/** Whether the overlap choice changed (§15.17; an edit with only that is still a change). */
+export function overlapChanged(base: any, doc: any): boolean {
+  return (isOverlap(base?.overlap) ? base.overlap : null) !== (isOverlap(doc?.overlap) ? doc.overlap : null);
 }
 
 /** Whether the calendar tick changed (an edit with only that is still a change). */
