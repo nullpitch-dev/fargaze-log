@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RecordForm } from '@/lib/records/form';
 import { fetchWithin } from '@/lib/offline/outbox';
+import { isOverlap } from '@/lib/entry/layers';
 
 export type OverlapChoice = 'interrupt' | 'share' | 'background';
 interface Who { id: string; name: string; title: string }
@@ -36,6 +37,13 @@ export async function checkOverlaps(form: RecordForm, selfId?: string): Promise<
   const b = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(b.error ?? `HTTP ${r.status}`);
   return b as OverlapInfo;
+}
+
+/** The choice in effect: the one made, any of the three; else the suggestion; else interrupt.
+ *  Used by the block and by the form's Save (5 Dec: Save had known only two, so "background"
+ *  was saved as the suggestion). */
+export function ownChoice(value: unknown, inferred: OverlapChoice | null | undefined): OverlapChoice {
+  return isOverlap(value) ? value : inferred ?? 'interrupt';
 }
 
 const label = (w: Who[]) => w.map(x => x.title ? `${x.name} (${x.title})` : x.name).join(' + ');
@@ -96,7 +104,7 @@ export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, 
   if (offline) return <p className="text-xs text-stone-400 dark:text-zinc-500">Overlaps: no signal — checked once saved (the usual rule until you change it).</p>;
   if (!info?.applies || (!info.atStart.top.length && !info.during.length)) return null;
 
-  const own = (value === 'interrupt' || value === 'share' || value === 'background') ? value : info.atStart.inferred ?? 'interrupt';
+  const own = ownChoice(value, info.atStart.inferred);
   // Still going and interrupted by one that started during it (this record on top then).
   const pausedBy = !form.end.hour && !form.end.date
     ? info.during.find(d => (others[d.id] ?? d.stored ?? d.inferred) === 'interrupt' && d.top.some(w => w.id === selfId)) : undefined;

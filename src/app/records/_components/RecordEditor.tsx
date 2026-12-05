@@ -29,7 +29,7 @@ import type { FormOptions } from '@/lib/records/formOptions';
 import { Choice, Field, IngredientsNote, ItemList, NoteBox, NumberBox, PickText, Row, Section, Select, TagInput, Text, ToggleChips, OnePills, addBtn, inputCls } from './fields';
 import { PeopleEditor } from './PeopleEditor';
 import { RepeatField, ScopeDialog, describe, sameSchedule, scheduleOf, type Schedule } from './RepeatPicker';
-import { OverlapBlock, checkOverlaps, questionsKey, type OverlapChoice, type OverlapInfo } from './OverlapBlock';
+import { OverlapBlock, checkOverlaps, ownChoice, questionsKey, type OverlapChoice, type OverlapInfo } from './OverlapBlock';
 import { ChangeTable, type Line, type Plain } from './ChangeTable';
 import { relationshipOf } from '@/lib/records/relationship';
 import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
@@ -661,7 +661,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
       info = fresh;
     } catch { /* no signal: decided later by the usual rule */ return fm; }
     if (!info?.applies || !info.atStart.top.length) return { ...fm, overlap: '' };
-    const own = fm.overlap === 'interrupt' || fm.overlap === 'share' ? fm.overlap : info.atStart.inferred ?? 'interrupt';
+    const own = ownChoice(fm.overlap, info.atStart.inferred);   // any of the three (5 Dec fix)
     return { ...fm, overlap: own };
   }
   /** (§15.17) After a save: the answers for records that started during this one. */

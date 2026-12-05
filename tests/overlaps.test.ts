@@ -170,3 +170,12 @@ test('background: Today shows it, the export says it (5 Dec)', async () => {
   const c = await checkOverlaps('u', doc('', '통화', [9], [9, 10]));
   assert.deepEqual(c.atStart.top, []);
 });
+
+test('the form saves the choice made, any of the three (5 Dec fix)', async () => {
+  const { ownChoice } = await import('@/app/records/_components/OverlapBlock');
+  assert.equal(ownChoice('background', 'interrupt'), 'background');
+  assert.equal(ownChoice('share', 'interrupt'), 'share');
+  assert.equal(ownChoice('interrupt', 'share'), 'interrupt');
+  assert.equal(ownChoice('', 'share'), 'share');         // not chosen: the suggestion
+  assert.equal(ownChoice(undefined, null), 'interrupt');
+});
