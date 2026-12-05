@@ -131,7 +131,7 @@ function DetailRow({ label, value, extra }: { label: string; value?: string | nu
   );
 }
 
-/** Beside the Place (Hyoje, 22 Nov): "Map" when the place has a point (Google Maps at it),
+/** Beside the Place (Hyoje, 22 Nov) and Someone else's place (5 Dec): "Map" when the place has a point (Google Maps at it),
  *  "+" when not (Place points with the name filled in). 집 / 회사 … resolve at the record's
  *  start; "A - B" uses A's point. Nothing while loading or without a signal. */
 function PlacePoint({ name, at }: { name: string; at: number }) {
@@ -283,7 +283,9 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
               <DetailRow label="Place" value={entry.location.activity}
                 extra={entry.location.activity ? <PlacePoint name={entry.location.activity} at={startMs(entry.start)} /> : null} />
               <DetailRow label="Online" value={entry.location.online} />
-              <DetailRow label="Someone else’s place" value={entry.location.other} />
+              {/* (5 Dec, Hyoje) the same Map / + as Place */}
+              <DetailRow label="Someone else’s place" value={entry.location.other}
+                extra={entry.location.other ? <PlacePoint name={entry.location.other} at={startMs(entry.start)} /> : null} />
             </DetailSection>
           )}
 
