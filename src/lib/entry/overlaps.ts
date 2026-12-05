@@ -135,7 +135,7 @@ export async function checkOverlaps(userId: string, doc: any, selfId?: string, n
 }
 
 /** Every record's start against the layers, over a whole list (the export, the script): id →
- *  the choice in effect ('interrupt' | 'share'), whether it was stored, and the names of the top
+ *  the choice in effect ('interrupt' | 'share' | 'background'), whether it was stored, and the names of the top
  *  layer it met. Records that met nothing, or stand in no layer, are not in the map. */
 export function overlapStarts(docs: any[], names: Names, hidden: Set<string>):
   Map<string, { choice: Overlap; stored: boolean; with: string[] }> {
@@ -202,7 +202,9 @@ export async function defaultOverlap(userId: string, recordId: string, now = Dat
 export type Standing =
   /** a layer above it: `by` paused it at its start — `at` is that start ("End when paused") */
   | { state: 'paused'; by: string; at: { date: string; hour: string; timezone: string } }
-  | { state: 'shared'; with: string[] };
+  | { state: 'shared'; with: string[] }
+  /** (5 Dec) running in the background: takes no time while `behind` runs */
+  | { state: 'background'; behind: string[] };
 
 /** Today's In progress: how each open record stands now (none = takes the time alone). */
 export async function standingOf(userId: string, ids: string[], now = Date.now()): Promise<Record<string, Standing>> {
@@ -213,6 +215,7 @@ export async function standingOf(userId: string, ids: string[], now = Date.now()
   const out: Record<string, any> = {};
   recs.forEach((r, i) => {
     if (!ids.includes(r.id)) return;
+    if (L.bg.has(i)) { out[r.id] = { state: 'background', behind: L.top().map(j => recs[j].name) }; return; }
     const k = L.layerOf(i);
     if (k < 0) return;
     if (k < L.stack.length - 1) {

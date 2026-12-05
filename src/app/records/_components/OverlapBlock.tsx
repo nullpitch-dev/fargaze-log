@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { RecordForm } from '@/lib/records/form';
 import { fetchWithin } from '@/lib/offline/outbox';
 
-export type OverlapChoice = 'interrupt' | 'share';
+export type OverlapChoice = 'interrupt' | 'share' | 'background';
 interface Who { id: string; name: string; title: string }
 export interface OverlapInfo {
   applies: boolean;
@@ -45,7 +45,7 @@ function Pair({ value, suggested, options, onChange, disabled }: {
   onChange: (v: OverlapChoice) => void; disabled?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-1">
+    <div className="grid grid-cols-3 gap-1">
       {options.map(([v, text]) => {
         const on = v === value;
         return (
@@ -96,7 +96,7 @@ export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, 
   if (offline) return <p className="text-xs text-stone-400 dark:text-zinc-500">Overlaps: no signal — checked once saved (the usual rule until you change it).</p>;
   if (!info?.applies || (!info.atStart.top.length && !info.during.length)) return null;
 
-  const own = (value === 'interrupt' || value === 'share') ? value : info.atStart.inferred ?? 'interrupt';
+  const own = (value === 'interrupt' || value === 'share' || value === 'background') ? value : info.atStart.inferred ?? 'interrupt';
   // Still going and interrupted by one that started during it (this record on top then).
   const pausedBy = !form.end.hour && !form.end.date
     ? info.during.find(d => (others[d.id] ?? d.stored ?? d.inferred) === 'interrupt' && d.top.some(w => w.id === selfId)) : undefined;
@@ -109,7 +109,7 @@ export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, 
             At {form.start.hour} <b className="font-medium">{label(info.atStart.top)}</b> {info.atStart.top.length > 1 ? 'were' : 'was'} running:
           </span>
           <Pair value={own} suggested={!value} disabled={disabled} onChange={onChange}
-            options={[['interrupt', 'Interrupt it (it pauses)'], ['share', 'Share the time']]} />
+            options={[['interrupt', 'Interrupt it'], ['share', 'Share the time'], ['background', 'In the background']]} />
         </div>
       )}
       {info.during.map(d => {
@@ -121,7 +121,7 @@ export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, 
             </span>
             <Pair value={v} suggested={!others[d.id] && !d.stored} disabled={disabled}
               onChange={x => onOthers({ ...others, [d.id]: x })}
-              options={[['interrupt', 'It interrupted'], ['share', 'It shared']]} />
+              options={[['interrupt', 'It interrupted'], ['share', 'It shared'], ['background', 'In the background']]} />
           </div>
         );
       })}
@@ -134,7 +134,7 @@ export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, 
       {info.during.some(d => others[d.id] && others[d.id] !== (d.stored ?? d.inferred)) && (
         <span className="text-[11px] text-stone-400 dark:text-zinc-500">Saving also changes {info.during.filter(d => others[d.id] && others[d.id] !== (d.stored ?? d.inferred)).map(d => d.name).join(', ')}.</span>
       )}
-      <span className="text-[11px] text-stone-400 dark:text-zinc-500">Time Use’s Split: an interruption takes the time and pauses what runs; shared time is split evenly. A lighter choice is the suggestion.</span>
+      <span className="text-[11px] text-stone-400 dark:text-zinc-500">Time Use’s Split: an interruption takes the time and pauses what runs; shared time is split evenly; one in the background takes no time while the other runs. A lighter choice is the suggestion.</span>
     </div>
   );
 }

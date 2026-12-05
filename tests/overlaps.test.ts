@@ -155,3 +155,18 @@ test('detail pane: a record\'s Split time and how it met others (5 Dec)', async 
   logs = [doc('k3', '개발', [8])];                    // still going: nothing to show
   assert.equal(await splitOf('u', 'k3'), null);
 });
+
+test('background: Today shows it, the export says it (5 Dec)', async () => {
+  const { standingOf, overlapStarts, checkOverlaps } = await import('@/lib/entry/overlaps');
+  const { DEFAULT_NAMES } = await import('@/lib/names/names');
+  logs = [doc('m1', 'Swim Gala', [8, 37]), doc('m2', '커피 음용', [8, 40], undefined, { overlap: 'background' })];
+  const s = await standingOf('u', ['m1', 'm2'], Date.UTC(2026, 11, 5, 8, 45));
+  assert.deepEqual(s.m2, { state: 'background', behind: ['Swim Gala'] });
+  assert.equal(s.m1, undefined);                      // the gala takes the time alone: no tag
+  const ended = [doc('n1', 'Swim Gala', [8, 37], [10, 33]), doc('n2', '커피 음용', [8, 40], [8, 55], { overlap: 'background' })];
+  assert.deepEqual(overlapStarts(ended, DEFAULT_NAMES, new Set()).get('n2'), { choice: 'background', stored: true, with: ['Swim Gala'] });
+  // a record starting while only coffee runs: nothing to ask (rule 3)
+  logs = [doc('p1', '커피 음용', [8, 40], [9, 30], { overlap: 'background' }), doc('p0', 'Swim Gala', [8, 37], [8, 50])];
+  const c = await checkOverlaps('u', doc('', '통화', [9], [9, 10]));
+  assert.deepEqual(c.atStart.top, []);
+});

@@ -7,8 +7,8 @@ export interface ILog extends Document {
   allDay?: boolean;
   /** Ended, required details still to come (29 Nov). */
   needsDetails?: boolean;
-  /** (5 Dec, §15.17) 'interrupt' | 'share' — how it met what ran at its start; null = inferred */
-  overlap?: 'interrupt' | 'share' | null;
+  /** (5 Dec, §15.17) 'interrupt' | 'share' | 'background' — how it met what ran at its start; null = inferred */
+  overlap?: 'interrupt' | 'share' | 'background' | null;
   sync?: {
     status?: string;
     eventId?: string;

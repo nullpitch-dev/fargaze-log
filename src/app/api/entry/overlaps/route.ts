@@ -1,6 +1,6 @@
 // GET /api/entry/overlaps?record=<id> → { split } (5 Dec): the detail pane's Split row — the record's
 // time in Time Use's Split against its length, and how it met what ran at its start.
-// PUT /api/entry/overlaps { set: [{ id, overlap: 'interrupt' | 'share' | '' }] } → { changed }
+// PUT /api/entry/overlaps { set: [{ id, overlap: 'interrupt' | 'share' | 'background' | '' }] } → { changed }
 // (Design §15.17, 5 Dec): the form's answers for records that started during the one saved, and
 // the "Share instead" toast after a one-tap start. '' puts a record back to the inferred choice.
 import { requireUser } from '@/lib/admin/guard';

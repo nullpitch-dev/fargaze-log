@@ -7,15 +7,20 @@
 // layer takes the time, split evenly among its records. A record that ends leaves its layer; a
 // layer left empty goes, and the one below takes the time again.
 //
+// A third choice (Hyoje, 5 Dec): IN THE BACKGROUND — it joins no layer and takes no time while a
+// layer runs (coffee during 윤희's swim gala); it takes the time only when no layer does (it
+// outlasts what it ran behind), before background work (평일 업무), which stays the deepest.
+// Nothing is asked of a record starting while only background records run. Never inferred.
+//
 // The choice is stored on the later record (`log.overlap`). A record with none — older records,
 // or ones settled offline — is read by the 29 Nov rule: wholly inside a running record →
 // interrupt, otherwise share.
 //
 // Background records (평일 업무 / 휴일 근무) are never in a layer: they lie under all of them.
 
-export type Overlap = 'interrupt' | 'share';
-export const OVERLAPS: readonly Overlap[] = ['interrupt', 'share'];
-export const isOverlap = (v: unknown): v is Overlap => v === 'interrupt' || v === 'share';
+export type Overlap = 'interrupt' | 'share' | 'background';
+export const OVERLAPS: readonly Overlap[] = ['interrupt', 'share', 'background'];
+export const isOverlap = (v: unknown): v is Overlap => v === 'interrupt' || v === 'share' || v === 'background';
 
 /** A record on real time (ms). */
 export interface Span {
@@ -39,6 +44,8 @@ export class Layers {
   pausedAt = new Map<number, number>();
   /** record → the record whose interruption paused it (its start = "End when paused") */
   pausedBy = new Map<number, number>();
+  /** records running in the background (5 Dec): in no layer; they take the time when none runs */
+  bg = new Set<number>();
   constructor(private readonly recs: Span[]) {}
 
   /** The choice record `i` makes against what runs now: its stored one, else inferred. */
@@ -54,6 +61,7 @@ export class Layers {
     const top = [...this.top()];   // a copy: a share adds `i` to the live layer
     if (!top.length) { this.stack.push([i]); return { top: [], choice: null }; }
     const choice = this.choiceOf(i);
+    if (choice === 'background') { this.bg.add(i); return { top, choice }; }
     if (choice === 'interrupt') {
       for (const j of top) { this.pausedAt.set(j, t); this.pausedBy.set(j, i); }
       this.stack.push([i]);
@@ -63,7 +71,7 @@ export class Layers {
 
   end(i: number): void {
     for (const l of this.stack) { const k = l.indexOf(i); if (k >= 0) l.splice(k, 1); }
-    this.pausedAt.delete(i); this.pausedBy.delete(i);
+    this.pausedAt.delete(i); this.pausedBy.delete(i); this.bg.delete(i);
     this.stack = this.stack.filter(l => l.length);
     for (const j of this.top()) { this.pausedAt.delete(j); this.pausedBy.delete(j); }   // takes the time again
   }
@@ -77,7 +85,7 @@ export class Layers {
       const t = this.stack[k].filter(i => active.has(i));
       if (t.length) return t;
     }
-    return [];
+    return [...this.bg].filter(i => active.has(i));   // no layer runs: the background ones
   }
 
   /** Layer of record `i` (0 = bottom), or -1. */

@@ -33,7 +33,7 @@ test('recorded time is never counted twice', () => {
 });
 
 // ── 5 Dec: overlaps as layers (§15.17) and Split | Sum ──────────────────────
-const orec = (name: string, from: number, to: number, overlap?: 'interrupt' | 'share') => {
+const orec = (name: string, from: number, to: number, overlap?: 'interrupt' | 'share' | 'background') => {
   const r = rec(name, from, to);
   return overlap ? { ...r, overlap } : r;
 };
@@ -84,6 +84,32 @@ test('layers: a record that began before the period keeps its layer (5 Dec)', ()
   const prevDay = (h: number, m = 0) => Date.UTC(2026, 10, 1, h, m);
   const r = computeTimeUse([orec('개발', prevDay(23), day(1)), orec('대변', day(0, 10), day(0, 20), 'interrupt')], day(0), day(24));
   assert.deepEqual(minutes(r), { '개발': 50, '대변': 10 });
+});
+
+test('background: takes no time while a layer runs (5 Dec, Hyoje)', () => {
+  // 윤희 Swim Gala 참관 08:37–10:33, 커피 음용 08:40–08:55 in the background
+  const gala = computeTimeUse([orec('Swim Gala', day(8, 37), day(10, 33)), orec('커피 음용', day(8, 40), day(8, 55), 'background')], day(0), day(24));
+  assert.deepEqual(minutes(gala), { 'Swim Gala': 116 });
+  // Sum still counts both in full
+  const sum = computeTimeUse([orec('Swim Gala', day(8, 37), day(10, 33)), orec('커피 음용', day(8, 40), day(8, 55), 'background')], day(0), day(24), true, true, undefined, { mode: 'sum' });
+  assert.deepEqual(minutes(sum), { 'Swim Gala': 116, '커피 음용': 15 });
+});
+
+test('background: outlasting what it ran behind, it takes the time (rule 1)', () => {
+  const r = computeTimeUse([orec('Swim Gala', day(8, 37), day(8, 50)), orec('커피 음용', day(8, 40), day(8, 55), 'background')], day(0), day(24));
+  assert.deepEqual(minutes(r), { 'Swim Gala': 13, '커피 음용': 5 });
+});
+
+test('background: before background work, which stays the deepest (rule 2)', () => {
+  const r = computeTimeUse([orec('평일 업무', day(9), day(17)), orec('회의', day(10), day(11)), orec('커피 음용', day(10, 30), day(11, 30), 'background')], day(0), day(24));
+  // 10:30–11:00 회의 runs: coffee takes none; 11:00–11:30 only coffee and work: coffee
+  assert.deepEqual(minutes(r), { '일상 업무': 390, '회의': 60, '커피 음용': 30 });
+});
+
+test('background: a record starting while only background runs is not asked, it takes the time (rule 3)', () => {
+  // 개발 runs; coffee in the background; 개발 ends; 통화 starts while only coffee runs → a new layer
+  const r = computeTimeUse([orec('개발', day(9), day(10)), orec('커피 음용', day(9, 30), day(10, 30), 'background'), orec('통화', day(10, 10), day(10, 20))], day(0), day(24));
+  assert.deepEqual(minutes(r), { '개발': 60, '커피 음용': 20, '통화': 10 });
 });
 
 test('Sum: each record its whole length, overlaps counted in each (5 Dec)', () => {

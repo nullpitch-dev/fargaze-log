@@ -6,7 +6,8 @@
 //   CJ  record id     (so a later re-import can match rows to records)
 //   CK  planned end   (the sheet has no column for it; '2026-11-16 12:00', zone added when it
 //                      differs from the start zone)
-//   CL  overlap       (5 Dec, §15.17) how it met what ran at its start: 'interrupt' / 'share',
+//   CL  overlap       (5 Dec, §15.17) how it met what ran at its start: 'interrupt' / 'share' /
+//                      'background',
 //                      '… (inferred)' when not chosen; empty when nothing ran
 //   CM  overlap with  the top layer it met, e.g. '개발' or '아침 준비 • 공부 봐주기'
 // E, CG, CH (Google Calendar sync) stay empty: the sync from the sheet stops at cutover.

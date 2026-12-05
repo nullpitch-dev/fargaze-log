@@ -29,7 +29,7 @@ interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: s
   /** changed on the phone, not sent yet (offline slice 3) */ local?: boolean;
   /** pressed with a signal, being sent now (22 Nov) */ sending?: boolean;
   /** (5 Dec, §15.17) paused under an interruption, or sharing the time */
-  standing?: { state: 'paused'; by: string; at: Point } | { state: 'shared'; with: string[] } }
+  standing?: { state: 'paused'; by: string; at: Point } | { state: 'shared'; with: string[] } | { state: 'background'; behind: string[] } }
 interface Preset { id: string; name: string; order: number; time: { kind: 'open' | 'moment' | 'length'; minutes: number | null } }
 interface Stamp { id: string; note: string; start: Point; end: Point; updatedAt: string; /** saved on the phone, not sent yet (offline) */ local?: boolean }
 interface Home { today: string; stamps: Stamp[]; comingUp: Item[]; inProgress: Item[]; done: Item[]; ongoing: Item[]; recent: Item[]; presets: Preset[] }
@@ -631,7 +631,8 @@ function EntryHome() {
 
   // A long press on End now: Ended as planned, for when you only remember afterwards;
   // Ended at start (13 Nov) for a moment's activity recorded afterwards (no duration).
-  const endMenu = (it: Item) => press(() => setMenu({ title: it.standing?.state === 'shared' ? `${name(it)} — sharing the time with ${it.standing.with.join(', ')}` : name(it), actions: [
+  const endMenu = (it: Item) => press(() => setMenu({ title: it.standing?.state === 'shared' ? `${name(it)} — sharing the time with ${it.standing.with.join(', ')}`
+    : it.standing?.state === 'background' && it.standing.behind.length ? `${name(it)} — in the background behind ${it.standing.behind.join(', ')}` : name(it), actions: [
     // (5 Dec, §15.17) paused under an interruption and not going back to it
     ...(it.standing?.state === 'paused' && it.standing.at.hour ? [{ label: `End when paused (${it.standing.at.hour})`, hint: `Paused by ${it.standing.by}: ends it then`, run: () => endWhenPaused(it) }] : []),
     ...(it.plannedEnd && (it.plannedEnd.hour || it.plannedEnd.date) ? [{ label: `Ended as planned (${it.plannedEnd.hour || dayLabel(it.plannedEnd.date, today)})`, hint: 'Ends it at its planned end', run: () => endPlanned(it) }] : []),
@@ -655,7 +656,7 @@ function EntryHome() {
           : href
           ? <Link href={href} prefetch={false} {...copyMenu(it, plan)} className="block text-sm text-stone-800 dark:text-zinc-100 hover:underline truncate select-none">{name(it)}</Link>
           : <span className="block text-sm text-stone-800 dark:text-zinc-100 truncate">{name(it)}</span>}
-        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : `Sharing the time with ${it.standing.with.join(', ')}`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}</span>
+        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : it.standing.state === 'shared' ? `Sharing the time with ${it.standing.with.join(', ')}` : `In the background${it.standing.behind.length ? ` behind ${it.standing.behind.join(', ')}` : ''}: takes no time`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}</span>
       </div>
       {right}
     </li>

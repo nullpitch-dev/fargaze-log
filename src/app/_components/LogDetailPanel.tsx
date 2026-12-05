@@ -208,7 +208,8 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
         if (!live || !x) return;
         if (!x.counted) { setSplitText('Not in Time Use'); return; }
         const whole = Math.abs(x.seconds - x.split) < 60;
-        const how = x.overlap ? ` · ${x.overlap.choice === 'interrupt' ? 'interrupted' : 'shared with'} ${x.overlap.with.join(' + ')}${x.overlap.stored ? '' : ' (inferred)'}` : '';
+        const verb = x.overlap?.choice === 'interrupt' ? 'interrupted' : x.overlap?.choice === 'background' ? 'in the background behind' : 'shared with';
+        const how = x.overlap ? ` · ${verb} ${x.overlap.with.join(' + ')}${x.overlap.stored ? '' : ' (inferred)'}` : '';
         setSplitText(`${formatDuration(x.split)}${whole ? '' : ` of ${formatDuration(x.seconds)}`}${how}`);
       })
       .catch(() => {});
