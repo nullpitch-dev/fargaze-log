@@ -149,9 +149,9 @@ test('detail pane: a record\'s Split time and how it met others (5 Dec)', async 
   const { splitOf } = await import('@/lib/entry/overlaps');
   logs = [doc('k1', '개발', [8], [9]), doc('k2', '아침 준비', [8, 10], [8, 40], { overlap: 'interrupt' })];
   const dev = await splitOf('u', 'k1');
-  assert.deepEqual(dev, { counted: true, seconds: 3600, split: 1800, overlap: null });
+  assert.deepEqual(dev, { counted: true, seconds: 3600, split: 1800, overlap: null, interruptedBy: [{ name: '아침 준비', hour: '08:10' }], sharedBy: [] });
   const prep = await splitOf('u', 'k2');
-  assert.deepEqual(prep, { counted: true, seconds: 1800, split: 1800, overlap: { choice: 'interrupt', stored: true, with: ['개발'] } });
+  assert.deepEqual(prep, { counted: true, seconds: 1800, split: 1800, overlap: { choice: 'interrupt', stored: true, with: ['개발'] }, interruptedBy: [], sharedBy: [] });
   logs = [doc('k3', '개발', [8])];                    // still going: nothing to show
   assert.equal(await splitOf('u', 'k3'), null);
 });
@@ -178,4 +178,54 @@ test('the form saves the choice made, any of the three (5 Dec fix)', async () =>
   assert.equal(ownChoice('interrupt', 'share'), 'interrupt');
   assert.equal(ownChoice('', 'share'), 'share');         // not chosen: the suggestion
   assert.equal(ownChoice(undefined, null), 'interrupt');
+});
+
+test('detail pane: "interrupted by" only while it took the time (5 Dec)', async () => {
+  const { splitOf } = await import('@/lib/entry/overlaps');
+  // 개발 08–10; 아침 준비 08:10–08:40 interrupts it; 대변 08:20–08:25 interrupts 아침 준비 (개발 already
+  // paused: not "by" for 개발); 통화 09:00–09:10 interrupts 개발 again; 커피 in the background
+  logs = [
+    doc('q1', '개발', [8], [10]),
+    doc('q2', '아침 준비', [8, 10], [8, 40], { overlap: 'interrupt' }),
+    doc('q3', '대변', [8, 20], [8, 25], { overlap: 'interrupt' }),
+    doc('q4', '통화', [9], [9, 10], { overlap: 'interrupt' }),
+    doc('q5', '커피 음용', [9, 30], [9, 45], { overlap: 'background' }),
+  ];
+  const r = await splitOf('u', 'q1');
+  assert.deepEqual(r?.interruptedBy, [{ name: '아침 준비', hour: '08:10' }, { name: '통화', hour: '09:00' }]);
+  assert.deepEqual(r?.sharedBy, []);                  // the background coffee took nothing
+  assert.deepEqual((await splitOf('u', 'q2'))?.interruptedBy, [{ name: '대변', hour: '08:20' }]);
+});
+
+test('detail pane: "shared by" — a share into its layer while it took the time (5 Dec)', async () => {
+  const { splitOf } = await import('@/lib/entry/overlaps');
+  // 개발 08–10; 아침 준비 08:10–08:40 interrupts; 공부 봐주기 08:20–08:30 shares — into 아침 준비's
+  // layer (개발 paused: not for 개발); 통화 09:20–09:40 shares with 개발 itself
+  logs = [
+    doc('s1', '개발', [8], [10]),
+    doc('s2', '아침 준비', [8, 10], [8, 40], { overlap: 'interrupt' }),
+    doc('s3', '공부 봐주기', [8, 20], [8, 30], { overlap: 'share' }),
+    doc('s4', '통화', [9, 20], [9, 40], { overlap: 'share' }),
+  ];
+  const dev = await splitOf('u', 's1');
+  assert.deepEqual(dev?.interruptedBy, [{ name: '아침 준비', hour: '08:10' }]);
+  assert.deepEqual(dev?.sharedBy, [{ name: '통화', hour: '09:20' }]);
+  assert.equal(dev?.split, (10 + 40 + 10 + 20) * 60);   // 08–08:10, 08:40–09:20, half of 09:20–09:40, 09:40–10
+  assert.deepEqual((await splitOf('u', 's2'))?.sharedBy, [{ name: '공부 봐주기', hour: '08:20' }]);
+});
+
+test('detail pane: the Split row in words (5 Dec)', async () => {
+  const { splitText } = await import('@/lib/entry/splitText');
+  assert.equal(splitText({ counted: true, seconds: 3600, split: 1800, overlap: null, interruptedBy: [{ name: '아침 준비', hour: '08:10' }, { name: '통화', hour: '09:00' }] }),
+    '30m of 1h · interrupted by 아침 준비 (08:10), 통화 (09:00)');
+  assert.equal(splitText({ counted: true, seconds: 1800, split: 1800, overlap: { choice: 'interrupt', stored: true, with: ['개발'] } }), '30m · interrupted 개발');
+  assert.equal(splitText({ counted: true, seconds: 900, split: 0, overlap: { choice: 'background', stored: true, with: ['윤희 Swim Gala 참관'] } }),
+    '0m of 15m · in the background behind 윤희 Swim Gala 참관');
+  assert.equal(splitText({ counted: true, seconds: 3600, split: 2700, overlap: { choice: 'share', stored: false, with: ['아침 준비'] } }), '45m of 1h · shared with 아침 준비 (inferred)');
+  assert.equal(splitText({ counted: false, seconds: 60, split: 0, overlap: null }), 'Not in Time Use');
+  assert.equal(splitText(null), null);
+  const many = [1, 2, 3, 4, 5].map(i => ({ name: `R${i}`, hour: `0${i}:00` }));
+  assert.match(splitText({ counted: true, seconds: 7200, split: 3600, overlap: null, interruptedBy: many })!, /R3 \(03:00\) \+2 more$/);
+  assert.equal(splitText({ counted: true, seconds: 7200, split: 3900, overlap: null, interruptedBy: [{ name: '아침 준비', hour: '08:10' }], sharedBy: [{ name: '공부 봐주기', hour: '09:20' }] }),
+    '1h 5m of 2h · interrupted by 아침 준비 (08:10) · shared by 공부 봐주기 (09:20)');
 });

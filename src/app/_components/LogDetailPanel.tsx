@@ -9,6 +9,7 @@
 // as written — and an Edit button that opens the record's edit page (/records/<id>), plus Copy
 // (13 Nov) that opens a new entry copied from it (/entry/new?copy=<id>).
 
+import { splitText } from '@/lib/entry/splitText';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -196,21 +197,15 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
   }, [entry._id]);
   // (5 Dec) Time Use's Split for this record, to check the overlap rule (§15.17): its time there
   // against its length, and how it met what ran at its start.
-  const [splitText, setSplitText] = useState<string | null>(null);
+  const [splitRow, setSplitRow] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
-    setSplitText(null);
+    setSplitRow(null);
     if (entry.plan || !entry.end?.year) return;
     fetch(`/api/entry/overlaps?record=${encodeURIComponent(String(entry._id))}`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(b => {
-        const x = b?.split;
-        if (!live || !x) return;
-        if (!x.counted) { setSplitText('Not in Time Use'); return; }
-        const whole = Math.abs(x.seconds - x.split) < 60;
-        const verb = x.overlap?.choice === 'interrupt' ? 'interrupted' : x.overlap?.choice === 'background' ? 'in the background behind' : 'shared with';
-        const how = x.overlap ? ` · ${verb} ${x.overlap.with.join(' + ')}${x.overlap.stored ? '' : ' (inferred)'}` : '';
-        setSplitText(`${formatDuration(x.split)}${whole ? '' : ` of ${formatDuration(x.seconds)}`}${how}`);
+        if (live) setSplitRow(splitText(b?.split));
       })
       .catch(() => {});
     return () => { live = false; };
@@ -279,7 +274,7 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
             <DetailRow label="Planned end" value={!e?.year && entry.plannedEnd?.year ? pointText(entry.plannedEnd) : undefined} />
             <DetailRow label="Duration" value={formatDuration(entry.duration?.totalSeconds)} />
             <DetailRow label="Repeats" value={repeatText ?? undefined} />
-            <DetailRow label="Split" value={splitText ?? undefined} />
+            <DetailRow label="Split" value={splitRow ?? undefined} />
           </DetailSection>
 
           {entry.location && (entry.location.activity || entry.location.online || entry.location.other) && (

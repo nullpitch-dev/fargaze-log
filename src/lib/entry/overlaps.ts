@@ -156,13 +156,17 @@ export function overlapStarts(docs: any[], names: Names, hidden: Set<string>):
 export async function splitOf(userId: string, id: string): Promise<null | {
   counted: boolean; seconds: number; split: number;
   overlap: { choice: Overlap; stored: boolean; with: string[] } | null;
+  /** (5 Dec) records that interrupted it while it took the time, in order: name, start hour */
+  interruptedBy: { name: string; hour: string }[];
+  /** (5 Dec) records that joined its layer by sharing while it took the time */
+  sharedBy: { name: string; hour: string }[];
 }> {
   const doc = await Log.findOne({ _id: id, userId }, FIELDS).lean() as any;
   if (!doc?.start?.datetime || !doc?.end?.datetime) return null;
   const l = await lens(userId);
   const sWall = new Date(doc.start.datetime).getTime(), eWall = new Date(doc.end.datetime).getTime();
   const seconds = Math.max(0, (instantOf(doc.end)! - instantOf(doc.start)!) / 1000);
-  if (!l.counts(doc)) return { counted: false, seconds, split: 0, overlap: null };
+  if (!l.counts(doc)) return { counted: false, seconds, split: 0, overlap: null, interruptedBy: [], sharedBy: [] };
   const docs = await Log.find({
     userId,
     'start.datetime': { $lt: new Date(eWall + 2 * DAY) },
@@ -172,8 +176,24 @@ export async function splitOf(userId: string, id: string): Promise<null | {
   const recs = docs.filter(d => l.counts(d)).map(d => toRecord(d, l.names)).filter((r): r is NonNullable<typeof r> => r !== null);
   let ms = 0;
   computeTimeUse(recs, sWall - DAY, eWall + DAY, true, true, (i, x) => { if (recs[i].ref?.id === id) ms += x; });
-  const starts = overlapStarts(docs.filter(d => l.counts(d)), l.names, new Set());   // already filtered: no more to hide
-  return { counted: true, seconds, split: ms / 1000, overlap: starts.get(id) ?? null };
+  const counted = docs.filter(d => l.counts(d));
+  const starts = overlapStarts(counted, l.names, new Set());   // already filtered: no more to hide
+  // Who took time from it: a record whose start chose 'interrupt' or 'share' while this one was in
+  // the top layer (a share into a layer above it, while it was paused, took nothing from it).
+  const spans = counted.map(d => toRec(d, FAR, l.background(d))).filter((r): r is Rec => r !== null).sort((a, b) => a.s - b.s);
+  const me = spans.findIndex(r => r.id === id);
+  const interruptedBy: { name: string; hour: string }[] = [], sharedBy: { name: string; hour: string }[] = [];
+  if (me >= 0) {
+    const L = new Layers(spans);
+    for (const ev of layerEvents(spans)) {
+      if (ev.d === -1) { L.end(ev.i); continue; }
+      const met = L.start(ev.i);
+      if (ev.i === me || !met.top.includes(me)) continue;
+      if (met.choice === 'interrupt') interruptedBy.push({ name: spans[ev.i].name, hour: spans[ev.i].hour });
+      else if (met.choice === 'share') sharedBy.push({ name: spans[ev.i].name, hour: spans[ev.i].hour });
+    }
+  }
+  return { counted: true, seconds, split: ms / 1000, overlap: starts.get(id) ?? null, interruptedBy, sharedBy };
 }
 
 /** Saves choices on records ('' or null = back to inferred). Returns how many changed. */
