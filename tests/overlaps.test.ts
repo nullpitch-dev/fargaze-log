@@ -144,3 +144,14 @@ test('export: CL / CM say how a record met the layers (5 Dec)', async () => {
   assert.equal(shared[COL_OVERLAP_WITH], '개발 • 통화');
   assert.equal(recordRow(docs[3])[COL_OVERLAP], '');
 });
+
+test('detail pane: a record\'s Split time and how it met others (5 Dec)', async () => {
+  const { splitOf } = await import('@/lib/entry/overlaps');
+  logs = [doc('k1', '개발', [8], [9]), doc('k2', '아침 준비', [8, 10], [8, 40], { overlap: 'interrupt' })];
+  const dev = await splitOf('u', 'k1');
+  assert.deepEqual(dev, { counted: true, seconds: 3600, split: 1800, overlap: null });
+  const prep = await splitOf('u', 'k2');
+  assert.deepEqual(prep, { counted: true, seconds: 1800, split: 1800, overlap: { choice: 'interrupt', stored: true, with: ['개발'] } });
+  logs = [doc('k3', '개발', [8])];                    // still going: nothing to show
+  assert.equal(await splitOf('u', 'k3'), null);
+});

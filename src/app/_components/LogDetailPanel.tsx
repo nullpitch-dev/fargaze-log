@@ -194,6 +194,26 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
       .catch(() => {});
     return () => { live = false; };
   }, [entry._id]);
+  // (5 Dec) Time Use's Split for this record, to check the overlap rule (§15.17): its time there
+  // against its length, and how it met what ran at its start.
+  const [splitText, setSplitText] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setSplitText(null);
+    if (entry.plan || !entry.end?.year) return;
+    fetch(`/api/entry/overlaps?record=${encodeURIComponent(String(entry._id))}`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(b => {
+        const x = b?.split;
+        if (!live || !x) return;
+        if (!x.counted) { setSplitText('Not in Time Use'); return; }
+        const whole = Math.abs(x.seconds - x.split) < 60;
+        const how = x.overlap ? ` · ${x.overlap.choice === 'interrupt' ? 'interrupted' : 'shared with'} ${x.overlap.with.join(' + ')}${x.overlap.stored ? '' : ' (inferred)'}` : '';
+        setSplitText(`${formatDuration(x.split)}${whole ? '' : ` of ${formatDuration(x.seconds)}`}${how}`);
+      })
+      .catch(() => {});
+    return () => { live = false; };
+  }, [entry._id, entry.plan, entry.end?.year]);
   // Copy (13 Nov): a new entry with the same fields, today at the source's time (as Copy recent).
   const copyHref = `/entry/new?copy=${entry._id}${entry.plan ? '&from=plan' : ''}${back ? `&${back}` : ''}`;
 
@@ -258,6 +278,7 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
             <DetailRow label="Planned end" value={!e?.year && entry.plannedEnd?.year ? pointText(entry.plannedEnd) : undefined} />
             <DetailRow label="Duration" value={formatDuration(entry.duration?.totalSeconds)} />
             <DetailRow label="Repeats" value={repeatText ?? undefined} />
+            <DetailRow label="Split" value={splitText ?? undefined} />
           </DetailSection>
 
           {entry.location && (entry.location.activity || entry.location.online || entry.location.other) && (

@@ -150,6 +150,32 @@ export function overlapStarts(docs: any[], names: Names, hidden: Set<string>):
   return out;
 }
 
+/** (5 Dec) The detail pane's Split row: this record's time in Time Use's Split (switches on)
+ *  against its length, and how it met the layers at its start. Its whole span is counted (no
+ *  period cut). null: no such record, or not ended. */
+export async function splitOf(userId: string, id: string): Promise<null | {
+  counted: boolean; seconds: number; split: number;
+  overlap: { choice: Overlap; stored: boolean; with: string[] } | null;
+}> {
+  const doc = await Log.findOne({ _id: id, userId }, FIELDS).lean() as any;
+  if (!doc?.start?.datetime || !doc?.end?.datetime) return null;
+  const l = await lens(userId);
+  const sWall = new Date(doc.start.datetime).getTime(), eWall = new Date(doc.end.datetime).getTime();
+  const seconds = Math.max(0, (instantOf(doc.end)! - instantOf(doc.start)!) / 1000);
+  if (!l.counts(doc)) return { counted: false, seconds, split: 0, overlap: null };
+  const docs = await Log.find({
+    userId,
+    'start.datetime': { $lt: new Date(eWall + 2 * DAY) },
+    'end.datetime': { $gt: new Date(sWall - 2 * DAY) },
+  }, FIELDS).sort({ 'start.datetime': 1, _id: 1 }).lean() as any[];
+  const { computeTimeUse, toRecord } = await import('@/lib/insights/time-use');
+  const recs = docs.filter(d => l.counts(d)).map(d => toRecord(d, l.names)).filter((r): r is NonNullable<typeof r> => r !== null);
+  let ms = 0;
+  computeTimeUse(recs, sWall - DAY, eWall + DAY, true, true, (i, x) => { if (recs[i].ref?.id === id) ms += x; });
+  const starts = overlapStarts(docs.filter(d => l.counts(d)), l.names, new Set());   // already filtered: no more to hide
+  return { counted: true, seconds, split: ms / 1000, overlap: starts.get(id) ?? null };
+}
+
 /** Saves choices on records ('' or null = back to inferred). Returns how many changed. */
 export async function setOverlaps(userId: string, set: { id: string; overlap: unknown }[]): Promise<number> {
   let changed = 0;
