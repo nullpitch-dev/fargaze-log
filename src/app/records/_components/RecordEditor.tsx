@@ -874,7 +874,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         <div className="flex flex-wrap gap-2">
           {!gone && <button onClick={() => { setResult(null); setReload(n => n + 1); }} className={secondary}>Open the record</button>}
           <Link href="/entry" className={secondary}>Today</Link>
-          <Link href="/calendar" className={secondary}>Calendar</Link>
+          {/* (5 Dec, Hyoje) Opened from the Calendar: back to that view and date. */}
+          <Link href={backTo()?.startsWith('/calendar') ? backTo()! : '/calendar'} className={secondary}>Calendar</Link>
           <Link href="/search" className={secondary}>Search</Link>
         </div>
       </div>

@@ -181,7 +181,8 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
   // Opened from the Calendar, a new entry or a plan returns there after saving (13 Nov).
   const here = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '';
   const back = here.startsWith('/calendar') ? `back=${encodeURIComponent(here)}` : '';
-  const editHref = entry.plan ? `/entry/plan/${entry._id}${back ? `?${back}` : ''}` : `/records/${entry._id}`;
+  // (5 Dec) a record's Edit carries it too: its Saved page's Calendar button returns to this view and date
+  const editHref = entry.plan ? `/entry/plan/${entry._id}${back ? `?${back}` : ''}` : `/records/${entry._id}${back ? `?${back}` : ''}`;
   // (4 Dec, Hyoje) The repeat it belongs to — a plan's own, or the one a record came from —
   // in the form's words ("Weekly on Mon, 20 times"). Nothing shown when it doesn't repeat
   // or there's no signal.
