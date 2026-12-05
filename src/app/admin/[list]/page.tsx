@@ -671,7 +671,7 @@ export default function AdminListPage() {
             <p className="font-medium text-stone-900 dark:text-zinc-50">{pv.title}</p>
             <p className="mt-1 text-stone-700 dark:text-zinc-200">
               {pv.counts.total === 0
-                ? 'No record says it: only favourite-place periods change.'
+                ? 'No record says it: only place-label periods change.'
                 : <>{recs(pv.counts.total)} ({pv.counts.first === pv.counts.last ? pv.counts.first : `${pv.counts.first}–${pv.counts.last}`}) will change.</>}
             </p>
             {pv.warnings.length > 0 && (

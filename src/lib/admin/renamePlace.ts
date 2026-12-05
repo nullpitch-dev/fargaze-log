@@ -162,7 +162,7 @@ const titleOf = (p: PlacePlan) =>
 const range = (tab: string, col: string, row: number) => `'${tab}'!${col}${row}:${col}`;
 const expect = (x: number) => (x === 0 ? 'expect none' : `expect ${n(x)}`);
 
-const NOTHING = 'Nothing to do in the sheet: no record or favourite-place period uses this name.';
+const NOTHING = 'Nothing to do in the sheet: no record or place-label period uses this name.';
 
 /** Find / Replace for Google Sheets with “Search using regular expressions”: the name
  *  alone or followed by “ - …” (#67.8). $1 keeps the detail. */
@@ -223,7 +223,7 @@ export async function previewPlaceRename(def: ListDef, userId: string, id: strin
     const labels = [...new Set(fav.map(x => x.label))].join(', ');
     const names = [...new Set(fav.map(x => String(x.name)))];
     const what = names.length === 1 && names[0] === p.from.key ? p.from.key : `${names.join(', ')} (under ${p.from.key})`;
-    warnings.push(`${what} is the place for ${labels} in ${plural(counts.favorites, 'favourite-place period')}; ${counts.favorites === 1 ? 'it takes' : 'they take'} ${p.to.key}${what === p.from.key ? '' : ' - …'} too. Records that say ${labels} keep saying it and follow with the period${counts.favorites === 1 ? '' : 's'} (they are not in the count above).`);
+    warnings.push(`${what} is the place for ${labels} in ${plural(counts.favorites, 'place-label period')}; ${counts.favorites === 1 ? 'it takes' : 'they take'} ${p.to.key}${what === p.from.key ? '' : ' - …'} too. Records that say ${labels} keep saying it and follow with the period${counts.favorites === 1 ? '' : 's'} (they are not in the count above).`);
   }
   return { ok: true, preview: { title: titleOf(p), counts, rows: 1, warnings, sheetSteps: placeSteps(p, counts), plan: p } };
 }
@@ -329,7 +329,7 @@ export async function undoPlaceChange(def: ListDef, userId: string, ch: any):
     }
   }
   if (favIds.length && await FavoritePlace.countDocuments({ _id: { $in: favIds }, userId, name: underFilter(p.to.key) }) !== favIds.length) {
-    return fail(409, 'Undo is no longer possible: a favourite-place period has changed since. Make the opposite change instead.');
+    return fail(409, 'Undo is no longer possible: a place-label period has changed since. Make the opposite change instead.');
   }
   // The list must still look as the change left it.
   if (await model.exists({ userId, name: p.from.key })) return fail(409, `Undo is no longer possible: ${p.from.key} is in the list again.`);
@@ -418,11 +418,11 @@ export async function previewNameRename(def: ListDef, userId: string, fromRaw: u
   const model = def.model();
   if (await model.exists({ userId, name: from })) return fail(409, `${from} has a point: rename it under Places instead.`);
   const labels = new Set((await FavoritePlace.distinct('label', { userId }) as string[]).map(String));
-  if (labels.has(from)) return fail(409, `${from} is a favourite label (집 / 회사 …): it stands for a different place in each period, so it can’t be renamed here.`);
+  if (labels.has(from)) return fail(409, `${from} is a place label (집 / 회사 …): it stands for a different place in each period, so it can’t be renamed here.`);
 
   const counts = await countRecords(userId, from, true);
   if (!counts.total && !counts.favorites) {
-    return fail(404, `No record says exactly “${from}”. If it comes from 집 / 회사 / 사이트 / 내차, fix the favourite-place period instead.`);
+    return fail(404, `No record says exactly “${from}”. If it comes from 집 / 회사 / 사이트 / 내차, fix the place-label period instead.`);
   }
   const plan: NamePlan = { mode: 'name', from: { key: from }, to: { key: to } };
   const points = new Set((await model.find({ userId }).select('name').lean() as any[]).map(d => String(d.name)));
@@ -436,7 +436,7 @@ export async function previewNameRename(def: ListDef, userId: string, fromRaw: u
     : `${to} has no point either: it stays in Missing points.`);
   const already = await Log.countDocuments({ userId, $or: FIELDS.map(f => ({ [f.path]: to })) });
   if (already) warnings.push(`${plural(already, 'record')} already ${already === 1 ? 'says' : 'say'} ${to}; these join ${already === 1 ? 'it' : 'them'}.`);
-  if (counts.favorites) warnings.push(`${plural(counts.favorites, 'favourite-place period')} name${counts.favorites === 1 ? 's' : ''} ${from}; ${counts.favorites === 1 ? 'it takes' : 'they take'} ${to} too.`);
+  if (counts.favorites) warnings.push(`${plural(counts.favorites, 'place-label period')} name${counts.favorites === 1 ? 's' : ''} ${from}; ${counts.favorites === 1 ? 'it takes' : 'they take'} ${to} too.`);
   return {
     ok: true,
     preview: { title: `Rename the name ${from} → ${to}`, counts, warnings, sheetSteps: placeSteps({ action: 'rename', from: plan.from, to: plan.to }, counts, true), plan, uses },
@@ -502,7 +502,7 @@ async function undoNameRename(userId: string, ch: any):
     }
   }
   if (favIds.length && await FavoritePlace.countDocuments({ _id: { $in: favIds }, userId, name: p.to.key }) !== favIds.length) {
-    return fail(409, 'Undo is no longer possible: a favourite-place period has changed since. Make the opposite change instead.');
+    return fail(409, 'Undo is no longer possible: a place-label period has changed since. Make the opposite change instead.');
   }
   const sheetNeeded: boolean = false; // the sheet is frozen (14 Nov 2026): an undo has nothing to repeat there
   const sheetSteps = sheetNeeded

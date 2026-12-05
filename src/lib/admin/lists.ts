@@ -290,7 +290,7 @@ export const LISTS: ListDef[] = [
   },
   {
     slug: 'favorite-place',
-    title: 'Favourite places',
+    title: 'Place labels',          // was 'Favourite places' (Hyoje, 5 Dec: 이준관 집, Morrisons … aren't favourites)
     group: 'Time, money and places',
     model: () => FavoritePlace,
     columns: [

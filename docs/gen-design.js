@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.46  |  4 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.47  |  5 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -75,6 +75,7 @@ C(table(
     ["4.28","7 Nov 2026","67.8 PLACE DETAILS “A - B” DONE (pushed 7 Nov, §15.5.9) and PLACE POINTS PAGE TOOLS (§15.5.10), shaped by Hyoje’s testing the same day. A name uses the point of the longest name that has one (src/lib/places/details.ts); Place points counts each record once under the point it uses, ‘12 (5 with details)’, and the detail names open under the row; renaming a point carries everything under it — records, favourite periods and child points — with a regular-expression sheet step; refused: a child point landing on a name already taken (merge too) and a new name that starts with the old one and “ - ”. Journeys joins legs and finds workplaces by the point’s place. The page: Note out of the table, a Changed column, foldable parts (Places open, the rest folded, remembered per browser), Missing points (3 / 6 / 12 months or all; names with no point listed under A; + Add point, Exclude, Rename) and Excluded with Put back (admin_settings.pointExcluded, §6.13). Rename a name with no point: exact text in Place / From / To and favourite periods, preview, Undo (e.g. ‘Brooklands College 302’ → ‘Brooklands College - 302’). Hyoje does not want Location filled automatically for 이동 records"],
     ["4.29","8 Nov 2026","#70 DONE: STEP 4, THE FIND & REPLACE PAGE (§15.6.3), tested by Hyoje on fargaze-log-test and pushed (15b643a). /records/replace in the gear menu: field, match, Find with values already used, Replace with, optional dates and activity, a Preview button; rows show date · activity · before → after and open the record pane; a Saved screen with Mark repeated and Undo. Items (purchase item and unit, food and drink item) can now be replaced as part of the text; a food or drink part replace is refused when the text appears in any record’s ingredients, which the sheet cell also holds. The step-2 routes had not been saved as built (the preview code sat at /api/records/replace, apply was not routed); now /api/records/replace (fields, used values, apply) and /preview. SHEET STEPS everywhere: the counts to expect in bold, the text to find and to put copied with a click (src/app/_components/SheetSteps.tsx). THE MIDDAY RULE: all-day records resolve 집 / 회사 / 사이트 / 내차 at 12:00 on their date (§15.5.6). Place points Delete now counts records as the list does (a favourite label with the point’s own name no longer blocks it)"],
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
+    ["4.47","5 Dec 2026","PLACE LABELS (Hyoje, 5 Dec): the admin page “Favourite places” is renamed “Place labels” — its rows (집, 회사, 이준관 집, Morrisons …) are labels that mean a different real place in each period, not favourites; messages say “place-label period”. The collection (favorite_place), the page address (/admin/favorite-place) and code names stay. The Place, From and To suggestions no longer put the labels first: every name ranks by use alone (§15.16.6); a label nobody has used yet is not offered until it is."],
     ["4.46","4 Dec 2026","TIME USE SUMMARY (§15.12.2, §15.16.4): the 100% stacked bar follows the Category | Activity switch (on Activity, one segment per activity), and on Activity each activity has its own colour in the bar and the list, as in the Trend (was its category’s); the list shows 90% of the recorded time first (was 80%). §15.12.2 brought up to date (it still said the first 6 lines + ▾)."],
     ["4.45","4 Dec 2026","REPEATS AND COMING UP ACROSS TIME ZONES (§15.16.7), from Hyoje’s KST bill (“매월 5일, 주말이면 다음 월요일, 06시 KST”): written down that a repeat’s dates, its weekend move and its zone code all follow the rule’s own zone (the start’s zone row, e.g. Asia/Seoul for KST). Fixed: a plan made to repeat stayed on its own date even when the rule moves it (Sat 5 Dec kept, Mon 7 Dec made too) — now it is kept only on one of the rule’s dates; and Coming up judged a plan’s day by the plan’s own zone (06:00 KST on 5 Dec = 21:00 GMT on 4 Dec was missing on the 4th) — now by the viewer’s. The Place suggestion list stays one list (Hyoje, 4 Dec)."],
     ["4.44","4 Dec 2026","THE FORM’S SUGGESTIONS written down in full (§15.16.6), from the code, after Hyoje asked why a renamed place was still offered: which values each box suggests (Place, From and To and Someone else’s place share one list: names in those four fields plus every point name, favourite labels first in Place / From / To), the order, the filter, where the list is kept; and the 4 Dec fix — every rename, merge, Missing-points rename, Find & Replace and their Undo now clear it at once (forgetFormUsed), and a server’s memory copy is used only while it is still the saved one. The Missing-points Rename (since v4.28, §15.5.10) is pointed to from §15.16.2."],
@@ -681,7 +682,8 @@ C(p("Collection calendar_settings, model src/models/CalendarSettings.ts (minimiz
 
 
 
-C(h2("6.10 favorite_place (added v4.12)"));
+C(h2("6.10 favorite_place (added v4.12) — the Place labels page"));
+C(p("(v4.47) Shown as “Place labels” on /admin (was “Favourite places”; Hyoje, 5 Dec): a label such as 이준관 집 or Morrisons is not a favourite, just one name for a place that changes. The collection and /admin/favorite-place keep their names."));
 C(p("Generic labels in the transport fields mean different real places at different times: 집 was four homes, 사이트 two client sites, 내차 three cars. The log keeps the labels — they carry meaning a real name loses (“time at home” across every house) and the sheet import would undo any rename. favorite_place records which real place each label meant during each period."));
 C(table(["Field","Type","Notes"],[
   ["userId","String","Required"],
@@ -2055,7 +2057,7 @@ C(spacer());
 C(h2("12.5 Bowel Scores (bowel_score, v4.9)"));
 C(p("bowel_score holds both the allowed bowel values and their scores (§6.8). Change a score or add a value on /admin/bowel. A score change needs nothing else: the widget reads bowel_score at query time. A NEW value must be added before a sheet row uses it, or the migration refuses that row."));
 
-C(h2("12.6 Favourite Places (favorite_place, v4.12)"));
+C(h2("12.6 Place Labels (favorite_place, v4.12; the page was “Favourite places” until v4.47)"));
 C(p("favorite_place (§6.10) tells the Journeys widget which real place 집 / 회사 / 사이트 / 내차 meant in each period. To add a move, a new job or a new car: on /admin/favorite-place close the previous period (its To) and add the new one. The server refuses a zone that is not in the time-zone list, a half-filled boundary, From not before To, and an overlap with another period of the same label. Label and place name are fixed on existing rows until #67.5; (v4.20) renaming or merging a place on /admin/place-coord renames its periods too. Nothing else: the log is not touched, and the widget resolves names at read time."));
 
 C(h2("12.7 Place Points and Geocoding (place_coord, v4.13)"));
@@ -2575,7 +2577,7 @@ C(
   bullet("Ingredients: typing a food or drink item fills its ingredients from the latest record of that item (GET /api/entry/ingredients)"),
   bullet("Stamps (entry_stamps, 10 Nov): one tap saves the time when there is no time to type (talking, driving), with an optional note of a few words (보고, 역으로). Not records: they wait in Stamps on Home (End now; a tap opens New with their times and the note above the form; a long press: Edit note / Delete) and appear nowhere else"),
   bullet("Calendar (v4.31; looks changed in v4.32, §15.7.6): open plans are drawn from start to planned end; a record still going is drawn to its planned end, or to now once that has passed or when there is none, however long ago it started. The Year view counts records only. In Month view a touch anywhere in a day opens its day list (a mouse still opens the event)"),
-  bullet("Place starts empty; Place (picker, favourite labels first) + Detail make ‘A - B’. The zone comes from the phone (the list code whose zone and offset match). Google Calendar sync and 심리 측정: after cutover"),
+  bullet("Place starts empty; Place (picker; favourite labels first until v4.47, now by use alone, §15.16.6) + Detail make ‘A - B’. The zone comes from the phone (the list code whose zone and offset match). Google Calendar sync and 심리 측정: after cutover"),
   bullet("A Plan tab in the Archive file uploads plans: npm run plans (-- --check first): Staging’s checks, End read as the planned end, an open plan already there stops the run; a passed start or missing ingredients only warn"),
 );
 C(h3("15.7.2 Home (/entry)"));
@@ -3010,7 +3012,7 @@ C(
 );
 C(h3("15.16.6 The form’s suggestions (written down 4 Dec, v4.44)"));
 C(
-  bullet("SOURCE: the values already used in records, worked out per user by computeUsed in src/lib/records/formOptions.ts (used.*). Place, From, To and Someone else’s place share ONE list, used.places = the values in location.activity, location.other, transport.from and transport.to, plus every place point’s name (even one no record uses). So a name in Someone else’s place is offered in Place too, and a point row’s name is offered until the row is renamed or deleted. Place, From and To put the favourite labels (집 / 회사 / 사이트 / 내차, from /api/entry/rules) first. Other lists: online, people, purchase / drink / food / exercise items and units, set styles, sleep quality, cities, themes, activities"),
+  bullet("SOURCE: the values already used in records, worked out per user by computeUsed in src/lib/records/formOptions.ts (used.*). Place, From, To and Someone else’s place share ONE list, used.places = the values in location.activity, location.other, transport.from and transport.to, plus every place point’s name (even one no record uses). So a name in Someone else’s place is offered in Place too, and a point row’s name is offered until the row is renamed or deleted. Every name ranks by use alone (v4.47, Hyoje 5 Dec): place labels (집, 회사 …) are values records hold, so they rank like any name — before 5 Dec, Place, From and To put every label first, sorted by name, and a label never used was offered too. Other lists: online, people, purchase / drink / food / exercise items and units, set styles, sleep quality, cities, themes, activities"),
   bullet("ORDER: uses in the last 12 months first (activities: the last 30 days), then uses ever, then by name (merge). FILTER as you type (fields.tsx filterSuggestions, at most 8): the exact value first, then names that start with the text, then names that contain it, any case. The Place box filters on the Place part (before “ - ”), so typing acs shows ACS, ACS - Theatre, ACS Cobham …"),
   bullet("ONE LIST for Place, From, To and Someone else’s place is Hyoje’s choice (4 Dec): not to be split"),
   bullet("KEPT: in entry_cache (key formUsed) and in each server’s memory for 10 minutes (CACHE_MS). A saved copy older than that is still answered once while a fresh one is worked out after the answer; the phone also keeps the last lists (localStorage fg-kept-form-options) and swaps in the fresh ones. A name typed into a new record therefore appears in suggestions within about 10 minutes"),
@@ -3252,7 +3254,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.46 — 4 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.47 — 5 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3289,6 +3291,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.46.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.46.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.47.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.47.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

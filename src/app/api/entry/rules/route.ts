@@ -1,7 +1,8 @@
 // GET /api/entry/rules → what the entry form needs besides the edit form's options (#71):
 //   groups      the field groups (groups.ts)
 //   activities  [{ name, category, groups }] — rulesFor() opens and requires sections
-//   labels      the favourite-place labels (집, 회사 …), offered first in the Place picker
+//   labels      the place labels (집, 회사 …) — no longer used by the form (5 Dec: Place
+//               suggestions go by use alone); kept so older phones' copies still match
 //   zones       [{ code, offsetUTC, ianaTimezone }] — the phone's zone → a zone code
 //   names       the user's names (names.ts; 3 Dec) — kept on the phone with the rest
 import { NextResponse } from 'next/server';

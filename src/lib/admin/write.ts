@@ -307,7 +307,7 @@ export async function deleteRow(def: ListDef, userId: string, id: string): Promi
   // without records yet; deleting it would leave that period without a point.
   if (def.viaFavorites) {
     const fav = await FavoritePlace.find({ userId, name: before.name }).select('label').lean() as any[];
-    if (fav.length) return fail(409, `Can't delete: it is the place for ${[...new Set(fav.map(f => f.label))].join(', ')} in ${fav.length === 1 ? 'a favourite-place period' : `${fav.length} favourite-place periods`}. Change those periods first.`);
+    if (fav.length) return fail(409, `Can't delete: it is the place for ${[...new Set(fav.map(f => f.label))].join(', ')} in ${fav.length === 1 ? 'a place-label period' : `${fav.length} place-label periods`}. Change those periods first.`);
   }
 
   await model.deleteOne({ _id: existing._id });

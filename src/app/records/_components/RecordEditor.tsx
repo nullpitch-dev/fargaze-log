@@ -867,7 +867,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const ref = (name: string) => opts.ref[name] ?? [];
   const category = lookups.actCat.get(f.activity.name.trim());
   const used = opts.used;
-  const placeSuggest = entryMode && entryOpts ? [...entryOpts.labels, ...used.places.filter(x => !entryOpts.labels.includes(x))] : used.places;
+  // Place suggestions by use alone (Hyoje, 5 Dec): place labels (집, 회사 …) are values records
+  // hold, so they rank by use like any name; they are no longer put first just for being labels.
+  const placeSuggest = used.places;
   const removeBtn = (k: Optional) => (requiredSections.has(k) ? undefined : () => hide(k));
   // Reset on each card of a copied record (Hyoje, 9 Nov): clears that card's amounts / scores.
   const resetBtn = (k: ResettableSection) => (mode === 'new' && copied && RESETTABLE.includes(k) ? () => setForm(resetSection(f, k)) : undefined);
@@ -1273,7 +1275,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             <div className="grid grid-cols-[minmax(0,6fr)_minmax(0,4fr)] gap-3">
               <Field label="Place">
                 <Text value={splitPlace(f.location.activity)[0]} onChange={v => patch('location', { activity: joinPlace(v, splitPlace(f.location.activity)[1]) })}
-                  suggest={[...(entryOpts?.labels ?? []), ...used.places.filter(x => !(entryOpts?.labels ?? []).includes(x))]} />
+                  suggest={placeSuggest} />
               </Field>
               <Field label="Detail">
                 <Text value={splitPlace(f.location.activity)[1]} onChange={v => patch('location', { activity: joinPlace(splitPlace(f.location.activity)[0], v) })} />
