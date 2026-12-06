@@ -39,6 +39,7 @@ import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars
 import { dropOutbox, fetchWithin, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
 
 import { DEFAULT_NAMES, type Names } from '@/lib/names/names';
+import { forgetDetails } from '@/app/_components/detailsCache';
 // ── Types ────────────────────────────────────────────────────────────────────
 
 interface Loaded { id: string; form: RecordForm; updatedAt: string; category: string | null; tab: string | null; findRow: string; noSheet?: boolean }
@@ -252,6 +253,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   /** Opened from the outbox after the server refused it (offline, #71 step 3): why. */
   refusal?: { error?: string; problems?: string[] } }) {
   const router = useRouter();
+  // A save here may change any record's Split: the detail pane asks afresh (6 Dec).
+  useEffect(() => { forgetDetails(); }, []);
   const entryMode = mode !== 'edit';
   // No signal while checking a new entry (#71 step 3): it may be saved on the phone after the
   // phone's own checks; the server checks it again when it is sent.

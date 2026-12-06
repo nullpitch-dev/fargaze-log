@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { useBackToClose } from './useBackToClose';
+import { DETAILS_WAIT, cachedDetails, detailsCache, type Details } from './detailsCache';
 
 export interface LogEntry {
   _id: string;
@@ -184,37 +185,43 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
   // (5 Dec) a record's Edit carries it too: its Saved page's Calendar button returns to this view and date
   const editHref = entry.plan ? `/entry/plan/${entry._id}${back ? `?${back}` : ''}` : `/records/${entry._id}${back ? `?${back}` : ''}`;
   // (4 Dec, Hyoje) The repeat it belongs to — a plan's own, or the one a record came from —
-  // in the form's words ("Weekly on Mon, 20 times"). Nothing shown when it doesn't repeat
-  // or there's no signal.
-  const [repeatText, setRepeatText] = useState<string | null>(null);
+  // in the form's words ("Weekly on Mon, 20 times"); (5 Dec) Time Use's Split for an ended record
+  // (§15.17). (6 Dec, Hyoje: the Split row came ~0.5 s late and pushed the rows below) both come in
+  // one answer, and the pane waits for it — up to DETAILS_WAIT — so it is drawn at once. Answers
+  // are kept 20 s (cleared when a form opens), so opening the same record again is instant. No signal: the pane opens
+  // after the wait without them, and they fill in if they come.
+  const key = `${entry._id}|${entry.plan ? 'p' : entry.end?.year ? 'e' : 'o'}`;
+  const [details, setDetails] = useState<Details | null>(() => cachedDetails(key));
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
     let live = true;
-    setRepeatText(null);
-    fetch(`/api/entry/repeats?record=${encodeURIComponent(String(entry._id))}`, { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(b => { if (live && b?.rule) setRepeatText(describe(scheduleOf(b.rule), b.rule.from)); })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [entry._id]);
-  // (5 Dec) Time Use's Split for this record, to check the overlap rule (§15.17): its time there
-  // against its length, and how it met what ran at its start.
-  const [splitRow, setSplitRow] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    setSplitRow(null);
-    if (entry.plan || !entry.end?.year) return;
-    fetch(`/api/entry/overlaps?record=${encodeURIComponent(String(entry._id))}`, { cache: 'no-store' })
+    const hit = cachedDetails(key);
+    setDetails(hit);
+    setWaited(false);
+    if (hit) return;
+    const timer = setTimeout(() => { if (live) setWaited(true); }, DETAILS_WAIT);
+    const wantSplit = !entry.plan && !!entry.end?.year;
+    fetch(`/api/entry/details?record=${encodeURIComponent(String(entry._id))}${wantSplit ? '' : '&plan=1'}`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(b => {
-        if (live) setSplitRow(splitText(b?.split));
+        const d: Details = {
+          repeatText: b?.rule ? describe(scheduleOf(b.rule), b.rule.from) : null,
+          splitRow: wantSplit && b ? splitText(b.split) : null,
+        };
+        if (b) detailsCache.set(key, { at: Date.now(), d });
+        if (live) setDetails(d);
       })
-      .catch(() => {});
-    return () => { live = false; };
-  }, [entry._id, entry.plan, entry.end?.year]);
+      .catch(() => { if (live) setDetails({ repeatText: null, splitRow: null }); })
+      .finally(() => clearTimeout(timer));
+    return () => { live = false; clearTimeout(timer); };
+  }, [key, entry._id, entry.plan, entry.end?.year]);
+  const repeatText = details?.repeatText ?? null;
+  const splitRow = details?.splitRow ?? null;
   // Copy (13 Nov): a new entry with the same fields, today at the source's time (as Copy recent).
   const copyHref = `/entry/new?copy=${entry._id}${entry.plan ? '&from=plan' : ''}${back ? `&${back}` : ''}`;
 
   if (typeof document === 'undefined') return null;
+  if (!details && !waited) return null;   // waiting for the details: drawn at once
   return createPortal(
     <div className="fixed inset-0 z-[60] flex justify-end" onClick={() => dismiss()}>
       <div

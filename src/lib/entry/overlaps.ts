@@ -161,9 +161,9 @@ export async function splitOf(userId: string, id: string): Promise<null | {
   /** (5 Dec) records that joined its layer by sharing while it took the time */
   sharedBy: { name: string; hour: string }[];
 }> {
-  const doc = await Log.findOne({ _id: id, userId }, FIELDS).lean() as any;
+  // (6 Dec) the record and the settings side by side: one round trip less for the pane.
+  const [doc, l] = await Promise.all([Log.findOne({ _id: id, userId }, FIELDS).lean() as any, lens(userId)]);
   if (!doc?.start?.datetime || !doc?.end?.datetime) return null;
-  const l = await lens(userId);
   const sWall = new Date(doc.start.datetime).getTime(), eWall = new Date(doc.end.datetime).getTime();
   const seconds = Math.max(0, (instantOf(doc.end)! - instantOf(doc.start)!) / 1000);
   if (!l.counts(doc)) return { counted: false, seconds, split: 0, overlap: null, interruptedBy: [], sharedBy: [] };
