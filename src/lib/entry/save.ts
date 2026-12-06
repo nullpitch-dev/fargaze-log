@@ -37,11 +37,22 @@ const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d ? new Date(
 
 export type EntryKind = 'record' | 'plan';
 
-/** A record still to come is a plan. A point without a time counts from the start of its day. */
+/**
+ * A record still to come is a plan. (v4.50, Hyoje 6 Dec) An all-day start means "sometime that
+ * day": a plan until its day, in its own zone, is over — so an all-day entry for today is a plan.
+ */
 export function kindOf(doc: any, now = Date.now()): EntryKind {
   const t = instantOf(doc?.start);
-  return t != null && t > now ? 'plan' : 'record';
+  if (t == null) return 'record';
+  const allDay = !String(doc?.start?.hour ?? '').trim();
+  return (allDay ? t + 86_400_000 : t) > now ? 'plan' : 'record';
 }
+
+/** A form with no times: an all-day entry. */
+const allDayForm = (f: any) => !String(f?.start?.hour ?? '').trim() && !String(f?.end?.hour ?? '').trim();
+
+/** Whether a start has come at all (an all-day one from 00:00 on its day). */
+const begun = (doc: any, now = Date.now()) => (instantOf(doc?.start) ?? 0) <= now;
 
 export { blankForm, mergeForm } from './forms';
 import { mergeForm } from './forms';
@@ -55,14 +66,17 @@ export interface Checked { doc: any; kind: EntryKind; problems: string[]; warnin
  * adjusted (its unchanged times are kept exactly); `selfId` is left out of the
  * same-record check.
  */
-export async function checkEntry(userId: string, form: RecordForm, opts: { base?: any; selfId?: string; now?: number } = {}): Promise<Checked> {
+export async function checkEntry(userId: string, form: RecordForm, opts: { base?: any; selfId?: string; now?: number; kind?: EntryKind } = {}): Promise<Checked> {
   const ctx = await loadFormContext(userId);
   const built = buildRecord(form, opts.base ?? null, ctx);
   const doc = { ...built.doc, userId };
   const problems = [...built.problems];
   const warnings = [...built.warnings];
-  // An End still to come is the planned end (Hyoje, 10 Nov; drafts.ts).
-  endAheadToPlanned(doc, warnings, opts.now);
+  // A plan or a record: `kind` when the caller knows (a plan being made a record; v4.50 an
+  // all-day plan edited, which stays a plan).
+  const kind = opts.kind ?? kindOf(doc, opts.now);
+  // An End still to come is the planned end (Hyoje, 10 Nov; drafts.ts); a plan has none.
+  endAheadToPlanned(doc, warnings, opts.now, kind === 'plan');
 
   const checks = (await loadMasterChecks(userId)).filter(c => doc.activity?.category || c.def.slug !== 'activity');
   problems.push(...unknownValues(doc, checks));
@@ -75,7 +89,6 @@ export async function checkEntry(userId: string, form: RecordForm, opts: { base?
     for (const label of missingRequired(doc, acts)) problems.push(`${label} is required for ${doc.activity.name}`);
   }
 
-  const kind = kindOf(doc, opts.now);
   // The same record twice (activity + title + start + end): among records, and among open plans.
   const model: any = kind === 'plan' ? LogPlan : Log;
   const q: any = { ...existingQuery(userId, [doc]) };
@@ -99,7 +112,7 @@ export async function checkEntry(userId: string, form: RecordForm, opts: { base?
 export async function previewNew(userId: string, form: RecordForm, planId?: string) {
   if (!form || typeof form !== 'object') return fail(400, 'Send { form }.');
   const base = planId ? await loadPlan(userId, planId) : null;
-  const c = await checkEntry(userId, form, base ? { base, selfId: String(base._id) } : {});
+  const c = await checkEntry(userId, form, base ? { base, selfId: String(base._id), ...(allDayForm(form) ? { kind: 'plan' as const } : {}) } : {});
   return { ok: true as const, kind: c.kind, problems: c.problems, warnings: c.warnings };
 }
 
@@ -229,9 +242,9 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
   // all-day plan (Hyoje, 29 Nov: "Done" on Today) an all-day record on that day.
   else if (how === 'done') form.end = form.plannedEnd.date || form.plannedEnd.hour ? { ...form.plannedEnd } : { ...form.start };
   else form.end = { date: '', hour: '', timezone: '' };            // started: the planned end stays on the record
-  if (!atNow && kindOf(p) === 'plan') return fail(409, 'This plan has not started yet: use Start now.');
+  if (!atNow && !begun(p)) return fail(409, 'This plan has not started yet: use Start now.');
   // The lists may have changed since it was planned (a rename, a merge): check again.
-  const c = await checkEntry(userId, form, { base: p, selfId: String(p._id), now: atNow ? Number.MAX_SAFE_INTEGER : undefined });
+  const c = await checkEntry(userId, form, { base: p, selfId: String(p._id), now: atNow ? Number.MAX_SAFE_INTEGER : undefined, kind: 'record' });
   if (c.problems.length) return fail(422, 'Not saved: adjust it first.', c.problems);
   try {
     const made = await happen(userId, p, c.doc, 'confirmed', undefined, recordId);
@@ -250,7 +263,9 @@ export async function adjustPlan(userId: string, id: string, form: RecordForm, u
   if (!p) return fail(404, 'This plan no longer exists.');
   if (p.plan?.state !== 'open') return fail(409, p.plan?.state === 'done' ? 'This plan is already a record: edit the record instead.' : 'This plan was deleted.');
   if (iso(p.updatedAt) !== updatedAt) return fail(409, CHANGED);
-  const c = await checkEntry(userId, form, { base: p, selfId: String(p._id) });
+  // (v4.50) An all-day plan stays a plan whatever its date: only Done / Done now / Start now
+  // make it a record. A time added to it follows the usual rule.
+  const c = await checkEntry(userId, form, { base: p, selfId: String(p._id), ...(allDayForm(form) ? { kind: 'plan' as const } : {}) });
   if (c.problems.length) return fail(422, 'Not saved.', c.problems);
   if (c.kind === 'plan') {
     const now = new Date();
@@ -297,7 +312,7 @@ export async function restorePlan(userId: string, id: string) {
 export async function settleOne(userId: string, plan: any, now = Date.now()): Promise<boolean> {
   const form = fromRecord(plan);
   if (form.plannedEnd.date || form.plannedEnd.hour) form.end = { ...form.plannedEnd };   // it ended as planned
-  const c = await checkEntry(userId, form, { base: plan, selfId: String(plan._id), now });
+  const c = await checkEntry(userId, form, { base: plan, selfId: String(plan._id), now, kind: 'record' });
   if (c.problems.length) return false;         // left in To confirm, where Hyoje sees why
   try { await happen(userId, plan, c.doc, 'auto'); return true; } catch (e: any) { if (e?.conflict) return false; throw e; }
 }

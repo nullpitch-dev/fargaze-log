@@ -77,10 +77,10 @@ const EMPTY_POINT = { timezone: null, datetime: null, year: null, month: null, d
 export const NO_END_NOTE = /^No end time: saved as an open record/;
 
 /** Moves an End still to come into plannedEnd (in place). True when it moved. */
-export function endAheadToPlanned(doc: any, warnings: string[], now = Date.now()): boolean {
+export function endAheadToPlanned(doc: any, warnings: string[], now = Date.now(), plan = false): boolean {
   if (!doc?.end?.year) return false;
   const startAt = instant(doc.start), endAt = instant(doc.end);
-  const isPlan = startAt != null && startAt > now;
+  const isPlan = plan || (startAt != null && startAt > now);
   // A date-only end is ahead from the day after today on (a trip entered on its last day
   // has ended); a timed one with a minute's grace for a clock that's a little ahead.
   const ahead = endAt != null && endAt > now + (doc.end.datetime ? 60_000 : 0);

@@ -423,16 +423,24 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // In the edit form: a record still going whose start moves ahead goes back to Coming up
   // (Hyoje, 17 Nov), so it shows as a plan too.
   const wasGoing = mode === 'edit' && !!rec?.form?.start?.hour && !rec?.form?.end?.hour;
+  // (v4.50, Hyoje 6 Dec) All day = sometime that day: a new one for today is a plan, a plan
+  // stays one whatever its date, and an all-day record moved to a later day goes back.
+  const allDayForm = !!form && !form.start.hour && !form.end.hour;
   const planning = (() => {
-    if ((!entryMode && !wasGoing) || !form?.start.date) return false;
+    if (!form?.start.date) return false;
+    if (mode === 'plan' && allDayForm) return true;
+    if (!entryMode && !wasGoing && !(mode === 'edit' && allDayForm)) return false;
     const l = localNow(Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London');
     const k = (d: string, h: string) => `${d} ${(h || '').padStart(5, '0')}`;
-    return form.start.hour ? k(form.start.date, form.start.hour) > k(l.date, l.hour) : form.start.date > l.date;
+    if (form.start.hour) return k(form.start.date, form.start.hour) > k(l.date, l.hour);
+    return mode === 'new' ? form.start.date >= l.date : form.start.date > l.date;
   })();
-  // An End typed before the start moved ahead becomes the planned end.
+  // An End typed before the start moved ahead becomes the planned end (one before the new
+  // start is simply dropped: an all-day record's End was its own old day).
   useEffect(() => {
     if (!planning || !form || (!form.end.date && !form.end.hour)) return;
-    setForm({ ...form, plannedEnd: form.plannedEnd.date || form.plannedEnd.hour ? form.plannedEnd : form.end, end: { date: '', hour: '', timezone: '' } });
+    const stale = !form.end.hour && !!form.end.date && form.end.date < form.start.date;
+    setForm({ ...form, plannedEnd: form.plannedEnd.date || form.plannedEnd.hour || stale ? form.plannedEnd : form.end, end: { date: '', hour: '', timezone: '' } });
   }, [planning, form]);
   const checking = dirty && !current && !checkError && !checkOffline;
   // Offline (#71 step 3): the phone's own checks — an activity from the list and a start date.
@@ -1246,7 +1254,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">{mode === 'new' ? 'New' : mode === 'plan' ? 'Plan' : 'Edit record'}</h1>
           {mode === 'edit' && <span className="text-xs text-stone-500 dark:text-zinc-400">Tab {rec.tab ?? '(none)'} · <span className="font-mono break-all">{rec.findRow}</span></span>}
-          {mode === 'plan' && <span className="text-xs text-stone-500 dark:text-zinc-400">Change anything; a start that has passed makes it a record.</span>}
+          {mode === 'plan' && <span className="text-xs text-stone-500 dark:text-zinc-400">Change anything; a start time that has passed makes it a record. All day stays a plan until Done.</span>}
           {mode === 'plan' && (
             <span className="flex flex-wrap gap-2 mt-1">
               <button onClick={() => planHappened('done')} disabled={saving} className={secondary}>Done as planned</button>

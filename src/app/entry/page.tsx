@@ -76,7 +76,8 @@ function when(it: Item, today: string, withDay = true, planned = true): string {
 }
 /** " · until 12:00" for something still going with a planned end (the day when it isn't the start's). */
 const until = (it: Item, today: string) =>
-  it.plannedEnd && (it.plannedEnd.hour || it.plannedEnd.date)
+  // (v4.50) Nothing to say when the planned end is only the start's own day.
+  it.plannedEnd && (it.plannedEnd.hour || (it.plannedEnd.date && it.plannedEnd.date !== it.start.date))
     ? ` · until ${it.plannedEnd.date && it.plannedEnd.date !== it.start.date ? `${dayLabel(it.plannedEnd.date, today)}${it.plannedEnd.hour ? ' ' : ''}` : ''}${it.plannedEnd.hour}`
     : '';
 const name = (it: Item) => (it.title ? `${it.activity} · ${it.title}` : it.activity);

@@ -113,9 +113,13 @@ async function prepare(userId: string, id: string, form: RecordForm): Promise<{ 
   // record keeps what was typed, as the sheet has no planned end.
   // A record still going whose start moves to the future goes back to Coming up as a plan
   // (Hyoje, 17 Nov), so its End, if any, is the planned end there too.
+  // (v4.50, Hyoje 6 Dec) An all-day record moved to a later day goes back too: a day still to
+  // come is a plan.
   const startAhead = (instantOf(doc.start) ?? 0) > Date.now();
-  if (base?.origin === 'app' || (isOpen(base) && startAhead)) endAheadToPlanned(doc, warnings); // sheet records keep their End
-  const toPlan = isOpen(base) && startAhead && !doc.end?.year;
+  const allDay = !String(doc.start?.hour ?? '').trim() && !String(doc.end?.hour ?? '').trim();
+  const goesBack = (isOpen(base) || allDay) && startAhead;
+  if (base?.origin === 'app' || goesBack) endAheadToPlanned(doc, warnings, undefined, goesBack); // sheet records keep their End
+  const toPlan = goesBack && !doc.end?.year;
 
   // Master lists. An unknown activity is already reported, so its pair is not.
   const checks = (await loadMasterChecks(userId)).filter(c => doc.activity.category || c.def.slug !== 'activity');
@@ -150,7 +154,8 @@ async function prepare(userId: string, id: string, form: RecordForm): Promise<{ 
 
   const archiveUntil = await getArchiveUntil(userId);
   const change = sheetChange(base, doc, yearTabFor(base, archiveUntil), yearTabFor(doc, archiveUntil), ctx.names);
-  if (!change.lines.length && !plannedEndChanged(base, doc) && !calendarChanged(base, doc) && !overlapChanged(base, doc)) problems.push('Nothing changed');
+  // A record already dated ahead (made before v4.50) may be saved as it is: it goes back.
+  if (!toPlan && !change.lines.length && !plannedEndChanged(base, doc) && !calendarChanged(base, doc) && !overlapChanged(base, doc)) problems.push('Nothing changed');
   const tight = tightenOnEnd(base, doc, [...new Set(problems)], warnings);
   let relaxed = relaxOpen(doc, tight.problems, tight.warnings);
   // Ended with details still to come (29 Nov): an open or already-marked record only.

@@ -98,6 +98,9 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
   for (const r of open as any[]) {
     const day = dateOf(r.start);
     // Its own planned end (10 Nov); one started from a plan before then: the plan's end.
+    // (v4.50) An all-day record with no End is not "going" today or ahead: on its day it is
+    // done (made before v4.50, from an all-day plan); a past one stays in Ongoing (periods).
+    if (!String(r.start?.hour ?? '').trim() && day >= today) continue;
     const it = item(r, r.plannedEnd?.year ? {} : { plannedEnd: plannedEnd.get(String(r._id)) ?? null });
     if (day === today || (day === yesterday && r.activity?.name === SLEEP)) inProgress.push(it);
     else if (day < today) ongoing.push(it);
