@@ -426,7 +426,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // In the edit form: a record still going whose start moves ahead goes back to Coming up
   // (Hyoje, 17 Nov), so it shows as a plan too.
   const wasGoing = mode === 'edit' && !!rec?.form?.start?.hour && !rec?.form?.end?.hour;
-  // (v4.50, Hyoje 6 Dec) All day = sometime that day: a new one for today is a plan, a plan
+  // (v4.50, Hyoje 6 Dec) All day = all day or sometime that day (Done / Done now decide): a new one for today is a plan, a plan
   // stays one whatever its date, and an all-day record moved to a later day goes back.
   const allDayForm = !!form && !form.start.hour && !form.end.hour;
   const planning = (() => {
