@@ -943,6 +943,14 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const fatKg = (weight: unknown, pct: unknown) =>
     typeof weight === 'number' && typeof pct === 'number' ? Math.round(weight * pct / 10) / 10 : null;
 
+  // Journey: Return type belongs to a 귀가 trip to 집 only (Design §15.7).
+  const needsReturn = (t: RecordForm['transport']) =>
+    t.purpose === names.purpose.home && (t.to.trim() === names.home || t.to.trim().startsWith(`${names.home} - `));
+  const patchTrip = (part: Partial<RecordForm['transport']>) => {
+    const next = { ...f.transport, ...part };
+    patch('transport', needsReturn(next) ? part : { ...part, returnType: '' });
+  };
+
   // Cost: the rate for a foreign amount.
   const latestRate = (cur: string) => opts.rates.find(r => r.currency === cur)?.rateKRW ?? null;
   const saved = rec.form.cost;
@@ -950,7 +958,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     ? Math.round((Number(saved.amountKRW) / Number(saved.amountForeign)) * 100) / 100 : null;
   // The currency shown: the form's, or in the entry app the home currency (names) while no amount is
   // typed and KRW wasn't picked. It goes into the form with the first amount typed.
-  const cur = f.cost.currency || (entryMode && !krwPicked && f.cost.amountKRW == null && f.cost.amountForeign == null
+  // (6 Dec) The edit form too: a cost with no amount yet (e.g. a record ended with details to come).
+  const cur = f.cost.currency || (!krwPicked && f.cost.amountKRW == null && f.cost.amountForeign == null
     && opts.currencies.includes(names.homeCurrency) ? names.homeCurrency : '');
   const rate: any = rateOverride !== undefined ? rateOverride
     : (cur === saved.currency && impliedRate != null ? impliedRate : latestRate(cur));
@@ -1253,7 +1262,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         <button onClick={goBack} className="text-xs text-stone-500 dark:text-zinc-400 hover:text-stone-800 dark:hover:text-zinc-100">← Back</button>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h1 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">{mode === 'new' ? 'New' : mode === 'plan' ? 'Plan' : 'Edit record'}</h1>
-          {mode === 'edit' && <span className="text-xs text-stone-500 dark:text-zinc-400">Tab {rec.tab ?? '(none)'} · <span className="font-mono break-all">{rec.findRow}</span></span>}
+          {mode === 'edit' && <span className="text-xs text-stone-500 dark:text-zinc-400"><span className="font-mono break-all">{rec.findRow}</span></span>}
           {mode === 'plan' && <span className="text-xs text-stone-500 dark:text-zinc-400">Change anything; a start time that has passed makes it a record. All day stays a plan until Done.</span>}
           {mode === 'plan' && (
             <span className="flex flex-wrap gap-2 mt-1">
@@ -1356,19 +1365,19 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
           {shown('transport') && (
             <Section title={`Journey${req('transport')}`} onRemove={journeyNeeded ? undefined : removeBtn('transport')}>
-              {/* One row each on the phone too (Hyoje, 12 Nov). Return type only for 귀가 to 집
-                  (the one case that needs it), or when the record has one already. */}
+              {/* One row each on the phone too (Hyoje, 12 Nov). Return type only for 귀가 to 집, the one
+                  case Journeys reads it (6 Dec: no longer also when a record has one); a change to the
+                  journey that leaves another case clears it. */}
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                <Field label="From"><Text value={f.transport.from} onChange={v => patch('transport', { from: v })} suggest={placeSuggest} /></Field>
-                <Field label="To"><Text value={f.transport.to} onChange={v => patch('transport', { to: v })} suggest={placeSuggest} /></Field>
+                <Field label="From"><Text value={f.transport.from} onChange={v => patchTrip({ from: v })} suggest={placeSuggest} /></Field>
+                <Field label="To"><Text value={f.transport.to} onChange={v => patchTrip({ to: v })} suggest={placeSuggest} /></Field>
               </div>
               {(() => {
-                const home = f.transport.to.trim() === names.home || f.transport.to.trim().startsWith(`${names.home} - `);
-                const needReturn = (home && f.transport.purpose === names.purpose.home) || !!f.transport.returnType;
+                const needReturn = needsReturn(f.transport);
                 return (
                   <div className={`grid gap-2.5 sm:gap-3 ${needReturn ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                    <Field label="Purpose" group><Choice value={f.transport.purpose} onChange={v => patch('transport', { purpose: v })} options={ref('transport.purpose')} cols={2} /></Field>
-                    <Field label="Method" group><Choice value={f.transport.method} onChange={v => patch('transport', { method: v })} options={ref('transport.method')} cols={2} /></Field>
+                    <Field label="Purpose" group><Choice value={f.transport.purpose} onChange={v => patchTrip({ purpose: v })} options={ref('transport.purpose')} cols={2} /></Field>
+                    <Field label="Method" group><Choice value={f.transport.method} onChange={v => patchTrip({ method: v })} options={ref('transport.method')} cols={2} /></Field>
                     {needReturn && <Field label="Return type" group><Choice value={f.transport.returnType} onChange={v => patch('transport', { returnType: v })} options={ref('transport.returnType')} cols={1} maxLen={8} /></Field>}
                   </div>
                 );
