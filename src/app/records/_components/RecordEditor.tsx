@@ -27,8 +27,8 @@ import { useRouter } from 'next/navigation';
 import type { RecordForm, FormFood, FormAlcohol, FormItem, FormExercise } from '@/lib/records/form';
 import { mealTotalText } from '@/lib/records/meal';
 import type { FormOptions } from '@/lib/records/formOptions';
-import { Choice, Field, IngredientsNote, ItemList, NoteBox, NumberBox, PickText, Row, Section, Select, TagInput, Text, ToggleChips, OnePills, addBtn, inputCls } from './fields';
-import { PeopleEditor } from './PeopleEditor';
+import { AddLink, Choice, Field, IngredientsNote, ItemList, NoteBox, NumberBox, PickText, Row, Section, Select, TagInput, Text, ToggleChips, OnePills, addBtn, inputCls, shownCls } from './fields';
+import { PeopleEditor, withNewGroup } from './PeopleEditor';
 import { RepeatField, ScopeDialog, describe, sameSchedule, scheduleOf, type Schedule } from './RepeatPicker';
 import { OverlapBlock, checkOverlaps, ownChoice, questionsKey, type OverlapChoice, type OverlapInfo } from './OverlapBlock';
 import { ChangeTable, type Line, type Plain } from './ChangeTable';
@@ -1172,12 +1172,17 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const foodShares = portionsFromAmounts(f.food.foods);
   const mealTotal = mealTotalText(f.food.foods);
   const portionSum = f.food.foods.reduce((a, x) => a + (typeof (x as Portioned).portion === 'number' ? Number((x as Portioned).portion) : 0), 0);
+  // "+ Add a food / drink" in the subheading line (8 Dec): the same as the list's own add.
+  const addFoodRow = (kind: 'drinks' | 'foods') => {
+    const v = [...f.food[kind], blankFood()];
+    patch('food', { [kind]: kind === 'foods' && whole ? shareWhole(v, whole) : v } as any);
+  };
   const foodRows = (kind: 'drinks' | 'foods') => (
     <ItemList<FormFood>
       items={f.food[kind]}
       onChange={v => patch('food', { [kind]: kind === 'foods' && whole ? shareWhole(v, whole) : v } as any)}
       blank={blankFood}
-      addLabel={kind === 'drinks' ? '+ Add a drink' : '+ Add a food'}
+      noAdd
       render={(x, setX, i) => (
         <div className="flex flex-col gap-2">
           {/* One row even on a narrow phone (Hyoje, 14 Nov): the name takes the room; amount,
@@ -1188,7 +1193,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             <Text value={x.unit} onChange={v => setX({ unit: v })} suggest={used.foodUnits} placeholder="Unit" disabled={kind === 'foods' && wholeOn} className={unitW} wideList />
             {kind === 'foods' && (wholeOn
               ? <NumberBox value={typeof (x as Portioned).portion === 'number' ? Math.round((x as Portioned).portion as number) : (x as Portioned).portion ?? null} onChange={v => setX({ portion: v } as any)} placeholder="%" suffix="%" className={pctW} />
-              : <div title="Portion: this food's share of the meal" className={`${pctW} shrink-0 rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-1 py-1.5 text-sm text-right font-mono text-stone-500 dark:text-zinc-400`}>
+              : <div title="Portion: this food's share of the meal" className={`${pctW} shrink-0 rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-1 py-1 text-sm text-right font-mono text-stone-500 dark:text-zinc-400`}>
                   {foodShares[i] != null ? `${Math.round(foodShares[i]!)}%` : '—'}
                 </div>)}
           </div>
@@ -1292,7 +1297,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             </div>
           )}
 
-          <Section title="Activity">
+          <Section title="Activity" action={!(infoOpen || f.activity.additionalInfo.trim()) && <AddLink onClick={() => setInfoOpen(true)}>+ Additional info</AddLink>}>
             {/* Denser on the Fold 6 outer screen (Hyoje, 9 Nov): pairs share a row everywhere. */}
             {/* relative: the activity suggestions use the whole row, Title included (Hyoje, 10 Nov). */}
             <div className="relative grid grid-cols-[minmax(0,3fr)_minmax(0,7fr)] gap-3">
@@ -1301,18 +1306,20 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
               </Field>
               <Field label="Title"><Text value={f.activity.title} onChange={v => patch('activity', { title: v })} clearable /></Field>
             </div>
-            {infoOpen || f.activity.additionalInfo.trim()
-              ? <Field label="Additional info"><Text value={f.activity.additionalInfo} onChange={v => patch('activity', { additionalInfo: v })} clearable /></Field>
-              : <div><button type="button" className={addBtn} onClick={() => setInfoOpen(true)}>+ Additional info</button></div>}
+            {(infoOpen || f.activity.additionalInfo.trim()) && <Field label="Additional info"><Text value={f.activity.additionalInfo} onChange={v => patch('activity', { additionalInfo: v })} clearable /></Field>}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Cross activity" group><Choice value={f.activity.crossActivity} onChange={v => patch('activity', { crossActivity: v })} options={ref('activity.crossActivity')} cols={2} /></Field>
               <Field label="Relationship">
-                <div aria-readonly data-testid="relationship" className="rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-2 py-1.5 text-sm text-stone-600 dark:text-zinc-300">{relationshipOf(f.people, names)}</div>
+                <div aria-readonly data-testid="relationship" className={`${shownCls} text-stone-600 dark:text-zinc-300`}>{relationshipOf(f.people, names)}</div>
               </Field>
             </div>
           </Section>
 
-          <Section title="Time">
+          <Section title="Time" help={planning
+              ? 'A plan: the planned end is when it should end. End is set when it happens.'
+              : 'No times = all day. A start time without an end time = still going (an open record).'}
+            action={!planning && !plannedOpen && !(f.plannedEnd.date || f.plannedEnd.hour) && !f.end.hour && (entryMode || !f.end.date || !!f.start.hour)
+              && <AddLink onClick={openPlanned}>+ Planned end</AddLink>}>
             {point('start')}
             {planning ? point('plannedEnd') : point('end')}
             {!planning && (plannedOpen ? point('plannedEnd') : f.plannedEnd.date || f.plannedEnd.hour ? (
@@ -1321,9 +1328,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                 <button type="button" className={addBtn} onClick={openPlanned} aria-label="Change the planned end">✎</button>
                 <button type="button" className={addBtn} onClick={clearPlanned} aria-label="Remove the planned end">×</button>
               </div>
-            ) : !f.end.hour && (entryMode || !f.end.date || !!f.start.hour) && (
-              <div><button type="button" className={addBtn} onClick={openPlanned}>+ Planned end</button></div>
-            ))}
+            ) : null)}
+            {/* Repeat and the Google Calendar tick share a row (8 Dec). */}
+            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
             {/* Repeats, as Google Calendar (24 Nov): New form and plans. */}
             {entryMode && <RepeatField value={repeat} onChange={setRepeat} date={f.start.date} disabled={saving} />}
             {/* A record (25 Nov): made to repeat from its date — it counts as the first; one that
@@ -1334,17 +1341,16 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                   <span className="text-xs text-stone-400 dark:text-zinc-500">From a repeat: change or stop it from one of its plans.</span>
                 </div>
               : <RepeatField value={repeat} onChange={setRepeat} date={f.start.date} disabled={saving} />)}
+            {/* Google Calendar (§15.9, Hyoje 26 Nov): sent to the chosen calendar — Family for now. */}
+            <div className="pt-1"><CalendarTick value={f.calendar ?? ''} onChange={v => set('calendar', v)} disabled={saving} /></div>
+            </div>
             {/* Overlaps (5 Dec, §15.17): what ran at its start, and what started during it. */}
             {!planning && (
               <OverlapBlock form={f} selfId={id} value={f.overlap ?? ''} onChange={v => set('overlap', v)}
                 others={overlapOthers} onOthers={setOverlapOthers} info={overlapInfo} onInfo={setOverlapInfo} disabled={saving}
                 onEndAt={p => set('end', p)} />
             )}
-            {/* Google Calendar (§15.9, Hyoje 26 Nov): sent to the chosen calendar — Family for now. */}
-            <CalendarTick value={f.calendar ?? ''} onChange={v => set('calendar', v)} disabled={saving} />
-            <p className="text-xs text-stone-400 dark:text-zinc-500">{planning
-              ? 'A plan: the planned end is when it should end. End is set when it happens.'
-              : 'No times = all day. A start time without an end time = still going (an open record).'}</p>
+
           </Section>
 
           <Section title={`Place${req('place')}`}>
@@ -1365,7 +1371,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           </Section>
 
           {shown('people') && (
-            <Section title={`People${req('people')}`} onRemove={removeBtn('people')}>
+            <Section title={`People${req('people')}`} onRemove={removeBtn('people')} action={<AddLink onClick={() => set('people', withNewGroup(f.people))}>+ Add a group</AddLink>}>
               <PeopleEditor people={f.people} onChange={v => set('people', v)} methods={ref('people.method')} categories={ref('people.category')} names={used.people} />
             </Section>
           )}
@@ -1410,7 +1416,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                     <Field label={`Amount (${cur})`}><NumberBox value={f.cost.amountForeign} onChange={v => patch('cost', { currency: cur, amountForeign: v, amountKRW: krw(v, rate) })} /></Field>
                     <Field label={`Rate (₩ per 1 ${cur})`}><NumberBox value={rate} onChange={v => { setRateOverride(v); patch('cost', { amountKRW: krw(f.cost.amountForeign, v) }); }} /></Field>
                     <Field label="Amount (KRW)" note="Calculated">
-                      <div className="rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-2 py-1.5 text-sm text-right font-mono text-stone-600 dark:text-zinc-300">
+                      <div className={`${shownCls} text-right font-mono text-stone-600 dark:text-zinc-300`}>
                         {f.cost.amountKRW != null && f.cost.amountKRW !== ('' as any) ? `₩${Number(f.cost.amountKRW).toLocaleString('en-GB')}` : '—'}
                       </div>
                     </Field>
@@ -1423,8 +1429,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           )}
 
           {shown('purchase') && (
-            <Section title={`Purchases${req('purchase')}`} onRemove={removeBtn('purchase')} onReset={resetBtn('purchase')}>
-              <ItemList<FormItem> items={f.purchase} onChange={v => set('purchase', v)} blank={blankItem} addLabel="+ Add an item"
+            <Section title={`Purchases${req('purchase')}`} onRemove={removeBtn('purchase')} onReset={resetBtn('purchase')}
+              action={<AddLink onClick={() => set('purchase', [...f.purchase, blankItem()])}>+ Add an item</AddLink>}>
+              <ItemList<FormItem> items={f.purchase} onChange={v => set('purchase', v)} blank={blankItem} noAdd
                 render={(x, setX) => (
                   <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2">
                     <Text value={x.item} onChange={v => setX({ item: v })} suggest={used.purchaseItems} placeholder="Item" className="col-span-2 sm:col-span-1" clearable />
@@ -1437,13 +1444,12 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
           {shown('food') && (
             <Section title={`Food & drink${req('food')}`} onRemove={removeBtn('food')} onReset={resetBtn('food')}>
-              {/* Denser (Hyoje, 8 Dec): Type on the left in two columns (three rows, room for
-                  음료/간식 at 344 px); on the right Carbs / Fat / Spicy as rows and the levels as
-                  columns, lined up with Type's rows. */}
-              <div className="grid grid-cols-2 gap-3">
+              {/* Lower (Hyoje, 8 Dec): Type and its two rows of pills on the left (pills as wide as
+                  their words); Carbs / Fat / Spicy as three short rows on the right, from the top. */}
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
                 <div className="flex flex-col gap-1"><span className={subhead}>Type</span>
-                  <OnePills value={f.food.type} options={ref('food.type')} onChange={v => patch('food', { type: v })} cols={2} /></div>
-                <div className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1">
+                  <OnePills value={f.food.type} options={ref('food.type')} onChange={v => patch('food', { type: v })} fit /></div>
+                <div className="grid grid-cols-[auto_6rem] items-center gap-x-2 gap-y-1">
                   {(['carbs', 'fat', 'spiciness'] as const).map(k => (
                     <Fragment key={k}><span className={subhead}>{k === 'carbs' ? 'Carbs' : k === 'fat' ? 'Fat' : 'Spicy'}</span>
                       <OnePills value={f.food[k]} options={ref('nutrient_level')} onChange={v => patch('food', { [k]: v })} cols={Math.max(1, ref('nutrient_level').length)} /></Fragment>
@@ -1459,6 +1465,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                     <input type="checkbox" checked={wholeOn} onChange={e => toggleWhole(e.target.checked)} className="accent-stone-700 dark:accent-zinc-300" />
                     Whole meal amount
                   </label>
+                  <AddLink onClick={() => addFoodRow('foods')}>+ Add a food</AddLink>
                 </div>
                 {whole && (
                   <div className="grid grid-cols-2 gap-2 rounded border border-stone-200 dark:border-zinc-700 p-2">
@@ -1472,10 +1479,13 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                 )}
                 {foodRows('foods')}
               </div>
-              <div className="flex flex-col gap-1"><span className={subhead}>Drinks</span>{foodRows('drinks')}</div>
               <div className="flex flex-col gap-1">
-                <span className={subhead}>Alcohol</span>
-                <ItemList<FormAlcohol> items={f.food.alcohols} onChange={v => patch('food', { alcohols: v })} blank={blankAlcohol} addLabel="+ Add alcohol"
+                <div className="flex items-center justify-between gap-2"><span className={subhead}>Drinks</span><AddLink onClick={() => addFoodRow('drinks')}>+ Add a drink</AddLink></div>
+                {foodRows('drinks')}
+              </div>
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center justify-between gap-2"><span className={subhead}>Alcohol</span><AddLink onClick={() => patch('food', { alcohols: [...f.food.alcohols, blankAlcohol()] })}>+ Add alcohol</AddLink></div>
+                <ItemList<FormAlcohol> items={f.food.alcohols} onChange={v => patch('food', { alcohols: v })} blank={blankAlcohol} noAdd
                   render={(x, setX) => (
                     <div className="flex flex-col gap-2">
                       <div className="flex gap-1.5">
@@ -1491,8 +1501,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           )}
 
           {shown('exercise') && (
-            <Section title={`Exercise${req('exercise')}`} onRemove={removeBtn('exercise')} onReset={resetBtn('exercise')}>
-              <ItemList<FormExercise> items={f.exercise} onChange={v => set('exercise', v)} blank={blankExercise} addLabel="+ Add an exercise"
+            <Section title={`Exercise${req('exercise')}`} onRemove={removeBtn('exercise')} onReset={resetBtn('exercise')}
+              action={<AddLink onClick={() => set('exercise', [...f.exercise, blankExercise()])}>+ Add an exercise</AddLink>}>
+              <ItemList<FormExercise> items={f.exercise} onChange={v => set('exercise', v)} blank={blankExercise} noAdd
                 render={(x, setX) => (
                   <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2">
                     <Text value={x.item} onChange={v => setX({ item: v })} suggest={used.exerciseItems} placeholder="Exercise" className="col-span-2 sm:col-span-1" />
@@ -1514,7 +1525,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                 <Field label="Muscle mass"><NumberBox value={f.body.muscleMass} onChange={v => patch('body', { muscleMass: v })} suffix="kg" /></Field>
                 <Field label="Body fat"><NumberBox value={f.body.bodyFatPercent} onChange={v => patch('body', { bodyFatPercent: v, bodyFat: fatKg(f.body.weight, v) })} suffix="%" /></Field>
                 <Field label="Body fat" note="Calculated">
-                  <div className="rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-2 py-1.5 text-sm text-right font-mono text-stone-600 dark:text-zinc-300">
+                  <div className={`${shownCls} text-right font-mono text-stone-600 dark:text-zinc-300`}>
                     {f.body.bodyFat != null && (f.body.bodyFat as any) !== '' ? `${f.body.bodyFat} kg` : '—'}
                   </div>
                 </Field>

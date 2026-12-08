@@ -209,6 +209,10 @@ function EntryHome() {
     on(); mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
+  // Done open or folded (8 Dec), remembered on this device.
+  const [doneOpen, setDoneOpenState] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem('fg-done-open') === '0') setDoneOpenState(false); } catch { /* none */ } }, []);
+  const setDoneOpen = (v: boolean) => { setDoneOpenState(v); try { localStorage.setItem('fg-done-open', v ? '1' : '0'); } catch { /* none */ } };
   const showSide = (v: boolean) => { setSide(v); try { localStorage.setItem('fg-side-calendar', v ? '1' : '0'); } catch { /* none */ } };
   /** A record or plan on the side calendar: the same pane as Done's. */
   const openEvent = (e: CalendarEvent) => {
@@ -787,7 +791,7 @@ function EntryHome() {
         )}
 
         <section className="flex flex-col gap-2">
-          <h2 className={heading}>Coming up</h2>
+          <h2 className={heading}>Coming up <span className="normal-case tracking-normal font-normal">({view.comingUp.length})</span></h2>
           {view.comingUp.length > 0 ? (
             <ul className={card}>
               {view.comingUp.map(it => row(it,
@@ -802,7 +806,7 @@ function EntryHome() {
         </section>
 
         <section className="flex flex-col gap-2">
-          <h2 className={heading}>In progress</h2>
+          <h2 className={heading}>In progress <span className="normal-case tracking-normal font-normal">({view.inProgress.length})</span></h2>
           {view.inProgress.length > 0 ? (
             <ul className={card}>
               {view.inProgress.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
@@ -813,14 +817,19 @@ function EntryHome() {
           ) : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing running.</p>}
         </section>
 
-        <section className="flex flex-col gap-2">
-          <h2 className={heading}>Done</h2>
+        {/* Done folds like Ongoing (Hyoje, 8 Dec); open by default, the last choice kept on this device. */}
+        <details className="group flex flex-col" open={doneOpen} onToggle={e => setDoneOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary className={`${heading} cursor-pointer list-none flex items-center gap-1 select-none`}>
+            <span className="inline-block transition-transform group-open:rotate-90">›</span> Done <span className="normal-case tracking-normal font-normal">({view.done.length})</span>
+          </summary>
+          <div className="mt-2">
           {view.done.length > 0
             ? <ul className={card}>{view.done.map(it => row(it,
                 it.seconds ? <span className="shrink-0 pt-0.5 text-xs tabular-nums text-stone-500 dark:text-zinc-400">{formatDuration(it.seconds)}</span> : null,
                 () => openPane(it.id), when(it, today, it.start.date !== today)))}</ul>
             : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing finished yet today.</p>}
-        </section>
+          </div>
+        </details>
 
         {view.ongoing.length > 0 && (
           <details className="group">

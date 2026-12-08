@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.53  |  6 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.54  |  8 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.54","8 Dec 2026","FORM AND NOW PAGE IMPROVEMENTS (new §15.18, Hyoje 8 Dec): the menu and page Today is renamed Now; Coming up, In progress and Done show their counts and Done folds (remembered on the device); the Whole meal tick is saved on the record (food.wholeMeal, §5.2) and the form reopens with it on, and with it off the foods' total shows; Food's Carbs / Fat / Spicy are three short rows beside Type; × clears long boxes; the phone keyboard's Done key on name and ingredient boxes, and a word typed there is added when the box is left; every '+ Add …' is a small link on its heading line; Repeat and the Google Calendar tick share a row and the Time help sits behind a ?; boxes about 30 px tall; People's Remove group is a ×; the Activities list keeps a category on one line; Insights loses its subtitle. Debug routes: test-sheets removed; data-check and db-stats read the signed-in user only."],
     ["4.53","6 Dec 2026","Wording only (§15.7, Hyoje 6 Dec): an all-day plan is ALL DAY or SOMETIME THAT DAY — not always the latter. Done (all day) records the first, Done now the second; the rule of v4.50 is unchanged."],
     ["4.50","6 Dec 2026","ALL-DAY PLANS STAY PLANS UNTIL DONE (§15.7, Hyoje 6 Dec). An all-day plan is a plan whose time is not decided yet: it stays in Coming up until Done, Done now or Start now — also when its day comes or passes, and when its form moves it to today or a past date. A new all-day entry for TODAY is a plan (until v4.49 it was a record at once, from 00:00); a past day is a record, a later day a plan. A record whose date moves to a later day, all-day ones included, goes back to Coming up. Today no longer lists an all-day record with no End dated today or later under In progress, and ‘until’ is left out when the planned end has no time to show. Found by Hyoje: an overdue all-day plan moved to today on its form became an open record (‘since tomorrow · All day · until ·’ after a second move)."],
     ["4.49","5 Dec 2026","The record pane’s Someone else’s place gets the same Map / + link as Place (§15.7, Hyoje)."],
@@ -457,6 +458,7 @@ C(table(["Field Path","Type","Source Column","Notes"],[
   ["food.alcohols[].amount","String","섭취량 (col AY)",""],
   ["food.alcohols[].unit","String","술단위 (col AZ)",""],
   ["food.alcohols[].note","String","추가정보 (col BA)","Brand name or free text note"],
+  ["food.wholeMeal","Boolean","—","(v4.54, §15.18) true when the foods were entered as one whole-meal amount (the form's tick), only with two or more foods; absent otherwise. App only; not exported"],
 ],[2400,1200,2200,3560]));
 C(spacer());
 
@@ -3078,6 +3080,23 @@ C(
   bullet("Tests (npm test, 75 with the rest): the layers (interrupt, share, chains, a record begun before the period, background rules 1–3), the stored-over-shape choice, Sum, the form’s questions (a)/(b) for every shape, one-tap default, Today’s standing, the export columns, the pane’s figures and words, the form saving any of the three choices (a 5 Dec bug: Save knew only two). The old vs new comparison was run once in the cloud. Rendered at 344 px: the Overlaps block, Today’s tags and menu, the pane"),
 );
 
+C(h2("15.18 Form and Now page improvements (v4.54)"));
+C(p("Asked for by Hyoje on 8 Dec from daily use; the form layout was proposed first and approved by him."));
+C(h3("15.18.1 The Now page"));
+C(bullet("The menu item and page heading Today are renamed Now (Hyoje: Today was confusing beside the Calendar's own Today button). The route stays /entry. The day label 'Today' in rows and the Calendar's Today button are unchanged"));
+C(bullet("Coming up, In progress and Done show their counts, as Ongoing did: 'DONE (3)'. Done folds like Ongoing; open by default, the last choice kept on the device (fg-done-open)"));
+C(h3("15.18.2 The record form"));
+C(bullet("WHOLE MEAL: the tick is saved on the record as food.wholeMeal (two or more foods only). An edit reopens with it on when the record was saved that way and nothing typed would be lost (the same test as the entry app's start); records saved before 8 Dec have no flag and open with it off. A tick-only edit is a change (wholeMealChanged). With the tick off, the foods' total shows beside Foods: 'Total 1.5 인분'; mixed units each summed, 'Total 1 인분 + 200 g'; nothing when an amount is missing (mealTotalText, src/lib/records/meal.ts)"));
+C(bullet("FOOD & DRINK: Type on the left, its pills as wide as their words (two rows: 아침 점심 저녁 / 음료/간식 음주); on the right Carbs, Fat and Spicy as three short rows with the levels as columns, from the top — lower than the old five columns. The level order is the Nutrient level list's"));
+C(bullet("CLEAR: an × inside Title, Additional info, Place, Detail, Online, Someone else's place, From, To, the cost category and purchase items empties the box (Text clearable). Not in Activity: its box is narrow and the names short"));
+C(bullet("NAMES AND INGREDIENTS: the boxes ask the phone's keyboard for Done (enterKeyHint), and a word typed there is added when the box is left — Samsung's keyboard showed Next, which moved on without adding the name. A tap on a suggestion does not leave the box"));
+C(bullet("PEOPLE: a group's Remove group is a × at its top right, as the other cards"));
+C(bullet("LAYOUT (Hyoje: too many different things on the left edge; boxes taller than the pills): every '+ Add …' (Additional info, Planned end, a group, an item, an exercise, a food, a drink, alcohol) is a small grey link at the right end of its heading line, not a dashed box on the left; an empty list shows only its heading line. Repeat and the Google Calendar tick share a row. The Time section's help line sits behind a '?' beside TIME. Inputs and read-only boxes are about 30 px tall (were 34; inputCls py-1, shownCls); the ingredient and name box is as tall as the chips beside it. On the Fold's outer screen (344 px) the sample breakfast form went from 2,428 to 2,159 px"));
+C(h3("15.18.3 Other"));
+C(bullet("Admin: the Activities and Cost lists keep a category on one line (column noWrap)"));
+C(bullet("Insights: the subtitle 'Data-driven life analytics' removed"));
+C(bullet("Debug routes (before the demo site): /api/test-sheets removed (it read the sheet; unused); /api/data-check reads the signed-in user (was 'hyoje'); /api/db-stats counts and samples the signed-in user's records only"));
+
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3310,7 +3329,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.53 — 6 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.54 — 8 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3347,6 +3366,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.53.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.53.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.54.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.54.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

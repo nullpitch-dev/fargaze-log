@@ -9,7 +9,7 @@
 // of entries with the same method and type, as the sheet's people cells show them.
 
 import type { FormPerson } from '@/lib/records/form';
-import { Choice, Field, TagInput, addBtn } from './fields';
+import { Choice, Field, TagInput } from './fields';
 
 interface Group { method: string; category: string; names: string[] }
 
@@ -29,6 +29,9 @@ function flatten(groups: Group[]): FormPerson[] {
     ? g.names.map(target => ({ method: g.method, category: g.category, target }))
     : [{ method: g.method, category: g.category, target: '' }]));
 }
+
+/** A new empty group (the "+ Add a group" link in the People heading, 8 Dec). */
+export const withNewGroup = (people: FormPerson[]): FormPerson[] => [...people, { method: '', category: '', target: '' }];
 
 export function PeopleEditor({ people, onChange, methods, categories, names }: {
   people: FormPerson[];
@@ -58,9 +61,6 @@ export function PeopleEditor({ people, onChange, methods, categories, names }: {
           </div>
         </div>
       ))}
-      <div>
-        <button type="button" onClick={() => onChange([...people, { method: '', category: '', target: '' }])} className={addBtn}>+ Add a group</button>
-      </div>
     </div>
   );
 }

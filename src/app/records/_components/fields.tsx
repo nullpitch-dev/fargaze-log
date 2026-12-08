@@ -8,18 +8,37 @@ import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackToClose } from '@/app/_components/useBackToClose';
 
-export const inputCls = 'w-full min-w-0 bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-2 py-1.5 text-sm text-stone-900 dark:text-zinc-50 placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-stone-500 dark:focus:border-zinc-400 dark:[color-scheme:dark]';
+// About 30 px tall (Hyoje, 8 Dec: the boxes were taller than the pills beside them; was py-1.5).
+export const inputBase = 'w-full min-w-0 bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-2 text-stone-900 dark:text-zinc-50 placeholder-stone-400 dark:placeholder-zinc-500 focus:outline-none focus:border-stone-500 dark:focus:border-zinc-400 dark:[color-scheme:dark]';
+export const inputCls = `${inputBase} py-1 text-sm`;
+/** A read-only box with the inputs' height (Relationship, calculated amounts). */
+export const shownCls = 'rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-2 py-1 text-sm';
 export const linkBtn = 'text-xs text-stone-500 dark:text-zinc-400 hover:text-stone-800 dark:hover:text-zinc-100';
 export const addBtn = 'text-xs px-2 py-1 rounded border border-dashed border-stone-300 dark:border-zinc-600 text-stone-600 dark:text-zinc-300 hover:bg-stone-50 dark:hover:bg-zinc-800';
 
 // ── Layout ───────────────────────────────────────────────────────────────────
 
-export function Section({ title, onRemove, onReset, children, folded, summary }: { title: string; onRemove?: () => void; onReset?: () => void; children: ReactNode;
+/** "+ Add …" as a small link at the right end of a heading line (Hyoje, 8 Dec: one kind of
+ *  add control, none of them dashed boxes on the left edge). */
+export function AddLink({ onClick, children, disabled }: { onClick: () => void; children: ReactNode; disabled?: boolean }) {
+  return <button type="button" onClick={onClick} disabled={disabled} className={`${linkBtn} whitespace-nowrap disabled:opacity-40`}>{children}</button>;
+}
+
+export function Section({ title, onRemove, onReset, children, folded, summary, action, help }: { title: string; onRemove?: () => void; onReset?: () => void; children: ReactNode;
+  /** Shown first at the right of the title line: an AddLink (8 Dec). */
+  action?: ReactNode;
+  /** A note behind a "?" beside the title (8 Dec: the Time section's help line). */
+  help?: string;
   /** Starts folded: the title opens it (Notes, Hyoje 22 Nov). Default off. */
   folded?: boolean;
   /** Shown grey beside the title while folded (the first line of the notes). */
   summary?: string }) {
   const [open, setOpen] = useState(!folded);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpBtn = help && (
+    <button type="button" onClick={() => setHelpOpen(v => !v)} aria-expanded={helpOpen} aria-label="Help" title="Help"
+      className="ml-2 inline-flex h-4 w-4 items-center justify-center rounded-full border border-stone-300 dark:border-zinc-600 text-[10px] font-normal normal-case tracking-normal text-stone-500 dark:text-zinc-400 align-middle">?</button>
+  );
   return (
     // Denser, with titles and borders that stand out more (Hyoje, 12 Nov).
     <section className="bg-white dark:bg-zinc-900 border-[1.5px] sm:border border-stone-400 dark:border-zinc-500 rounded-lg px-3 py-2.5 sm:p-4 shadow-sm">
@@ -30,13 +49,15 @@ export function Section({ title, onRemove, onReset, children, folded, summary }:
             {!open && summary && <span className="truncate text-xs text-stone-400 dark:text-zinc-500">{summary}</span>}
           </button>
         ) : (
-          <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-700 dark:text-zinc-200">{title}</h2>
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-stone-700 dark:text-zinc-200">{title}{helpBtn}</h2>
         )}
         <span className="flex items-center gap-3">
+          {open && action}
           {open && onReset && <button type="button" onClick={onReset} className={linkBtn} title="Clear what was measured or paid, keep the rest">Reset</button>}
           {onRemove && <button type="button" onClick={onRemove} className={linkBtn} title="Empty this section and hide it">Remove</button>}
         </span>
       </div>
+      {open && helpOpen && help && <p className="-mt-1 mb-2 text-xs text-stone-500 dark:text-zinc-400">{help}</p>}
       {open && <div className="flex flex-col gap-2.5">{children}</div>}
     </section>
   );
@@ -80,7 +101,7 @@ export function filterSuggestions(all: string[], text: string, max = 8): string[
   return [...exact, ...others].slice(0, max);
 }
 
-export function Text({ value, onChange, placeholder, suggest, describe, onPick, className = '', autoFocus, onEnter, onBlur, disabled, wideList, keepOpen, clearable }: {
+export function Text({ value, onChange, placeholder, suggest, describe, onPick, className = '', autoFocus, onEnter, onBlur, disabled, wideList, keepOpen, clearable, small }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -103,6 +124,8 @@ export function Text({ value, onChange, placeholder, suggest, describe, onPick, 
   keepOpen?: boolean;
   /** An × inside the box empties it (Hyoje, 8 Dec: long places and titles). Default off. */
   clearable?: boolean;
+  /** Chip height (TagInput's box, 8 Dec: as tall as the chips beside it). Default off. */
+  small?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -138,7 +161,7 @@ export function Text({ value, onChange, placeholder, suggest, describe, onPick, 
         // (Hyoje, 8 Dec: Samsung's Next moved on and the new name was never added).
         enterKeyHint={onEnter ? 'done' : undefined}
         disabled={disabled}
-        className={`${inputCls} ${showClear ? 'pr-7' : ''} disabled:bg-stone-100 dark:disabled:bg-zinc-800 disabled:text-stone-500 dark:disabled:text-zinc-400`}
+        className={`${small ? `${inputBase} py-0.5 text-xs` : inputCls} ${showClear ? 'pr-7' : ''} disabled:bg-stone-100 dark:disabled:bg-zinc-800 disabled:text-stone-500 dark:disabled:text-zinc-400`}
       />
       {showClear && (
         <button type="button" aria-label="Clear" tabIndex={-1}
@@ -372,10 +395,12 @@ export function Choice({ value, options, onChange, empty, maxPills = 6, maxLen =
 /** One choice as small pills in a grid of `cols` columns (Hyoje, 12 Nov: Food's type and
  *  levels — one tap instead of a drop-down). A tap on the chosen one clears it; a value not
  *  in the list shows red, as in ToggleChips. */
-export function OnePills({ value, options, onChange, cols = 1 }: { value: string; options: string[]; onChange: (v: string) => void; cols?: number }) {
+export function OnePills({ value, options, onChange, cols = 1, fit }: { value: string; options: string[]; onChange: (v: string) => void; cols?: number;
+  /** Pills as wide as their words, wrapping (Food's Type, 8 Dec), instead of the grid. Default off. */
+  fit?: boolean }) {
   const all = value && !options.includes(value) ? [...options, value] : options;
   return (
-    <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div className={fit ? 'flex flex-wrap gap-1 [&>button]:px-1.5' : 'grid gap-1'} style={fit ? undefined : { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {all.map(o => {
         const on = o === value;
         const outside = on && !options.includes(o);
@@ -440,7 +465,7 @@ export function TagInput({ values, onChange, suggest, describe, known, placehold
         </span>
       ))}
       <Text value={draft} onChange={setDraft} suggest={rest} describe={describe} onPick={add} onEnter={() => add(draft)} onBlur={addTyped}
-        placeholder={placeholder} className="w-36 flex-none" keepOpen />
+        placeholder={placeholder} className="w-36 flex-none" keepOpen small />
       {extra}
     </div>
   );
@@ -449,13 +474,16 @@ export function TagInput({ values, onChange, suggest, describe, known, placehold
 // ── Item lists ───────────────────────────────────────────────────────────────
 
 /** A list of cards (purchases, foods, exercise …): × removes one, + adds one. */
-export function ItemList<T>({ items, onChange, blank, render, addLabel = '+ Add' }: {
+export function ItemList<T>({ items, onChange, blank, render, addLabel = '+ Add', noAdd }: {
   items: T[];
   onChange: (v: T[]) => void;
   blank: () => T;
   render: (item: T, set: (patch: Partial<T>) => void, i: number) => ReactNode;
   addLabel?: string;
+  /** The caller shows the add link in its heading line (AddLink, 8 Dec). Default off. */
+  noAdd?: boolean;
 }) {
+  if (noAdd && !items.length) return null;
   return (
     <div className="flex flex-col gap-2">
       {items.map((it, i) => (
@@ -465,7 +493,7 @@ export function ItemList<T>({ items, onChange, blank, render, addLabel = '+ Add'
             className="absolute top-1.5 right-2 text-stone-400 hover:text-stone-800 dark:text-zinc-500 dark:hover:text-zinc-100 text-lg leading-none">×</button>
         </div>
       ))}
-      <div><button type="button" onClick={() => onChange([...items, blank()])} className={addBtn}>{addLabel}</button></div>
+      {!noAdd && <div><button type="button" onClick={() => onChange([...items, blank()])} className={addBtn}>{addLabel}</button></div>}
     </div>
   );
 }
