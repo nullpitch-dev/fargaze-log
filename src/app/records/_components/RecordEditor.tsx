@@ -112,7 +112,8 @@ function hasData(f: RecordForm, k: Optional): boolean {
     case 'transport': return filled(f.transport);
     case 'cost': return filled(f.cost);
     case 'purchase': return f.purchase.length > 0;
-    case 'food': return filled(f.food);
+    // The Whole meal tick alone is not content (8 Dec: a new form opened Food & drink).
+    case 'food': { const { wholeMeal: _w, ...rest } = f.food; return filled(rest); }
     case 'exercise': return f.exercise.length > 0;
     case 'body': return filled(f.body);
     case 'sleep': return filled(f.sleep);
@@ -318,6 +319,11 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const [resultError, setResultError] = useState('');
   /** The whole-meal amount, when that box is ticked. */
   const [whole, setWhole] = useState<{ amount: any; unit: string } | null>(null);
+  // The saved tick (food.wholeMeal) always follows the one on screen (8 Dec). Above the early
+  // returns: a hook below them breaks the page (rules of hooks).
+  useEffect(() => {
+    setForm(prev => (prev && (whole != null) !== (prev.food.wholeMeal === true) ? { ...prev, food: { ...prev.food, wholeMeal: whole != null } } : prev));
+  }, [whole, form?.food.wholeMeal]);
   /** The entry app's cost starts in the home currency (names.homeCurrency) until KRW is picked (Hyoje, 11 Nov). */
   const [krwPicked, setKrwPicked] = useState(false);
   /** A rate typed for this record (undefined = the starting rate). */
@@ -370,7 +376,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         if (rb.form?.food && (mode !== 'edit' || rb.form.food.wholeMeal)) {
           const rulesNow: EntryOptions | null = keptE ?? (eJob ? await eJob.catch(() => null) : null);
           const w = wholeFrom(rb.form.food.foods ?? [], (rulesNow?.names ?? DEFAULT_NAMES).servingUnit);
-          if (w.safe) { whole0 = w.whole; form0 = { ...rb.form, food: { ...rb.form.food, foods: shareWhole(w.foods, w.whole), wholeMeal: true } }; }
+          if (w.safe) { whole0 = w.whole; form0 = { ...rb.form, food: { ...rb.form.food, foods: shareWhole(w.foods, w.whole) } }; }
         }
         // A repeating plan: its repeat, shown on the form (24 Nov).
         let rule0: any = null;
@@ -941,10 +947,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     patch('food', { foods: shareWhole(foods, w) });
   };
   const toggleWhole = (on: boolean) => {
-    if (!on) { setWhole(null); patch('food', { wholeMeal: false, foods: f.food.foods.map((x: Portioned) => { const y = { ...x }; delete y.portion; return y; }) }); return; }
+    if (!on) { setWhole(null); patch('food', { foods: f.food.foods.map((x: Portioned) => { const y = { ...x }; delete y.portion; return y; }) }); return; }
     const w = wholeFrom(f.food.foods, names.servingUnit);
-    setWhole(w.whole);
-    patch('food', { foods: shareWhole(w.foods, w.whole), wholeMeal: true });
+    setWholeMeal(w.whole, w.foods);
   };
   const fatKg = (weight: unknown, pct: unknown) =>
     typeof weight === 'number' && typeof pct === 'number' ? Math.round(weight * pct / 10) / 10 : null;
@@ -1449,42 +1454,51 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
                 <div className="flex flex-col gap-1"><span className={subhead}>Type</span>
                   <OnePills value={f.food.type} options={ref('food.type')} onChange={v => patch('food', { type: v })} fit /></div>
-                <div className="grid grid-cols-[auto_6rem] items-center gap-x-2 gap-y-1">
+                {/* Rows share Type's height (Hyoje, 8 Dec: bottom in line with 음료/간식 · 음주). */}
+                <div className="grid grid-cols-[auto_6rem] grid-rows-3 items-stretch gap-x-2 gap-y-1 [&>span]:self-center">
                   {(['carbs', 'fat', 'spiciness'] as const).map(k => (
                     <Fragment key={k}><span className={subhead}>{k === 'carbs' ? 'Carbs' : k === 'fat' ? 'Fat' : 'Spicy'}</span>
-                      <OnePills value={f.food[k]} options={ref('nutrient_level')} onChange={v => patch('food', { [k]: v })} cols={Math.max(1, ref('nutrient_level').length)} /></Fragment>
+                      <OnePills value={f.food[k]} options={ref('nutrient_level')} onChange={v => patch('food', { [k]: v })} cols={Math.max(1, ref('nutrient_level').length)} fill /></Fragment>
                   ))}
                 </div>
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className={subhead}>Foods</span>
-                  {/* The whole meal's amount with the tick off too (Hyoje, 8 Dec). */}
-                  {!wholeOn && mealTotal && <span className="ml-auto text-xs text-stone-500 dark:text-zinc-400" data-testid="meal-total">{mealTotal}</span>}
+                <div className="flex items-center justify-between gap-2">
+                  {/* The whole meal's amount with the tick off too (Hyoje, 8 Dec), beside the heading so
+                      the tick and the add link keep their places. */}
+                  <span className="min-w-0 flex items-baseline gap-2"><span className={subhead}>Foods</span>
+                    {!wholeOn && mealTotal && <span className="truncate text-xs text-stone-500 dark:text-zinc-400" data-testid="meal-total">{mealTotal}</span>}</span>
+                  <span className="shrink-0 flex items-center gap-3">
                   <label className="inline-flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-300 cursor-pointer">
                     <input type="checkbox" checked={wholeOn} onChange={e => toggleWhole(e.target.checked)} className="accent-stone-700 dark:accent-zinc-300" />
-                    Whole meal amount
+                    Whole meal
                   </label>
-                  <AddLink onClick={() => addFoodRow('foods')}>+ Add a food</AddLink>
+                  <AddLink onClick={() => addFoodRow('foods')}>+ Add</AddLink>
+                  </span>
                 </div>
                 {whole && (
-                  <div className="grid grid-cols-2 gap-2 rounded border border-stone-200 dark:border-zinc-700 p-2">
-                    <Field label="Whole meal" note={f.food.foods.length > 1
-                      ? Math.abs(portionSum - 100) < 0.05 ? 'Shared by the portions below' : `Portions add up to ${round1(portionSum)}%: each food gets its share of that`
-                      : undefined}>
+                  <div className="grid grid-cols-3 gap-2 rounded border border-stone-200 dark:border-zinc-700 p-2">
+                    <Field label="Whole meal">
                       <NumberBox value={whole.amount} onChange={v => setWholeMeal({ ...whole, amount: v })} placeholder="Amount" />
                     </Field>
                     <Field label="Unit"><Text value={whole.unit} onChange={v => setWholeMeal({ ...whole, unit: v })} suggest={used.foodUnits} placeholder="Unit" /></Field>
+                    {/* The portions' total (Hyoje, 8 Dec; was a note under the amount): red unless 100%. */}
+                    <Field label="Portions">
+                      <div data-testid="portion-total" title={Math.abs(portionSum - 100) < 0.05 ? undefined : 'Each food gets its share of this total'}
+                        className={`${shownCls} text-right font-mono ${f.food.foods.length && Math.abs(portionSum - 100) >= 0.05 ? 'text-red-700 dark:text-red-400 border-red-300 dark:border-red-700' : 'text-stone-600 dark:text-zinc-300'}`}>
+                        {f.food.foods.length ? `${round1(portionSum)}%` : '—'}
+                      </div>
+                    </Field>
                   </div>
                 )}
                 {foodRows('foods')}
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2"><span className={subhead}>Drinks</span><AddLink onClick={() => addFoodRow('drinks')}>+ Add a drink</AddLink></div>
+                <div className="flex items-center justify-between gap-2"><span className={subhead}>Drinks</span><AddLink onClick={() => addFoodRow('drinks')}>+ Add</AddLink></div>
                 {foodRows('drinks')}
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2"><span className={subhead}>Alcohol</span><AddLink onClick={() => patch('food', { alcohols: [...f.food.alcohols, blankAlcohol()] })}>+ Add alcohol</AddLink></div>
+                <div className="flex items-center justify-between gap-2"><span className={subhead}>Alcohol</span><AddLink onClick={() => patch('food', { alcohols: [...f.food.alcohols, blankAlcohol()] })}>+ Add</AddLink></div>
                 <ItemList<FormAlcohol> items={f.food.alcohols} onChange={v => patch('food', { alcohols: v })} blank={blankAlcohol} noAdd
                   render={(x, setX) => (
                     <div className="flex flex-col gap-2">

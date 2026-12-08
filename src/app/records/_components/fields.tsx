@@ -395,12 +395,14 @@ export function Choice({ value, options, onChange, empty, maxPills = 6, maxLen =
 /** One choice as small pills in a grid of `cols` columns (Hyoje, 12 Nov: Food's type and
  *  levels — one tap instead of a drop-down). A tap on the chosen one clears it; a value not
  *  in the list shows red, as in ToggleChips. */
-export function OnePills({ value, options, onChange, cols = 1, fit }: { value: string; options: string[]; onChange: (v: string) => void; cols?: number;
+export function OnePills({ value, options, onChange, cols = 1, fit, fill }: { value: string; options: string[]; onChange: (v: string) => void; cols?: number;
   /** Pills as wide as their words, wrapping (Food's Type, 8 Dec), instead of the grid. Default off. */
-  fit?: boolean }) {
+  fit?: boolean;
+  /** Pills fill the height they're given (the levels beside Type, 8 Dec). Default off. */
+  fill?: boolean }) {
   const all = value && !options.includes(value) ? [...options, value] : options;
   return (
-    <div className={fit ? 'flex flex-wrap gap-1 [&>button]:px-1.5' : 'grid gap-1'} style={fit ? undefined : { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+    <div className={fit ? 'flex flex-wrap gap-1 [&>button]:px-1.5' : fill ? 'grid gap-1 h-full [&>button]:py-0' : 'grid gap-1'} style={fit ? undefined : { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {all.map(o => {
         const on = o === value;
         const outside = on && !options.includes(o);
