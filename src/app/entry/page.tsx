@@ -15,7 +15,7 @@
 
 import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { SideCalendar } from './_components/SideCalendar';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { localNow, zoneCodeFor, type ZoneRow } from '@/lib/entry/time';
@@ -49,6 +49,25 @@ const card = 'bg-white dark:bg-zinc-900 border-[1.5px] sm:border border-stone-40
 const standingTag = 'mr-1.5 inline-block align-[1px] rounded px-1 py-px text-[10px] bg-stone-100 text-stone-500 dark:bg-zinc-800 dark:text-zinc-400';
 const sendingTag = 'ml-1.5 inline-block align-[1px] text-[10px] text-stone-400 dark:text-zinc-500';
 const onPhone = 'ml-1.5 inline-block align-[1px] rounded px-1 py-px text-[10px] font-semibold uppercase tracking-wide bg-amber-200 text-amber-900 dark:bg-amber-500/25 dark:text-amber-200';
+
+/** Open or folded, kept on this device under `key`; open until folded (8 Dec). */
+function useFold(key: string): [boolean, (v: boolean) => void] {
+  const [open, setOpen] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem(key) === '0') setOpen(false); } catch { /* none */ } }, [key]);
+  return [open, (v: boolean) => { setOpen(v); try { localStorage.setItem(key, v ? '1' : '0'); } catch { /* none */ } }];
+}
+
+/** A Now-page list that folds, with its count: STAMPS (2), COMING UP (3), DONE (5) (8 Dec). */
+function Fold({ title, count, open, onOpen, children }: { title: string; count: number; open: boolean; onOpen: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <details className="group" open={open} onToggle={e => { const o = (e.currentTarget as HTMLDetailsElement).open; if (o !== open) onOpen(o); }}>
+      <summary className={`${heading} cursor-pointer list-none flex items-center gap-1 select-none`}>
+        <span className="inline-block transition-transform group-open:rotate-90">›</span> {title} <span className="normal-case tracking-normal font-normal">({count})</span>
+      </summary>
+      <div className="mt-2">{children}</div>
+    </details>
+  );
+}
 
 /** Presets are deferred (Hyoje, 10 Nov): Copy recent covers the need for now. */
 const PRESETS_ON = false;
@@ -209,10 +228,12 @@ function EntryHome() {
     on(); mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
-  // Done open or folded (8 Dec), remembered on this device.
-  const [doneOpen, setDoneOpenState] = useState(true);
-  useEffect(() => { try { if (localStorage.getItem('fg-done-open') === '0') setDoneOpenState(false); } catch { /* none */ } }, []);
-  const setDoneOpen = (v: boolean) => { setDoneOpenState(v); try { localStorage.setItem('fg-done-open', v ? '1' : '0'); } catch { /* none */ } };
+  // Stamps, Coming up and Done open or folded (8 Dec), each remembered on this device.
+  const [doneOpen, setDoneOpen] = useFold('fg-done-open');
+  const [comingOpen, setComingOpen] = useFold('fg-coming-open');
+  const [stampsOpen, setStampsOpen] = useFold('fg-stamps-open');
+  // A new stamp opens its note box: unfold Stamps so it can be seen.
+  useEffect(() => { if (noteFor) setStampsOpen(true); }, [noteFor]);   // eslint-disable-line react-hooks/exhaustive-deps
   const showSide = (v: boolean) => { setSide(v); try { localStorage.setItem('fg-side-calendar', v ? '1' : '0'); } catch { /* none */ } };
   /** A record or plan on the side calendar: the same pane as Done's. */
   const openEvent = (e: CalendarEvent) => {
@@ -762,8 +783,7 @@ function EntryHome() {
         )}
 
         {stamps.length > 0 && (
-          <section className="flex flex-col gap-2">
-            <h2 className={heading}>Stamps</h2>
+          <Fold title="Stamps" count={stamps.length} open={stampsOpen} onOpen={setStampsOpen}>
             <ul className={card}>
               {stamps.map(s => (
                 <li key={s.id} data-longpress="" className="flex items-start gap-3 px-3 py-1.5 border-t first:border-t-0 border-stone-200 dark:border-zinc-700 select-none [-webkit-touch-callout:none]">
@@ -787,11 +807,10 @@ function EntryHome() {
                 </li>
               ))}
             </ul>
-          </section>
+          </Fold>
         )}
 
-        <section className="flex flex-col gap-2">
-          <h2 className={heading}>Coming up <span className="normal-case tracking-normal font-normal">({view.comingUp.length})</span></h2>
+        <Fold title="Coming up" count={view.comingUp.length} open={comingOpen} onOpen={setComingOpen}>
           {view.comingUp.length > 0 ? (
             <ul className={card}>
               {view.comingUp.map(it => row(it,
@@ -803,7 +822,7 @@ function EntryHome() {
                 `${when(it, today)}${it.repeat ? ' · repeats' : ''}`, true))}
             </ul>
           ) : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing planned for the rest of today.</p>}
-        </section>
+        </Fold>
 
         <section className="flex flex-col gap-2">
           <h2 className={heading}>In progress <span className="normal-case tracking-normal font-normal">({view.inProgress.length})</span></h2>
@@ -818,18 +837,13 @@ function EntryHome() {
         </section>
 
         {/* Done folds like Ongoing (Hyoje, 8 Dec); open by default, the last choice kept on this device. */}
-        <details className="group flex flex-col" open={doneOpen} onToggle={e => setDoneOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary className={`${heading} cursor-pointer list-none flex items-center gap-1 select-none`}>
-            <span className="inline-block transition-transform group-open:rotate-90">›</span> Done <span className="normal-case tracking-normal font-normal">({view.done.length})</span>
-          </summary>
-          <div className="mt-2">
+        <Fold title="Done" count={view.done.length} open={doneOpen} onOpen={setDoneOpen}>
           {view.done.length > 0
             ? <ul className={card}>{view.done.map(it => row(it,
                 it.seconds ? <span className="shrink-0 pt-0.5 text-xs tabular-nums text-stone-500 dark:text-zinc-400">{formatDuration(it.seconds)}</span> : null,
                 () => openPane(it.id), when(it, today, it.start.date !== today)))}</ul>
             : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing finished yet today.</p>}
-          </div>
-        </details>
+        </Fold>
 
         {view.ongoing.length > 0 && (
           <details className="group">
