@@ -4,7 +4,7 @@
 // a drop-down that keeps an old value outside its list, a number box that hands the
 // text through (the server says when it isn't a number), chips, and item lists.
 
-import { useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackToClose } from '@/app/_components/useBackToClose';
 
@@ -80,7 +80,7 @@ export function filterSuggestions(all: string[], text: string, max = 8): string[
   return [...exact, ...others].slice(0, max);
 }
 
-export function Text({ value, onChange, placeholder, suggest, describe, onPick, className = '', autoFocus, onEnter, onBlur, disabled, wideList, keepOpen }: {
+export function Text({ value, onChange, placeholder, suggest, describe, onPick, className = '', autoFocus, onEnter, onBlur, disabled, wideList, keepOpen, clearable }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -92,7 +92,8 @@ export function Text({ value, onChange, placeholder, suggest, describe, onPick, 
   className?: string;
   autoFocus?: boolean;
   onEnter?: () => void;
-  onBlur?: () => void;
+  /** Gets the box's text as the browser has it (a Korean syllable still being typed is in it). */
+  onBlur?: (text: string) => void;
   disabled?: boolean;
   /** The suggestions take the width of the nearest positioned parent (e.g. the whole
    *  Activity : Title row, Hyoje 10 Nov) instead of the box's own. Default off. */
@@ -100,20 +101,26 @@ export function Text({ value, onChange, placeholder, suggest, describe, onPick, 
   /** The suggestions stay open after a pick, for adding several in a row (TagInput, 13 Nov).
    *  Default off. */
   keepOpen?: boolean;
+  /** An × inside the box empties it (Hyoje, 8 Dec: long places and titles). Default off. */
+  clearable?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const showClear = clearable && !disabled && value !== '';
   const [hi, setHi] = useState(-1);
   const id = useId();
   const items = useMemo(() => (open && suggest ? filterSuggestions(suggest, value) : []), [open, suggest, value]);
   const pick = (v: string) => { onChange(v); onPick?.(v); setOpen(!!keepOpen); setHi(-1); };
   return (
     <div className={`${wideList ? '' : 'relative '}min-w-0 ${className}`}>
+      <div className={clearable ? 'relative' : 'contents'}>
       <input
+        ref={inputRef}
         value={value}
         autoFocus={autoFocus}
         onChange={e => { onChange(e.target.value); setOpen(true); setHi(-1); }}
         onFocus={() => setOpen(true)}
-        onBlur={() => { setOpen(false); onBlur?.(); }}
+        onBlur={e => { setOpen(false); onBlur?.(e.currentTarget.value); }}
         onKeyDown={e => {
           if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); setOpen(true); setHi(h => Math.min(items.length - 1, h + 1)); }
           else if (e.key === 'ArrowUp' && items.length) { e.preventDefault(); setHi(h => Math.max(-1, h - 1)); }
@@ -127,9 +134,19 @@ export function Text({ value, onChange, placeholder, suggest, describe, onPick, 
         aria-expanded={suggest ? items.length > 0 : undefined}
         aria-controls={suggest ? id : undefined}
         autoComplete="off"
+        // A box that takes a word on Enter asks the phone's keyboard for Done, not Next
+        // (Hyoje, 8 Dec: Samsung's Next moved on and the new name was never added).
+        enterKeyHint={onEnter ? 'done' : undefined}
         disabled={disabled}
-        className={`${inputCls} disabled:bg-stone-100 dark:disabled:bg-zinc-800 disabled:text-stone-500 dark:disabled:text-zinc-400`}
+        className={`${inputCls} ${showClear ? 'pr-7' : ''} disabled:bg-stone-100 dark:disabled:bg-zinc-800 disabled:text-stone-500 dark:disabled:text-zinc-400`}
       />
+      {showClear && (
+        <button type="button" aria-label="Clear" tabIndex={-1}
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => { onChange(''); setHi(-1); inputRef.current?.focus(); }}
+          className="absolute right-1 top-1/2 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-700 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200 text-base leading-none">×</button>
+      )}
+      </div>
       {items.length > 0 && (
         <ul id={id} role="listbox" className="absolute z-30 left-0 right-0 mt-1 max-h-64 overflow-auto rounded border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 shadow-lg text-sm">
           {items.map((v, i) => (
@@ -227,7 +244,7 @@ function PickerSheet({ value, options, empty, missing, onPick, onClose }: {
  * leaving without picking goes back to the chosen value. An old value outside the
  * list shows red, as in a drop-down.
  */
-export function PickText({ value, onChange, options, placeholder }: { value: string; onChange: (v: string) => void; options: Opt[]; placeholder?: string }) {
+export function PickText({ value, onChange, options, placeholder, clearable }: { value: string; onChange: (v: string) => void; options: Opt[]; placeholder?: string; clearable?: boolean }) {
   const [text, setText] = useState<string | null>(null);   // null = not typing
   const labelOf = (v: string) => options.find(o => o.value === v)?.label ?? options.find(o => o.value === v)?.value ?? v;
   const byLabel = useMemo(() => new Map(options.map(o => [o.label ?? o.value, o.value])), [options]);
@@ -241,6 +258,7 @@ export function PickText({ value, onChange, options, placeholder }: { value: str
           onChange={v => setText(v)}
           suggest={labels}
           placeholder={placeholder}
+          clearable={clearable}
           onPick={l => { const v = byLabel.get(l); if (v != null) onChange(v); setText(null); }}
           onEnter={() => { const v = byLabel.get((text ?? '').trim()); if (v != null) onChange(v); else if ((text ?? '').trim() === '') onChange(''); setText(null); }}
           onBlur={() => { const t = (text ?? '').trim(); if (text != null) { const v = byLabel.get(t); if (v != null) onChange(v); else if (t === '') onChange(''); } setText(null); }}
@@ -396,6 +414,9 @@ export function TagInput({ values, onChange, suggest, describe, known, placehold
     if (x) onChange([...values, x]);
     setDraft('');
   };
+  // Leaving the box keeps what was typed (8 Dec): a keyboard's Next moves to the next box
+  // without an Enter, which lost a new name. A tap on a suggestion doesn't leave the box.
+  const addTyped = (text: string) => { if (text.trim()) add(text); };
   const commit = () => {
     if (editing == null) return;
     const x = edit.trim();
@@ -407,7 +428,7 @@ export function TagInput({ values, onChange, suggest, describe, known, placehold
     <div className="flex flex-wrap items-center gap-1.5">
       {values.map((v, i) => editing === i ? (
         <input key={i} value={edit} autoFocus onChange={e => setEdit(e.target.value)}
-          onBlur={commit}
+          onBlur={commit} enterKeyHint="done"
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') setEditing(null); }}
           className={`${inputCls} w-32 py-0.5 text-xs`} />
       ) : (
@@ -418,7 +439,7 @@ export function TagInput({ values, onChange, suggest, describe, known, placehold
           <button type="button" onClick={() => onChange(values.filter((_, k) => k !== i))} aria-label={`Remove ${v}`} className="text-stone-400 hover:text-stone-800 dark:text-zinc-500 dark:hover:text-zinc-100">×</button>
         </span>
       ))}
-      <Text value={draft} onChange={setDraft} suggest={rest} describe={describe} onPick={add} onEnter={() => add(draft)}
+      <Text value={draft} onChange={setDraft} suggest={rest} describe={describe} onPick={add} onEnter={() => add(draft)} onBlur={addTyped}
         placeholder={placeholder} className="w-36 flex-none" keepOpen />
       {extra}
     </div>

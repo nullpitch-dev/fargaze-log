@@ -9,7 +9,7 @@
 // of entries with the same method and type, as the sheet's people cells show them.
 
 import type { FormPerson } from '@/lib/records/form';
-import { Choice, Field, TagInput, addBtn, linkBtn } from './fields';
+import { Choice, Field, TagInput, addBtn } from './fields';
 
 interface Group { method: string; category: string; names: string[] }
 
@@ -42,7 +42,10 @@ export function PeopleEditor({ people, onChange, methods, categories, names }: {
   return (
     <div className="flex flex-col gap-2">
       {groups.map((g, i) => (
-        <div key={i} className="rounded border border-stone-200 dark:border-zinc-700 bg-stone-50/60 dark:bg-zinc-800/50 p-2 flex flex-col gap-2">
+        <div key={i} className="relative rounded border border-stone-200 dark:border-zinc-700 bg-stone-50/60 dark:bg-zinc-800/50 p-2 pr-8 flex flex-col gap-2">
+          {/* × at the top right, as the other cards (Hyoje, 8 Dec; was "Remove group" at the bottom). */}
+          <button type="button" onClick={() => onChange(flatten(groups.filter((_, k) => k !== i)))} aria-label="Remove group" title="Remove group"
+            className="absolute top-1.5 right-2 text-stone-400 hover:text-stone-800 dark:text-zinc-500 dark:hover:text-zinc-100 text-lg leading-none">×</button>
           <div className="grid grid-cols-2 gap-2">
             {/* Pills when the list is short (Hyoje, 12 Nov); a drop-down otherwise. */}
             <Field label="How" group><Choice value={g.method} onChange={v => set(i, { method: v })} options={methods} cols={2} /></Field>
@@ -52,9 +55,6 @@ export function PeopleEditor({ people, onChange, methods, categories, names }: {
             <span className="text-xs text-stone-500 dark:text-zinc-400">Names</span>
             <TagInput values={g.names} onChange={v => set(i, { names: v })} suggest={names} placeholder="Add a name…" />
             {!g.names.length && <span className="text-xs text-amber-700 dark:text-amber-300">Add at least one name.</span>}
-          </div>
-          <div className="text-right">
-            <button type="button" onClick={() => onChange(flatten(groups.filter((_, k) => k !== i)))} className={linkBtn}>Remove group</button>
           </div>
         </div>
       ))}

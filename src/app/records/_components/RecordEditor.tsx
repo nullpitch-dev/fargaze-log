@@ -20,11 +20,12 @@
 // groups (groups.ts rulesFor), offer a Place picker with a Detail box ("회사 - 회의실 1"),
 // save without a change-list entry and go back to the entry home with a toast.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { closeModalThen } from '@/app/_components/useBackToClose';
 import { useRouter } from 'next/navigation';
 import type { RecordForm, FormFood, FormAlcohol, FormItem, FormExercise } from '@/lib/records/form';
+import { mealTotalText } from '@/lib/records/meal';
 import type { FormOptions } from '@/lib/records/formOptions';
 import { Choice, Field, IngredientsNote, ItemList, NoteBox, NumberBox, PickText, Row, Section, Select, TagInput, Text, ToggleChips, OnePills, addBtn, inputCls } from './fields';
 import { PeopleEditor } from './PeopleEditor';
@@ -357,18 +358,19 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         let rb: any = mode === 'new' ? { id, form: initial, updatedAt: '', category: null, tab: null, findRow: '' } : await r!.json().catch(() => ({}));
         if (r && !r.ok) throw new Error(rb.error ?? `HTTP ${r.status}`);
         if (mode === 'plan') {
-          if (rb.state !== 'open') throw new Error(rb.state === 'done' ? 'This plan is a record now: open it from Today or the Calendar.' : 'This plan was deleted.');
+          if (rb.state !== 'open') throw new Error(rb.state === 'done' ? 'This plan is a record now: open it from Now or the Calendar.' : 'This plan was deleted.');
           rb = { ...rb, category: null, tab: null, findRow: '' };
         }
         if (!live) return;
         // Whole meal starts ticked in the entry app (Hyoje, 11 Nov) when nothing typed would be
-        // lost; an existing record opens with it off. The record's own form stays the
+        // lost; an existing record opens ticked when it was saved that way (8 Dec,
+        // food.wholeMeal) and nothing would be lost. The record's own form stays the
         // baseline (portions are page-only).
         let form0 = rb.form, whole0: { amount: any; unit: string } | null = null;
-        if (mode !== 'edit' && rb.form?.food) {
+        if (rb.form?.food && (mode !== 'edit' || rb.form.food.wholeMeal)) {
           const rulesNow: EntryOptions | null = keptE ?? (eJob ? await eJob.catch(() => null) : null);
           const w = wholeFrom(rb.form.food.foods ?? [], (rulesNow?.names ?? DEFAULT_NAMES).servingUnit);
-          if (w.safe) { whole0 = w.whole; form0 = { ...rb.form, food: { ...rb.form.food, foods: shareWhole(w.foods, w.whole) } }; }
+          if (w.safe) { whole0 = w.whole; form0 = { ...rb.form, food: { ...rb.form.food, foods: shareWhole(w.foods, w.whole), wholeMeal: true } }; }
         }
         // A repeating plan: its repeat, shown on the form (24 Nov).
         let rule0: any = null;
@@ -884,7 +886,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
         <div className="flex flex-wrap gap-2">
           {!gone && <button onClick={() => { setResult(null); setReload(n => n + 1); }} className={secondary}>Open the record</button>}
-          <Link href="/entry" className={secondary}>Today</Link>
+          <Link href="/entry" className={secondary}>Now</Link>
           {/* (5 Dec, Hyoje) Opened from the Calendar: back to that view and date. */}
           <Link href={backTo()?.startsWith('/calendar') ? backTo()! : '/calendar'} className={secondary}>Calendar</Link>
           <Link href="/search" className={secondary}>Search</Link>
@@ -939,9 +941,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     patch('food', { foods: shareWhole(foods, w) });
   };
   const toggleWhole = (on: boolean) => {
-    if (!on) { setWhole(null); patch('food', { foods: f.food.foods.map((x: Portioned) => { const y = { ...x }; delete y.portion; return y; }) }); return; }
+    if (!on) { setWhole(null); patch('food', { wholeMeal: false, foods: f.food.foods.map((x: Portioned) => { const y = { ...x }; delete y.portion; return y; }) }); return; }
     const w = wholeFrom(f.food.foods, names.servingUnit);
-    setWholeMeal(w.whole, w.foods);
+    setWhole(w.whole);
+    patch('food', { foods: shareWhole(w.foods, w.whole), wholeMeal: true });
   };
   const fatKg = (weight: unknown, pct: unknown) =>
     typeof weight === 'number' && typeof pct === 'number' ? Math.round(weight * pct / 10) / 10 : null;
@@ -1167,6 +1170,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // so it keeps 56 px.
   const amtW = 'w-12 shrink-0', unitW = 'w-12 shrink-0', selectW = 'w-14 shrink-0', pctW = 'w-12 shrink-0';
   const foodShares = portionsFromAmounts(f.food.foods);
+  const mealTotal = mealTotalText(f.food.foods);
   const portionSum = f.food.foods.reduce((a, x) => a + (typeof (x as Portioned).portion === 'number' ? Number((x as Portioned).portion) : 0), 0);
   const foodRows = (kind: 'drinks' | 'foods') => (
     <ItemList<FormFood>
@@ -1295,10 +1299,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
               <Field label="Activity" note={f.activity.name.trim() ? (category ? category : 'Not in Activities') : undefined}>
                 <Text value={f.activity.name} onChange={v => patch('activity', { name: v })} suggest={lookups.activityNames} describe={v => lookups.actCat.get(v)} wideList />
               </Field>
-              <Field label="Title"><Text value={f.activity.title} onChange={v => patch('activity', { title: v })} /></Field>
+              <Field label="Title"><Text value={f.activity.title} onChange={v => patch('activity', { title: v })} clearable /></Field>
             </div>
             {infoOpen || f.activity.additionalInfo.trim()
-              ? <Field label="Additional info"><Text value={f.activity.additionalInfo} onChange={v => patch('activity', { additionalInfo: v })} /></Field>
+              ? <Field label="Additional info"><Text value={f.activity.additionalInfo} onChange={v => patch('activity', { additionalInfo: v })} clearable /></Field>
               : <div><button type="button" className={addBtn} onClick={() => setInfoOpen(true)}>+ Additional info</button></div>}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Cross activity" group><Choice value={f.activity.crossActivity} onChange={v => patch('activity', { crossActivity: v })} options={ref('activity.crossActivity')} cols={2} /></Field>
@@ -1348,15 +1352,15 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             <div className="grid grid-cols-[minmax(0,6fr)_minmax(0,4fr)] gap-3">
               <Field label="Place">
                 <Text value={splitPlace(f.location.activity)[0]} onChange={v => patch('location', { activity: joinPlace(v, splitPlace(f.location.activity)[1]) })}
-                  suggest={placeSuggest} />
+                  suggest={placeSuggest} clearable />
               </Field>
               <Field label="Detail">
-                <Text value={splitPlace(f.location.activity)[1]} onChange={v => patch('location', { activity: joinPlace(splitPlace(f.location.activity)[0], v) })} />
+                <Text value={splitPlace(f.location.activity)[1]} onChange={v => patch('location', { activity: joinPlace(splitPlace(f.location.activity)[0], v) })} clearable />
               </Field>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Online"><Text value={f.location.online} onChange={v => patch('location', { online: v })} suggest={used.online} /></Field>
-              <Field label="Someone else’s place"><Text value={f.location.other} onChange={v => patch('location', { other: v })} suggest={used.places} /></Field>
+              <Field label="Online"><Text value={f.location.online} onChange={v => patch('location', { online: v })} suggest={used.online} clearable /></Field>
+              <Field label="Someone else’s place"><Text value={f.location.other} onChange={v => patch('location', { other: v })} suggest={used.places} clearable /></Field>
             </div>
           </Section>
 
@@ -1372,8 +1376,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                   case Journeys reads it (6 Dec: no longer also when a record has one); a change to the
                   journey that leaves another case clears it. */}
               <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                <Field label="From"><Text value={f.transport.from} onChange={v => patchTrip({ from: v })} suggest={placeSuggest} /></Field>
-                <Field label="To"><Text value={f.transport.to} onChange={v => patchTrip({ to: v })} suggest={placeSuggest} /></Field>
+                <Field label="From"><Text value={f.transport.from} onChange={v => patchTrip({ from: v })} suggest={placeSuggest} clearable /></Field>
+                <Field label="To"><Text value={f.transport.to} onChange={v => patchTrip({ to: v })} suggest={placeSuggest} clearable /></Field>
               </div>
               {(() => {
                 const needReturn = needsReturn(f.transport);
@@ -1393,7 +1397,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
               <Field label="Category">
                 <PickText value={f.cost.category || f.cost.categoryDetail ? `${f.cost.category}\u0000${f.cost.categoryDetail}` : ''}
                   onChange={v => { const [category = '', categoryDetail = ''] = v ? v.split('\u0000') : []; patch('cost', { category, categoryDetail }); }}
-                  options={lookups.costs} placeholder="Type to search, e.g. dinner out" />
+                  options={lookups.costs} placeholder="Type to search, e.g. dinner out" clearable />
               </Field>
               {/* The currency decides which amount is typed (Hyoje, 5 Nov): none → KRW;
                   a currency → the foreign amount, and KRW = foreign × rate. The rate starts
@@ -1423,7 +1427,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
               <ItemList<FormItem> items={f.purchase} onChange={v => set('purchase', v)} blank={blankItem} addLabel="+ Add an item"
                 render={(x, setX) => (
                   <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2">
-                    <Text value={x.item} onChange={v => setX({ item: v })} suggest={used.purchaseItems} placeholder="Item" className="col-span-2 sm:col-span-1" />
+                    <Text value={x.item} onChange={v => setX({ item: v })} suggest={used.purchaseItems} placeholder="Item" className="col-span-2 sm:col-span-1" clearable />
                     <Text value={x.amount} onChange={v => setX({ amount: v })} placeholder="Amount" />
                     <Text value={x.unit} onChange={v => setX({ unit: v })} suggest={used.purchaseUnits} placeholder="Unit" />
                   </div>
@@ -1433,18 +1437,24 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
           {shown('food') && (
             <Section title={`Food & drink${req('food')}`} onRemove={removeBtn('food')} onReset={resetBtn('food')}>
-              {/* Pills in one row (Hyoje, 12 Nov): Type across two columns, the levels one each. */}
-              <div className="grid grid-cols-5 gap-2">
-                <div className="col-span-2 flex flex-col gap-1"><span className={subhead}>Type</span>
-                  <OnePills value={f.food.type} options={ref('food.type')} onChange={v => patch('food', { type: v })} cols={3} /></div>
-                {(['carbs', 'fat', 'spiciness'] as const).map(k => (
-                  <div key={k} className="flex flex-col gap-1"><span className={subhead}>{k === 'carbs' ? 'Carbs' : k === 'fat' ? 'Fat' : 'Spicy'}</span>
-                    <OnePills value={f.food[k]} options={ref('nutrient_level')} onChange={v => patch('food', { [k]: v })} /></div>
-                ))}
+              {/* Denser (Hyoje, 8 Dec): Type on the left in two columns (three rows, room for
+                  음료/간식 at 344 px); on the right Carbs / Fat / Spicy as rows and the levels as
+                  columns, lined up with Type's rows. */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1"><span className={subhead}>Type</span>
+                  <OnePills value={f.food.type} options={ref('food.type')} onChange={v => patch('food', { type: v })} cols={2} /></div>
+                <div className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1">
+                  {(['carbs', 'fat', 'spiciness'] as const).map(k => (
+                    <Fragment key={k}><span className={subhead}>{k === 'carbs' ? 'Carbs' : k === 'fat' ? 'Fat' : 'Spicy'}</span>
+                      <OnePills value={f.food[k]} options={ref('nutrient_level')} onChange={v => patch('food', { [k]: v })} cols={Math.max(1, ref('nutrient_level').length)} /></Fragment>
+                  ))}
+                </div>
               </div>
               <div className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={subhead}>Foods</span>
+                  {/* The whole meal's amount with the tick off too (Hyoje, 8 Dec). */}
+                  {!wholeOn && mealTotal && <span className="ml-auto text-xs text-stone-500 dark:text-zinc-400" data-testid="meal-total">{mealTotal}</span>}
                   <label className="inline-flex items-center gap-1.5 text-xs text-stone-600 dark:text-zinc-300 cursor-pointer">
                     <input type="checkbox" checked={wholeOn} onChange={e => toggleWhole(e.target.checked)} className="accent-stone-700 dark:accent-zinc-300" />
                     Whole meal amount

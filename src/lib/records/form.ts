@@ -38,7 +38,9 @@ export interface RecordForm {
   location: { activity: string; online: string; other: string };
   cost: { amountKRW: Num; amountForeign: Num; currency: string; categoryDetail: string; category: string };
   purchase: FormItem[];
-  food: { type: string; carbs: string; fat: string; spiciness: string; drinks: FormFood[]; foods: FormFood[]; alcohols: FormAlcohol[] };
+  food: { type: string; carbs: string; fat: string; spiciness: string; drinks: FormFood[]; foods: FormFood[]; alcohols: FormAlcohol[];
+    /** Foods entered as one whole-meal amount (8 Dec): the form reopens with the tick on. */
+    wholeMeal?: boolean };
   people: FormPerson[];
   transport: { from: string; to: string; purpose: string; method: string; returnType: string };
   bowel: { amount: string; quality: string[]; characteristics: string[] };
@@ -101,6 +103,7 @@ export function fromRecord(doc: any): RecordForm {
       drinks: arr(doc?.food?.drinks).map(food),
       foods: arr(doc?.food?.foods).map(food),
       alcohols: arr(doc?.food?.alcohols).map(x => ({ item: s(x?.item), amount: s(x?.amount), unit: s(x?.unit), note: s(x?.note) })),
+      wholeMeal: doc?.food?.wholeMeal === true,
     },
     people: arr(doc?.people).map(x => ({ method: s(x?.method), category: s(x?.category), target: s(x?.target) })),
     transport: {
@@ -398,6 +401,8 @@ export function buildRecord(form: RecordForm, base: any | null, ctx: FormContext
     food: {
       type: str(f?.food?.type), carbs: str(f?.food?.carbs), fat: str(f?.food?.fat), spiciness: str(f?.food?.spiciness),
       drinks, foods, alcohols,
+      // Only with two or more foods: one food is its own whole (8 Dec).
+      ...(f?.food?.wholeMeal === true && foods.length > 1 ? { wholeMeal: true } : {}),
     },
     people,
     transport: {
@@ -488,6 +493,11 @@ function syncOf(calendar: unknown, base: any, problems: string[]) {
 /** Whether the overlap choice changed (§15.17; an edit with only that is still a change). */
 export function overlapChanged(base: any, doc: any): boolean {
   return (isOverlap(base?.overlap) ? base.overlap : null) !== (isOverlap(doc?.overlap) ? doc.overlap : null);
+}
+
+/** Whether the Whole meal tick changed (8 Dec; like the calendar tick, a change on its own). */
+export function wholeMealChanged(base: any, doc: any): boolean {
+  return (base?.food?.wholeMeal === true) !== (doc?.food?.wholeMeal === true);
 }
 
 /** Whether the calendar tick changed (an edit with only that is still a change). */

@@ -50,7 +50,7 @@ export default function CalendarSettingsPage() {
       <section className={card}>
         <div>
           <h2 className="text-sm font-semibold text-stone-800 dark:text-zinc-100">Hidden activities</h2>
-          <p className={note}>Never shown in the Calendar — records and plans, every view, search too. The exact activity name. Today is not affected.</p>
+          <p className={note}>Never shown in the Calendar — records and plans, every view, search too. The exact activity name. The Now page is not affected.</p>
         </div>
         {names === null ? <p className={note}>Loading…</p>
           : <HiddenNames names={names} onChange={next => save({ hiddenNames: next }, 'Hidden activities saved.')} />}

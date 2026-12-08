@@ -73,6 +73,7 @@ export interface ILog extends Document {
     drinks?: Array<{ item?: string; amount?: string; unit?: string; note?: string; ingredients?: string[] }>;
     foods?: Array<{ item?: string; amount?: string; unit?: string; note?: string; ingredients?: string[] }>;
     alcohols?: Array<{ item?: string; amount?: string; unit?: string; note?: string }>;
+    wholeMeal?: boolean;
   };
   people?: Array<{
     method?: string;
@@ -241,6 +242,8 @@ const LogSchema = new Schema<ILog>({
     drinks: [drinksItemSchema],
     foods: [foodsItemSchema],
     alcohols: [foodItemSchema],
+    // Foods entered as one whole-meal amount (8 Dec): the form reopens with the tick on.
+    wholeMeal: Boolean,
   },
   people: [{
     method: String,

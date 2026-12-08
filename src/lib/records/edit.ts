@@ -28,7 +28,7 @@ import { loadMasterChecks, unknownValues } from '../migration/checkRecords';
 import { recordKey, existingQuery, yearTabFor, KEY_FIELDS } from '../migration/staging';
 import { missingIngredients, describeMissing } from './ingredients';
 import { getArchiveUntil } from '../archiveYear';
-import { buildRecord, calendarChanged, fromRecord, overlapChanged, type FormContext, type RecordForm } from './form';
+import { buildRecord, calendarChanged, fromRecord, overlapChanged, wholeMealChanged, type FormContext, type RecordForm } from './form';
 import { sheetChange, deleteRowLines, addRowLines, findRowText, type ChangeLine, type PlainChange } from './sheetCells';
 import { isOpen, missingRequired } from '../entry/groups';
 import { allowUnfinished, endAheadToPlanned, plannedEndChanged, relaxOpen, tightenOnEnd, NO_END_NOTE } from '../entry/drafts';
@@ -155,7 +155,7 @@ async function prepare(userId: string, id: string, form: RecordForm): Promise<{ 
   const archiveUntil = await getArchiveUntil(userId);
   const change = sheetChange(base, doc, yearTabFor(base, archiveUntil), yearTabFor(doc, archiveUntil), ctx.names);
   // A record already dated ahead (made before v4.50) may be saved as it is: it goes back.
-  if (!toPlan && !change.lines.length && !plannedEndChanged(base, doc) && !calendarChanged(base, doc) && !overlapChanged(base, doc)) problems.push('Nothing changed');
+  if (!toPlan && !change.lines.length && !plannedEndChanged(base, doc) && !calendarChanged(base, doc) && !overlapChanged(base, doc) && !wholeMealChanged(base, doc)) problems.push('Nothing changed');
   const tight = tightenOnEnd(base, doc, [...new Set(problems)], warnings);
   let relaxed = relaxOpen(doc, tight.problems, tight.warnings);
   // Ended with details still to come (29 Nov): an open or already-marked record only.

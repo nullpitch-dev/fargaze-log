@@ -8,7 +8,7 @@ export async function GET() {
   const g = await requireUser();
   if (g.denied) return g.denied;
   await connectDB();
-  const userId = 'hyoje';
+  const userId = g.userId;   // the signed-in user (8 Dec; was 'hyoje')
 
   const [
     total,

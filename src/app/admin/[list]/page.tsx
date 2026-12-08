@@ -14,7 +14,7 @@ import { PointPicker, locate, type LatLng, type Located } from '../_components/P
 import { ENTRY_GROUPS, rulesFor } from '@/lib/entry/groups';
 
 type ColumnType = 'text' | 'number' | 'zoneTime' | 'coords' | 'groups';
-interface Column { key: string; label: string; type: ColumnType; required?: boolean; pickExisting?: boolean; narrow?: boolean; noSearch?: boolean }
+interface Column { key: string; label: string; type: ColumnType; required?: boolean; pickExisting?: boolean; narrow?: boolean; noSearch?: boolean; noWrap?: boolean }
 type Cell = string | number | null | { timezone: string; local: string } | { lat: number; lng: number };
 interface Row { _id: string; values: Record<string, Cell>; updatedAt: string | null; createdAt?: string | null; used: number | null; usedBy?: Record<string, number> | null; usedDetail?: number | null; detailNames?: { name: string; records: number }[] | null }
 interface Orphan { values: Record<string, string>; records: number }
@@ -893,7 +893,7 @@ export default function AdminListPage() {
                   <tr className="border-b last:border-0 border-stone-100 dark:border-zinc-800 hover:bg-stone-50 dark:hover:bg-zinc-800/60">
                     {shown.map(c => (
                       <Fragment key={c.key}>
-                        <td title={c.narrow ? cellText(r.values[c.key], c.type) || undefined : undefined} className={`px-3 py-1.5 ${c.type === 'number' || c.type === 'coords' ? 'font-mono text-xs' : ''} ${c.type === 'number' ? 'text-right' : ''} ${c.narrow ? 'max-w-40 truncate text-xs' : ''} ${tools.changedColumn && c.key === data.list.indexBy ? 'min-w-40 break-words' : ''} text-stone-800 dark:text-zinc-100`}>
+                        <td title={c.narrow ? cellText(r.values[c.key], c.type) || undefined : undefined} className={`px-3 py-1.5 ${c.type === 'number' || c.type === 'coords' ? 'font-mono text-xs' : ''} ${c.type === 'number' ? 'text-right' : ''} ${c.narrow ? 'max-w-40 truncate text-xs' : ''} ${c.noWrap ? 'whitespace-nowrap' : ''} ${tools.changedColumn && c.key === data.list.indexBy ? 'min-w-40 break-words' : ''} text-stone-800 dark:text-zinc-100`}>
                           {c.type === 'groups'
                             ? groupCell(r, c.key)
                             : cellText(r.values[c.key], c.type) || <span className="text-stone-300 dark:text-zinc-600">—</span>}

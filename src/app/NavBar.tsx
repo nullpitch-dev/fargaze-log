@@ -67,7 +67,7 @@ export default function NavBar() {
       </span>
       {/* Today (#71; "Entry" until 12 Nov — Hyoje: the page is about today, entry is a small
           part of it): a word on every screen, first, as the app's main page. */}
-      <Link href="/entry" className={navClass('/entry')}>Today</Link>
+      <Link href="/entry" className={navClass('/entry')}>Now</Link>
 			<Link href="/calendar" className={navClass('/calendar')}>Calendar</Link>
       <Link href="/insights" className={navClass('/insights')}>Insights</Link>
       <Link href="/search" className={navClass('/search')}>Search</Link>

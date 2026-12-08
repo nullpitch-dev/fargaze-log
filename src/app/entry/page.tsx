@@ -683,7 +683,7 @@ function EntryHome() {
         {/* Presets and new */}
         <section className="flex flex-col gap-2">
           <div className="flex items-center justify-between">
-            <h1 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Today</h1>
+            <h1 className="text-lg font-semibold text-stone-800 dark:text-zinc-100">Now</h1>
             {/* The Calendar's Day view beside Today (22 Nov). */}
             {!side && <button onClick={() => showSide(true)} className="ml-auto mr-3 text-xs text-stone-500 dark:text-zinc-400 underline">Calendar</button>}
             {PRESETS_ON && data.presets.length > 0 && (

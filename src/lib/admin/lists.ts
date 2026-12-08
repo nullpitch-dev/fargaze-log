@@ -48,6 +48,8 @@ export interface ColumnDef {
   narrow?: boolean;
   /** Left out of the page's search box. */
   noSearch?: boolean;
+  /** Kept on one line (Hyoje, 8 Dec: 가족 예식 broke in two). */
+  noWrap?: boolean;
 }
 
 export interface UsageSpec {
@@ -166,7 +168,7 @@ export const LISTS: ListDef[] = [
     group: 'Activity and cost',
     model: () => ActivityMaster,
     columns: [
-      { key: 'category', label: 'Category', type: 'text', required: true, pickExisting: true },
+      { key: 'category', label: 'Category', type: 'text', required: true, pickExisting: true, noWrap: true },
       { key: 'name', label: 'Activity', type: 'text', required: true },
       // The entry form's field groups (#71; Hyoje, 14 Nov: edit them here). Empty = the category's.
       { key: 'required', label: 'Required', type: 'groups', noSearch: true },
@@ -185,7 +187,7 @@ export const LISTS: ListDef[] = [
     group: 'Activity and cost',
     model: () => CostMaster,
     columns: [
-      { key: 'category', label: 'Category', type: 'text', required: true, pickExisting: true },
+      { key: 'category', label: 'Category', type: 'text', required: true, pickExisting: true, noWrap: true },
       { key: 'categoryDetail', label: 'Detail', type: 'text', required: true },
     ],
     unique: ['categoryDetail'],

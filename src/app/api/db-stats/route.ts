@@ -8,7 +8,7 @@ export async function GET() {
   const g = await requireUser();
   if (g.denied) return g.denied;
   await connectDB();
-  const total = await Log.countDocuments();
-  const sample = await Log.findOne().lean();
+  const total = await Log.countDocuments({ userId: g.userId });
+  const sample = await Log.findOne({ userId: g.userId }).lean();   // own records only (8 Dec)
   return NextResponse.json({ total, sample });
 }
