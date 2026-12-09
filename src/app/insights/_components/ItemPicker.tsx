@@ -1,7 +1,7 @@
 'use client';
 // src/app/insights/_components/ItemPicker.tsx
 //
-// The Add pop-up of How Often and Since Then: pick an activity or a record title.
+// The Add pop-up of How Often, How Long (9 Dec) and Since Then: pick an activity or a record title.
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { ModalShell } from './ModalShell';

@@ -21,6 +21,7 @@ import { JourneysWidget } from './_widgets/JourneysWidget';
 import { TimeUseWidget } from './_widgets/TimeUseWidget';
 import { HowOftenWidget } from './_widgets/HowOftenWidget';
 import { SinceThenWidget } from './_widgets/SinceThenWidget';
+import { HowLongWidget } from './_widgets/HowLongWidget';
 
 import { NamesProvider } from './_lib/names';
 // ── Widget registry ───────────────────────────────────────────────────────────
@@ -103,6 +104,7 @@ const GROUPS: GroupConfig[] = [
         widgets: [
           { id: 'time-use', label: 'Time Use', size: 'md', component: TimeUseWidget },
           { id: 'how-often', label: 'How Often', size: 'md', component: HowOftenWidget },
+          { id: 'how-long', label: 'How Long', size: 'md', component: HowLongWidget },
           { id: 'since-then', label: 'Since Then', size: 'md', component: SinceThenWidget },
           // Moved from Work & Social (29 Nov), which had nothing else.
           { id: 'interactions', label: 'Interactions', size: 'md', component: InteractionsWidget },

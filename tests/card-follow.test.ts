@@ -52,18 +52,20 @@ M.updateOne = async function (this: any, _q: any, u: any) {
 
 test('a move saves the cards, and Undo puts them back while nothing else changed them', async () => {
   const { cardsChange, cardsUndo } = await import('@/lib/admin/rename');
-  doc = { userId: 'u', howOften: [act('생활', '목욕')], sinceThen: [{ ...act('생활', '목욕'), from: 'first' }] };
+  doc = { userId: 'u', howOften: [act('생활', '목욕')], sinceThen: [{ ...act('생활', '목욕'), from: 'first' }], howLong: [act('생활', '목욕')] };
   const p: any = { mode: 'row', action: 'move', from: { key: '목욕', cat: '생활' }, to: { key: '목욕', cat: '몸단장' } };
   assert.ok(await cardsChange('u', p, false), 'the preview sees a change');
   assert.equal(writes.length, 0, 'the preview writes nothing');
   const kept = await cardsChange('u', p, true, {} as any);
   assert.deepEqual(doc.howOften, [act('몸단장', '목욕')]);
   assert.deepEqual(doc.sinceThen, [{ ...act('몸단장', '목욕'), from: 'first' }]);
+  assert.deepEqual(doc.howLong, [act('몸단장', '목욕')]);
   // A How Often card added since: How Often stays, Since Then goes back.
   doc.howOften = [...doc.howOften, act('운동', '정식 운동')];
   await cardsUndo('u', {} as any, kept!);
   assert.deepEqual(doc.howOften, [act('몸단장', '목욕'), act('운동', '정식 운동')]);
   assert.deepEqual(doc.sinceThen, [{ ...act('생활', '목욕'), from: 'first' }]);
+  assert.deepEqual(doc.howLong, [act('생활', '목욕')]);
   assert.equal(await cardsChange('u', { mode: 'category', action: 'rename', from: '없음', to: 'x' } as any, true), null, 'nothing to move → nothing saved');
   M.findOne = keep.findOne; M.updateOne = keep.updateOne;
 });

@@ -326,7 +326,7 @@ async function previewListRename(def: ListDef, userId: string, req: RenameReques
   if (f.calendar) {
     const cal = await calendarChange(userId, p, false);
     if (cal) warnings.push(cal);
-    if (await cardsChange(userId, p, false)) warnings.push('How Often and Since Then cards follow.');
+    if (await cardsChange(userId, p, false)) warnings.push('How Often, How Long and Since Then cards follow.');
   }
   return { ok: true, preview: { title: titleOf(f, p), counts, rows, warnings, sheetSteps: stepsFor(f, p, counts, rows), plan: p } };
 }
@@ -603,15 +603,15 @@ async function undoListChange(userId: string, ch: any, defOf: (slug: string) => 
 
 // ── How Often and Since Then cards (9 Dec) ─────────────────────────────────────
 
-type Cards = { howOften: any[]; sinceThen: any[] };
+type Cards = { howOften: any[]; sinceThen: any[]; howLong: any[] };
 
 /** The cards after the change (cardFollow.ts); null when none move. With `write`, saved in the
  *  transaction; the before / after go into the change for Undo. */
 export async function cardsChange(userId: string, p: Plan, write: boolean, session?: mongoose.ClientSession): Promise<{ before: Cards; after: Cards } | null> {
   const doc = await InsightSettings.findOne({ userId }).session(session ?? null).lean() as any;
   if (!doc) return null;
-  const before: Cards = { howOften: doc.howOften ?? [], sinceThen: doc.sinceThen ?? [] };
-  const after: Cards = { howOften: cardsAfter(before.howOften, p), sinceThen: cardsAfter(before.sinceThen, p) };
+  const before: Cards = { howOften: doc.howOften ?? [], sinceThen: doc.sinceThen ?? [], howLong: doc.howLong ?? [] };
+  const after: Cards = { howOften: cardsAfter(before.howOften, p), sinceThen: cardsAfter(before.sinceThen, p), howLong: cardsAfter(before.howLong, p) };
   if (JSON.stringify(after) === JSON.stringify(before)) return null;
   if (write) await InsightSettings.updateOne({ userId }, { $set: after }, { session });
   return { before, after };
@@ -624,7 +624,9 @@ export async function cardsUndo(userId: string, session: mongoose.ClientSession,
   const doc = await InsightSettings.findOne({ userId }).session(session).lean() as any;
   if (!doc) return;
   const set: Partial<Cards> = {};
-  for (const k of ['howOften', 'sinceThen'] as const) {
+  for (const k of ['howOften', 'sinceThen', 'howLong'] as const) {
+    // A change saved before How Long (9 Dec) has no howLong: that widget is left alone.
+    if (!kept.after[k]) continue;
     if (JSON.stringify(doc[k] ?? []) === JSON.stringify(kept.after[k])) set[k] = kept.before[k];
   }
   if (Object.keys(set).length) await InsightSettings.updateOne({ userId }, { $set: set }, { session });

@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.57  |  9 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.58  |  9 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.58","9 Dec 2026","HOW LONG (new widget, §15.19; asked for and designed with Hyoje on 9 Dec): how long something usually takes (정원 물주기, 손톱 깎기, 목욕, 부모님 영상 통화). Time & Habits, after How Often; items and Add pop-up as How Often; counted per record (a 1 h and a 2 h 목욕 on one day average 1.5 h); records with a start and end time only, whole real length; by end day over 5y · 3y · 1y · 6m · 3m · 1m: the average as the bar, the median and the number of records under it, then Last. Cards in insight_settings.howLong (§6.15), following renames like the other cards."],
     ["4.57","9 Dec 2026","HOW OFTEN AND SINCE THEN CARDS FOLLOW RENAMES (§15.18.3, bug found 9 Dec when Hyoje moved 식사 준비, 식사 정리 … from 생활 to 가사): a card kept the old category, found nothing and showed –. An activity rename, move or merge and a category rename or merge on /admin/activity now carry the cards over in the same transaction; the preview says so; Undo puts each widget's cards back while they are still as the change left them. Cards broken by a move made before this are re-added by hand."],
     ["4.56","8 Dec 2026","Now page (§15.18.1, Hyoje 8 Dec): Stamps and Coming up fold too, and Stamps shows its count; each list's fold is kept on the device; a new stamp unfolds Stamps so its note box shows. The name Stamp stays (Hyoje: its main use is catching the time when a full entry isn't possible; notes and to-dos on a stamp are an extra use)."],
     ["4.55","8 Dec 2026","Food & drink follow-ups (§15.18, Hyoje 8 Dec): the level pills fill Type's height so their bottom lines up with 음료/간식 · 음주; the Whole meal tick (now labelled Whole meal) and + Add keep their place, the total sits beside Foods; the note under the whole-meal amount is replaced by a third column, Portions, with the foods' total share, red unless 100%; a new form no longer opens Food & drink (the tick alone is not content). Fixes a v4.54 slip."],
@@ -766,6 +767,7 @@ C(table(["Field","Type","Notes"],[
   ["userId","String","Owner; unique index { userId }"],
   ["howOften","{ kind, category, name, title, keyword }[]","How Often’s cards in the order added (§15.13). kind = activity (category + name) | title (title, with category + name; one saved before 28 Nov evening may hold the title alone and then matches it under any activity) | keyword (keyword + category + name)"],
   ["sinceThen","{ kind, category, name, title, keyword, from }[]","Since Then’s cards (§15.14): the same, plus from = first | last"],
+  ["howLong","{ kind, category, name, title, keyword }[]","(v4.58) How Long’s cards (§15.19): How Often’s item shape. All three lists follow activity renames, moves and merges (§15.18.3)"],
   ["createdAt / updatedAt","Date","timestamps"],
 ],[2400,2600,4360]));
 C(p("Model src/models/InsightSettings.ts (minimize: false). Every field an item can have must be listed in the model, or Mongoose drops it on save — on 28 Nov keyword was missing and the first Contains card came back broken, which hid the whole list. Since then a saved card that does not parse is left out and the rest are kept (readItems / readSinceItems)."));
@@ -3102,6 +3104,24 @@ C(bullet("HOW OFTEN AND SINCE THEN CARDS FOLLOW (v4.57, 9 Dec; a bug: a card is 
 C(bullet("Insights: the subtitle 'Data-driven life analytics' removed"));
 C(bullet("Debug routes (before the demo site): /api/test-sheets removed (it read the sheet; unused); /api/data-check reads the signed-in user (was 'hyoje'); /api/db-stats counts and samples the signed-in user's records only"));
 
+C(h2("15.19 How Long (new widget, v4.58)"));
+C(p("Hyoje, 9 Dec: the average duration of things he does regularly — 정원 물주기, 손톱 깎기, 목욕, 부모님 영상 통화. How Often's sister widget; a separate widget (Hyoje), not a line on How Often's cards."));
+C(h3("15.19.1 Decisions (Hyoje, 9 Dec)"));
+C(bullet("Name How Long; in Time & Habits after How Often (order: Time Use, How Often, How Long, Since Then)"));
+C(bullet("Items as How Often (§15.13.1): an activity, a title, or Contains; the one shared Add pop-up (its search and options are How Often's route); kept in insight_settings.howLong until ×; they follow activity renames, moves and merges (§15.18.3). Today-based; the global filters are not used; records whose Relationship is 타인 count"));
+C(bullet("Counted PER RECORD: a 1-hour and a 2-hour 목욕 on one day average 1.5 hours, not 3"));
+C(bullet("Only records with a start time and an end time that ends after it starts: all-day records and records still going are left out. Each record counts its WHOLE real length (each point's own offset: a flight 10:00 BST → 13:00 KST next day = 19 h); Time Use's split of overlaps does not apply"));
+C(bullet("A record falls in a window by its END day. Windows as How Often: 5y · 3y · 1y · 6m · 3m · 1m, each = the days after 'today N months back' up to today. No cut at the first record (an average needs none). Records ending after today are left out"));
+C(bullet("Per window: the AVERAGE (the bar's height and its number), the MEDIAN and the number of records (small, under the number) — the median shows when one forgotten record pulls the average up. Hyoje will say if the medians look too busy when most equal the averages"));
+C(h3("15.19.2 The card"));
+C(bullet("Name, path (category, or category › activity for a title / Contains), ×; 'last 25 Nov 2026 · 18m' (the latest record by its real end: its end day and its length, formatDuration)"));
+C(bullet("Bars as How Often's (§15.13): six pale window bars, then LAST — the latest record's own length — solid, set apart by a thin rule; each window bar's dashed line runs across to the right edge, so Last can be read against it. Numbers on a card-coloured chip in a short form: minutes under 100 ('22m'), then hours ('1.7h', '12h'), then days ('2.1d'); the median the same way, the count as 'n41'. A hover / tap gives the full lengths. A window with no records shows '–'"));
+C(bullet("One card per row while the widget is narrower than 34rem (the numbers need the room: the Fold's outer screen), two wider. The footnote explains the bars"));
+C(h3("15.19.3 Code"));
+C(bullet("src/lib/insights/how-long.ts (pure): LengthRow, LengthWindow, HowLongCard, computeHowLong(item, rows, today), median, rowOf(doc) (real length from datetime − offset; null when none), shortLength"));
+C(bullet("src/lib/insights/how-long-db.ts: loadHowLong(userId, items, today) — Log.find with How Often's matchOf + start.hour and end.hour set + end.year > 0, fetching only start / end; lengths worked out in rowOf"));
+C(bullet("Route GET / PUT /api/insights/how-long (?today=; { items }); widget src/app/insights/_widgets/HowLongWidget.tsx, registered in insights/page.tsx (id how-long). insight_settings.howLong added to the model; rename.ts cardsChange / cardsUndo carry it. tests/how-long.test.ts"));
+
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3334,7 +3354,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.57 — 9 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.58 — 9 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3371,6 +3391,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.57.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.57.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.58.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.58.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

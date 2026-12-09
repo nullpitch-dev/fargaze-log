@@ -19,6 +19,11 @@ const InsightSettingsSchema = new Schema(
       type: [{ _id: false, kind: String, category: String, name: String, title: String, keyword: String, from: String }],
       default: [],
     },
+    // (9 Dec 2026) the How Long widget's cards: How Often's item shape.
+    howLong: {
+      type: [{ _id: false, kind: String, category: String, name: String, title: String, keyword: String }],
+      default: [],
+    },
   },
   { timestamps: true, collection: 'insight_settings', minimize: false }
 );
