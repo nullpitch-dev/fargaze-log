@@ -89,9 +89,11 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
 
   // Planned ends of records started from a plan.
   const openIds = (open as any[]).map(r => r._id);
+  const tP = Date.now();
   const fromPlans = openIds.length
     ? await LogPlan.find({ userId, 'plan.recordId': { $in: openIds } }).select('end plan.recordId').lean() as any[]
     : [];
+  lap.push(`planned ends ${Date.now() - tP}`);
   const plannedEnd = new Map(fromPlans.map(p => [String(p.plan.recordId), p.end?.hour ? { date: dateOf(p.end), hour: p.end.hour, timezone: p.end.timezone ?? '' } : null]));
 
   const inProgress: any[] = [], ongoing: any[] = [];
@@ -113,7 +115,9 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     if (day < today && !(day === yesterday && r.activity?.name === SLEEP)) ongoing.push(it); else inProgress.push(it);
   }
   // §15.17 (5 Dec): paused under an interruption, or sharing the time with others.
+  const t2 = Date.now();
   const standing = await standingOf(userId, [...inProgress, ...ongoing].map(x => x.id), now).catch(() => ({} as Record<string, Standing>));
+  lap.push(`overlaps ${Date.now() - t2}`);
   for (const x of [...inProgress, ...ongoing]) if (standing[x.id]) x.standing = standing[x.id];
   // Newest first in every list (Hyoje, 9 Nov): the older, the lower.
   inProgress.sort((a, b) => key(b.start).localeCompare(key(a.start)));

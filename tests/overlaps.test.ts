@@ -229,3 +229,29 @@ test('detail pane: the Split row in words (5 Dec)', async () => {
   assert.equal(splitText({ counted: true, seconds: 7200, split: 3900, overlap: null, interruptedBy: [{ name: '아침 준비', hour: '08:10' }], sharedBy: [{ name: '공부 봐주기', hour: '09:20' }] }),
     '1h 5m of 2h · interrupted by 아침 준비 (08:10) · shared by 공부 봐주기 (09:20)');
 });
+
+// (9 Dec, speed) The query around a time: a top-level $or, each part bounded by end.datetime
+// (served by the { userId, end.datetime } index), never "started before X" alone.
+test('around: each $or part is bounded by end.datetime', async () => {
+  const M: any = (await import('mongoose')).default.Model;
+  const keep = M.find;
+  let q: any = null;
+  M.find = function (this: any, filter: any) {
+    if (this.modelName === 'Log') q = filter;
+    const c: any = { sort: () => c, select: () => c, lean: async () => [] };
+    return c;
+  };
+  try {
+    const { standingOf } = await import('@/lib/entry/overlaps');
+    await standingOf('u', ['x'], Date.parse('2026-12-09T09:00:00Z'));
+    assert.ok(Array.isArray(q?.$or) && q.$or.length === 2, 'two parts');
+    assert.equal(q.userId, undefined, 'userId sits inside each part');
+    for (const part of q.$or) {
+      assert.equal(part.userId, 'u');
+      assert.ok('end.datetime' in part, 'bounded by end.datetime');
+      assert.ok(part['start.datetime']?.$lt instanceof Date);
+    }
+    assert.ok(q.$or[0]['end.datetime'].$gt instanceof Date);
+    assert.equal(q.$or[1]['end.datetime'], null);
+  } finally { M.find = keep; }
+});

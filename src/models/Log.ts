@@ -310,6 +310,9 @@ LogSchema.index({ userId: 1, 'duration.totalSeconds': -1 });
 // second serves "a start time but no end time". Built by Mongoose on the app's next start.
 LogSchema.index({ userId: 1, 'end.year': 1, 'end.month': 1, 'end.day': 1 });
 LogSchema.index({ userId: 1, 'end.hour': 1 });
+// Now page and the form's overlap check (9 Dec, speed): records ending after a time, and
+// records with no end (overlaps.ts around). Built by Mongoose on the app's next start.
+LogSchema.index({ userId: 1, 'end.datetime': 1 });
 
 // Google Calendar sync (§15.9, 26 Nov): records and plans changed since the last sync, and
 // who holds an old Google event (sync.eventId, from the Apps Script days). Both collections.

@@ -68,10 +68,15 @@ const FIELDS = {
 /** The records that may stand in layers around [from, to] (two days back for chains), in the
  *  order they were saved (ties at the same start). */
 async function around(userId: string, from: number, to: number, openUntil: number, l: Awaited<ReturnType<typeof lens>>, skipId?: string) {
+  // (9 Dec, speed) Two parts, each served by { userId, end.datetime }: records ending after
+  // `from − 2 days`, and records with no end. As one query with "started before `to`" outside
+  // the $or, the start index matched every record ever and each one's end was then checked.
+  const before = { $lt: new Date(to + DAY) };
   const docs = await Log.find({
-    userId,
-    'start.datetime': { $lt: new Date(to + DAY) },
-    $or: [{ 'end.datetime': { $gt: new Date(from - 2 * DAY) } }, { 'end.datetime': null }],
+    $or: [
+      { userId, 'end.datetime': { $gt: new Date(from - 2 * DAY) }, 'start.datetime': before },
+      { userId, 'end.datetime': null, 'start.datetime': before },
+    ],
   }, FIELDS).sort({ 'start.datetime': 1, _id: 1 }).lean() as any[];
   return docs
     .filter(d => String(d._id) !== skipId && l.counts(d))
