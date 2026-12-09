@@ -121,8 +121,20 @@ export function ChartHoverCard({
 
 // ── Catmull-Rom spline (tension=0.2) ─────────────────────────────────────────
 // Generates an SVG path string from percentage-space points {x, y} in 0-100 viewBox.
+// (9 Dec, Hyoje: loops next to long gaps) Each control point's pull is limited to half of its
+// own section's width, keeping its direction: the curve can't run backwards in x, so a short
+// section beside a long gap no longer loops. Evenly spaced points pull 0.4 of the width, so
+// they are drawn exactly as before.
 
-function smoothPath(pts: { x: number; y: number }[]): string | null {
+/** A control point's pull (dx, dy), shortened to at most `half` across, same direction. */
+function limitPull(dx: number, dy: number, half: number): [number, number] {
+  const ax = Math.abs(dx);
+  if (ax <= half || ax === 0) return [dx, dy];
+  const k = half / ax;
+  return [dx * k, dy * k];
+}
+
+export function smoothPath(pts: { x: number; y: number }[]): string | null {
   if (pts.length < 2) return null;
   if (pts.length === 2) return `M ${pts[0].x},${pts[0].y} L ${pts[1].x},${pts[1].y}`;
   const t = 0.2;
@@ -132,11 +144,10 @@ function smoothPath(pts: { x: number; y: number }[]): string | null {
     const p1 = pts[i];
     const p2 = pts[i + 1];
     const p3 = pts[i + 2] ?? pts[i + 1];
-    const cp1x = p1.x + (p2.x - p0.x) * t;
-    const cp1y = p1.y + (p2.y - p0.y) * t;
-    const cp2x = p2.x - (p3.x - p1.x) * t;
-    const cp2y = p2.y - (p3.y - p1.y) * t;
-    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+    const half = Math.abs(p2.x - p1.x) / 2;
+    const [ax, ay] = limitPull((p2.x - p0.x) * t, (p2.y - p0.y) * t, half);
+    const [bx, by] = limitPull((p3.x - p1.x) * t, (p3.y - p1.y) * t, half);
+    d += ` C ${p1.x + ax},${p1.y + ay} ${p2.x - bx},${p2.y - by} ${p2.x},${p2.y}`;
   }
   return d;
 }

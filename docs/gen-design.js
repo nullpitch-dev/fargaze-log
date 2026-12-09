@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.60  |  9 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.61  |  9 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.61","9 Dec 2026","LINE CHARTS BESIDE LONG GAPS (Hyoje 9 Dec: 팔굽혀펴기 and 달리기 trend lines looped where a short step follows a long gap). The shared curve (smoothPath, tension 0.2) now limits each control point's pull to half of its own section's width, keeping its direction, so the curve never runs backwards. Evenly spaced points pull 0.4 of the width and are drawn exactly as before."],
     ["4.60","9 Dec 2026","NOW PAGE SPEED (§15.18.3; Hyoje 9 Dec: the Now page takes 0.5–3 s). The overlap tags on every Now load (and the form's overlap check) asked for records started before tomorrow and ended in the last 3 days or not at all; with only the start index, that matched every record ever and checked each end. Now two parts, each served by a new index { userId, end.datetime }: records ending after the time, records with no end. Same records as before. The server log's '[timing] home' line now also shows the planned ends and the overlaps."],
     ["4.59","9 Dec 2026","HOW OFTEN AND HOW LONG AFTER HYOJE'S FIRST LOOK (§15.13, §15.19, 9 Dec): windows reaching back before the ITEM's first day are n/a except the shortest, which is cut at that day (*) — a 정수기 filter first changed this March no longer shows 'every 913 days' on 5y, and 아침 준비 recorded for 27 days shows only 1m (was: cut at the user's first record). Both show the count under each bar (How Often: days done; How Long: records), 1,000 and more as '1.2k'. How Long: the median taken away, two cards per row like How Often. The bar numbers use a tighter type so they fit the Fold's outer screen."],
     ["4.58","9 Dec 2026","HOW LONG (new widget, §15.19; asked for and designed with Hyoje on 9 Dec): how long something usually takes (정원 물주기, 손톱 깎기, 목욕, 부모님 영상 통화). Time & Habits, after How Often; items and Add pop-up as How Often; counted per record (a 1 h and a 2 h 목욕 on one day average 1.5 h); records with a start and end time only, whole real length; by end day over 5y · 3y · 1y · 6m · 3m · 1m: the average as the bar, the median and the number of records under it, then Last. Cards in insight_settings.howLong (§6.15), following renames like the other cards."],
@@ -1018,6 +1019,7 @@ C(
   bullet("Categorical palette (v3.3): CATEGORY_COLORS_LIGHT/DARK + categoryColors(isDark) — indexed, taxonomy-agnostic colours for grouped charts (treemaps, relationship bars); light = darker fills with white text, dark = lighter fills with near-black text; assigned by index over the groups present in the data, never keyed on domain values"),
   bullet("Summary-bar palette (v3.6): BAR_COLORS_LIGHT/DARK + barColors(isDark) + autoColorMap(keys, isDark) in chart-colors.ts — a dedicated palette for the shared summary bars (bars.tsx), kept deliberately separate from categoryColors and rankFlowColors; omitting a colorMap auto-assigns colours by first-seen key order"),
   bullet("Spline tension for trend charts: 0.2 (confirmed optimal)"),
+  bullet("(v4.61, 9 Dec) Each control point's pull is limited to half of its own section's width (same direction): beside a long gap a short section used to overshoot and loop (Hyoje's 팔굽혀펴기 / 달리기 trends). Evenly spaced points are drawn exactly as before (their pull is 0.4 of the width). smoothPath in css-chart-components.tsx; tests/spline.test.ts"),
 );
 
 C(h3("9.2.3 Shared Chart Components"));
@@ -3357,7 +3359,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.60 — 9 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.61 — 9 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3394,6 +3396,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.60.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.60.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.61.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.61.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
