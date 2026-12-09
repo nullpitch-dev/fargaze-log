@@ -13,8 +13,9 @@
 //   day (a long (기간) record is done when it finishes); no end → its start day.
 // - Windows end today (the viewer's local date): 5y, 3y, 1y, 6m, 3m, 1m (28 Nov).
 //   "Every N days" = the window's days ÷ the days done in it. No day done → null.
-//   A window reaching back before the user's first record is cut at that record
-//   (otherwise the 5-year bar would count years with no data as "not done").
+// - (9 Dec, Hyoje: a 정수기 filter bought this year showed "every 913 days" on 5y) Windows
+//   that reach back before the ITEM's first day: the shortest of them is cut at that day
+//   (marked *), the longer ones are n/a (windowPlan). Was: cut at the user's first record.
 // - Days since = today − the last day done (0 = done today).
 // - The global period / cross filters are not used: today matters here.
 // - Records whose Relationship is 타인 count too (Hyoje, 28 Nov): unlike Time Use, the
@@ -40,14 +41,16 @@ export const WINDOWS = [
 export interface WindowStat {
   key: string;
   label: string;
-  /** Days in the window (after the cut at the first record). */
+  /** Days in the window (after the cut at the item's first day). */
   days: number;
   /** Days with at least one record. */
   done: number;
-  /** days ÷ done; null when nothing was done. */
+  /** days ÷ done; null when nothing was done or the window is n/a. */
   every: number | null;
-  /** True when the window was cut at the user's first record. */
+  /** True when the window was cut at the item's first day. */
   cut: boolean;
+  /** True when the window reaches back before the item began and a shorter one is cut there. */
+  na: boolean;
 }
 
 export interface HowOftenCard {
@@ -126,23 +129,39 @@ export function monthsBack(iso: string, n: number): string {
 export const daysBetween = (from: string, to: string) => Math.round((toMs(to) - toMs(from)) / DAY);
 
 /**
+ * The windows for an item that began on `first` (its first day; null = no record).
+ * Each: `from` (exclusive — the window is the days after it, up to today), cut, na.
+ * Windows reaching back before `first`: the SHORTEST is cut at `first` (cut), the
+ * longer ones are n/a (Hyoje, 9 Dec). Shared by How Often and How Long.
+ */
+export function windowPlan(today: string, first: string | null) {
+  const before = first ? toIso(toMs(first) - DAY) : null;
+  const plan = WINDOWS.map(w => {
+    const from = monthsBack(today, w.months);
+    return { key: w.key, label: w.label, from, back: !!before && before > from };
+  });
+  // WINDOWS runs longest → shortest, so the last one reaching back is the shortest.
+  const shortest = plan.map(p => p.back).lastIndexOf(true);
+  return plan.map((p, i) => ({
+    key: p.key, label: p.label,
+    from: i === shortest ? before! : p.from,
+    cut: i === shortest,
+    na: p.back && i !== shortest,
+  }));
+}
+
+/**
  * Pure: one card from the days an item was done.
  * A window of N months = the days after "today N months back", up to and
  * including today (1y on 28 Nov 2026 = 29 Nov 2025 … 28 Nov 2026, 365 days).
  */
-export function computeCard(item: HowOftenItem, daysDone: string[], today: string, firstRecord: string | null): HowOftenCard {
+export function computeCard(item: HowOftenItem, daysDone: string[], today: string): HowOftenCard {
   const days = [...new Set(daysDone)].filter(d => d <= today).sort();
   const last = days.length ? days[days.length - 1] : null;
-  const windows: WindowStat[] = WINDOWS.map(w => {
-    let from = monthsBack(today, w.months);           // exclusive
-    let cut = false;
-    if (firstRecord) {
-      const before = toIso(toMs(firstRecord) - DAY);
-      if (before > from) { from = before; cut = true; }
-    }
-    const len = Math.max(0, daysBetween(from, today));
-    const done = days.filter(d => d > from).length;
-    return { key: w.key, label: w.label, days: len, done, every: done ? len / done : null, cut };
+  const windows: WindowStat[] = windowPlan(today, days[0] ?? null).map(w => {
+    const len = Math.max(0, daysBetween(w.from, today));
+    const done = w.na ? 0 : days.filter(d => d > w.from).length;
+    return { key: w.key, label: w.label, days: len, done, every: done ? len / done : null, cut: w.cut, na: w.na };
   });
   return { item, last, daysSince: last ? daysBetween(last, today) : null, totalDays: days.length, windows };
 }

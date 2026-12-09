@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.58  |  9 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.59  |  9 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.59","9 Dec 2026","HOW OFTEN AND HOW LONG AFTER HYOJE'S FIRST LOOK (§15.13, §15.19, 9 Dec): windows reaching back before the ITEM's first day are n/a except the shortest, which is cut at that day (*) — a 정수기 filter first changed this March no longer shows 'every 913 days' on 5y, and 아침 준비 recorded for 27 days shows only 1m (was: cut at the user's first record). Both show the count under each bar (How Often: days done; How Long: records), 1,000 and more as '1.2k'. How Long: the median taken away, two cards per row like How Often. The bar numbers use a tighter type so they fit the Fold's outer screen."],
     ["4.58","9 Dec 2026","HOW LONG (new widget, §15.19; asked for and designed with Hyoje on 9 Dec): how long something usually takes (정원 물주기, 손톱 깎기, 목욕, 부모님 영상 통화). Time & Habits, after How Often; items and Add pop-up as How Often; counted per record (a 1 h and a 2 h 목욕 on one day average 1.5 h); records with a start and end time only, whole real length; by end day over 5y · 3y · 1y · 6m · 3m · 1m: the average as the bar, the median and the number of records under it, then Last. Cards in insight_settings.howLong (§6.15), following renames like the other cards."],
     ["4.57","9 Dec 2026","HOW OFTEN AND SINCE THEN CARDS FOLLOW RENAMES (§15.18.3, bug found 9 Dec when Hyoje moved 식사 준비, 식사 정리 … from 생활 to 가사): a card kept the old category, found nothing and showed –. An activity rename, move or merge and a category rename or merge on /admin/activity now carry the cards over in the same transaction; the preview says so; Undo puts each widget's cards back while they are still as the change left them. Cards broken by a move made before this are re-added by hand."],
     ["4.56","8 Dec 2026","Now page (§15.18.1, Hyoje 8 Dec): Stamps and Coming up fold too, and Stamps shows its count; each list's fold is kept on the device; a new stamp unfolds Stamps so its note box shows. The name Stamp stays (Hyoje: its main use is catching the time when a full entry isn't possible; notes and to-dos on a stamp are an extra use)."],
@@ -2931,7 +2932,7 @@ C(
 C(h3("15.13.2 The numbers"));
 C(
   bullet("Counted by days: two 목욕 on one day = one day done. A record counts on its END day (its start day when it has no end) — Hyoje, 28 Nov, for the (기간) records: a 독서(기간) from 3 to 20 Nov is done on 20 Nov. It applies to every record, not only (기간) names, so no name is hard-coded; a record crossing midnight counts on its second day"),
-  bullet("Windows ending today: 5y, 3y, 1y, 6m, 3m, 1m (5y was dropped for 3y, then both kept; seven bars still fit the Fold’s outer screen, so no 5y/3y toggle). A window of N months = the days after “today N months back” up to today (1y on 28 Nov 2026 = 29 Nov 2025 … 28 Nov 2026, 365 days). Every N days = the window’s days ÷ the days done; none done → “–”. A window reaching back before the user’s first record is cut there and marked *"),
+  bullet("Windows ending today: 5y, 3y, 1y, 6m, 3m, 1m (5y was dropped for 3y, then both kept; seven bars still fit the Fold’s outer screen, so no 5y/3y toggle). A window of N months = the days after “today N months back” up to today (1y on 28 Nov 2026 = 29 Nov 2025 … 28 Nov 2026, 365 days). Every N days = the window’s days ÷ the days done; none done → “–”. Windows reaching back before the ITEM’s first day (v4.59, Hyoje 9 Dec; was: the user’s first record): the shortest of them is cut at that day and marked *, the longer ones show n/a and no bar (windowPlan in how-often.ts, shared with How Long) — a 정수기 filter first changed in March showed ‘every 913 days’ on 5y. Under each number: the days done in the window, small (1,000 and more as ‘1.2k’, countText)"),
   bullet("Days since = today − the last day done (0 = today)"),
 );
 C(h3("15.13.3 The card"));
@@ -3111,14 +3112,14 @@ C(bullet("Name How Long; in Time & Habits after How Often (order: Time Use, How 
 C(bullet("Items as How Often (§15.13.1): an activity, a title, or Contains; the one shared Add pop-up (its search and options are How Often's route); kept in insight_settings.howLong until ×; they follow activity renames, moves and merges (§15.18.3). Today-based; the global filters are not used; records whose Relationship is 타인 count"));
 C(bullet("Counted PER RECORD: a 1-hour and a 2-hour 목욕 on one day average 1.5 hours, not 3"));
 C(bullet("Only records with a start time and an end time that ends after it starts: all-day records and records still going are left out. Each record counts its WHOLE real length (each point's own offset: a flight 10:00 BST → 13:00 KST next day = 19 h); Time Use's split of overlaps does not apply"));
-C(bullet("A record falls in a window by its END day. Windows as How Often: 5y · 3y · 1y · 6m · 3m · 1m, each = the days after 'today N months back' up to today. No cut at the first record (an average needs none). Records ending after today are left out"));
-C(bullet("Per window: the AVERAGE (the bar's height and its number), the MEDIAN and the number of records (small, under the number) — the median shows when one forgotten record pulls the average up. Hyoje will say if the medians look too busy when most equal the averages"));
+C(bullet("A record falls in a window by its END day. Windows as How Often: 5y · 3y · 1y · 6m · 3m · 1m, each = the days after 'today N months back' up to today, with How Often's cut (v4.59): windows reaching back before the item's first record are n/a except the shortest, which is cut there (*). Records ending after today are left out"));
+C(bullet("Per window: the AVERAGE (the bar's height and its number) and the number of records (small, under it; '1.2k' from 1,000). A median was shown on 9 Dec and taken away the same day (Hyoje)"));
 C(h3("15.19.2 The card"));
 C(bullet("Name, path (category, or category › activity for a title / Contains), ×; 'last 25 Nov 2026 · 18m' (the latest record by its real end: its end day and its length, formatDuration)"));
-C(bullet("Bars as How Often's (§15.13): six pale window bars, then LAST — the latest record's own length — solid, set apart by a thin rule; each window bar's dashed line runs across to the right edge, so Last can be read against it. Numbers on a card-coloured chip in a short form: minutes under 100 ('22m'), then hours ('1.7h', '12h'), then days ('2.1d'); the median the same way, the count as 'n41'. A hover / tap gives the full lengths. A window with no records shows '–'"));
-C(bullet("One card per row while the widget is narrower than 34rem (the numbers need the room: the Fold's outer screen), two wider. The footnote explains the bars"));
+C(bullet("Bars as How Often's (§15.13): six pale window bars, then LAST — the latest record's own length — solid, set apart by a thin rule; each window bar's dashed line runs across to the right edge, so Last can be read against it. Numbers on a card-coloured chip in a short form, in tight tabular type: minutes under 100 ('22m'), then hours ('1.7h', '12h'), then days ('2.1d'); the count under it. A hover / tap gives the full lengths. A window with no records shows '–'"));
+C(bullet("Two cards per row, as How Often and Since Then (v4.59; the first build had one per row below 34rem). The footnote explains the bars, *, n/a and the small number"));
 C(h3("15.19.3 Code"));
-C(bullet("src/lib/insights/how-long.ts (pure): LengthRow, LengthWindow, HowLongCard, computeHowLong(item, rows, today), median, rowOf(doc) (real length from datetime − offset; null when none), shortLength"));
+C(bullet("src/lib/insights/how-long.ts (pure): LengthRow, LengthWindow, HowLongCard, computeHowLong(item, rows, today), rowOf(doc) (real length from datetime − offset; null when none), shortLength, countText; windows from how-often.ts windowPlan"));
 C(bullet("src/lib/insights/how-long-db.ts: loadHowLong(userId, items, today) — Log.find with How Often's matchOf + start.hour and end.hour set + end.year > 0, fetching only start / end; lengths worked out in rowOf"));
 C(bullet("Route GET / PUT /api/insights/how-long (?today=; { items }); widget src/app/insights/_widgets/HowLongWidget.tsx, registered in insights/page.tsx (id how-long). insight_settings.howLong added to the model; rename.ts cardsChange / cardsUndo carry it. tests/how-long.test.ts"));
 
@@ -3354,7 +3355,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.58 — 9 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.59 — 9 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3391,6 +3392,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.58.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.58.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.59.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.59.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

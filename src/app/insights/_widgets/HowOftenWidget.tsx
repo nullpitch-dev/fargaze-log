@@ -16,6 +16,7 @@ import { ItemPicker } from '../_components/ItemPicker';
 import { closeModalThen } from '@/app/_components/useBackToClose';
 import { localToday } from '../_components/charts/CalendarHeatmap';
 import type { WidgetProps } from '../_lib/types';
+import { countText } from '@/lib/insights/how-long';
 import {
   itemLabel, itemPath, sameItem,
   type HowOftenCard, type HowOftenItem, type WindowStat,
@@ -37,14 +38,15 @@ const everyText = (v: number) => (v < 10 ? (Math.round(v * 10) / 10).toFixed(1) 
 // passing behind doesn't cut them.
 
 const CHART_H = 92;     // px, bars area
-const LABEL_H = 16;     // px, room above the tallest bar for its number
+const LABEL_H = 26;     // px, room above the tallest bar for its number and days done
 
 function Bars({ windows, daysSince }: { windows: WindowStat[]; daysSince: number | null }) {
   const cols = [
-    ...windows.map(w => ({ key: w.key, label: w.cut ? `${w.label}*` : w.label, value: w.every, now: false,
-      tip: w.every === null ? `${w.label}: not done in ${w.days} days`
+    ...windows.map(w => ({ key: w.key, label: w.cut ? `${w.label}*` : w.label, value: w.every, n: w.na ? null : w.done, na: w.na, now: false,
+      tip: w.na ? `${w.label}: n/a — it began after this window started`
+        : w.every === null ? `${w.label}: not done in ${w.days} days`
         : `${w.label}: ${w.done} of ${w.days} days → every ${everyText(w.every)} days` })),
-    { key: 'since', label: 'Since', value: daysSince, now: true,
+    { key: 'since', label: 'Since', value: daysSince, n: null, na: false, now: true,
       tip: daysSince === null ? 'Never done' : `${daysSince} ${daysSince === 1 ? 'day' : 'days'} since the last time` },
   ];
   const max = Math.max(1, ...cols.map(c => c.value ?? 0));
@@ -62,10 +64,14 @@ function Bars({ windows, daysSince }: { windows: WindowStat[]; daysSince: number
           <div key={c.key} title={c.tip}
             className="absolute bottom-0 flex flex-col items-center justify-end"
             style={{ left: colLeft(i), width: `${100 / n}%`, height: CHART_H }}>
-            <span className={`relative z-20 px-0.5 rounded-sm bg-white dark:bg-zinc-900 font-mono leading-none mb-1 ${c.now
-              ? 'text-[11px] font-semibold text-blue-700 dark:text-teal-400'
-              : 'text-[10px] text-stone-500 dark:text-zinc-400'}`}>
-              {c.value === null ? '–' : c.now ? c.value : everyText(c.value)}
+            <span className="relative z-20 mb-1 flex flex-col items-center rounded-sm bg-white dark:bg-zinc-900 tabular-nums tracking-tighter leading-none">
+              <span className={c.now
+                ? 'text-[11px] font-semibold text-blue-700 dark:text-teal-400'
+                : 'text-[10px] text-stone-500 dark:text-zinc-400'}>
+                {c.na ? 'n/a' : c.value === null ? '–' : c.now ? c.value : everyText(c.value)}
+              </span>
+              {/* Days done in the window (Hyoje, 9 Dec: "the number of records" as in How Long). */}
+              {c.n !== null && c.n > 0 && <span className="mt-0.5 text-[9px] text-stone-400 dark:text-zinc-500" data-testid="count">{countText(c.n)}</span>}
             </span>
             {c.value !== null && (
               <div className={`w-[58%] rounded-t-[3px] ${c.now
@@ -161,9 +167,9 @@ export function HowOftenWidget(_: WidgetProps) {
           </button>
         </div>
         <p className="text-[9px] text-stone-400 dark:text-zinc-500 leading-snug">
-          Bars = every N days over the last 5y · 3y · 1y · 6m · 3m · 1m (days ÷ days done), then the days since the
-          last time. Counted by days (a record counts on its end day), up to today; the period and cross filters aren&apos;t used.
-          {anyCut && ' * cut at your first record.'}
+          Bars = every N days over the last 5y · 3y · 1y · 6m · 3m · 1m (days ÷ days done; the small number = days done), then the days
+          since the last time. Counted by days (a record counts on its end day), up to today; the period and cross filters
+          aren&apos;t used.{anyCut && ' * cut at the first time; n/a = it began after that window started.'}
         </p>
       </div>
 

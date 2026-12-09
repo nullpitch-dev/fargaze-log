@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { computeHowLong, median, rowOf, shortLength } from '@/lib/insights/how-long';
+import { computeHowLong, countText, rowOf, shortLength } from '@/lib/insights/how-long';
+import { computeCard, windowPlan } from '@/lib/insights/how-often';
 import InsightSettings from '@/models/InsightSettings';
 
 const item = { kind: 'activity' as const, category: '몸단장', name: '목욕' };
@@ -21,11 +22,10 @@ test('per record: a 1 h and a 2 h 목욕 on one day average 1.5 h (Hyoje)', () =
   const m1 = c.windows.find(w => w.key === '1m')!;
   assert.equal(m1.n, 2);
   assert.equal(m1.average, 5400);
-  assert.equal(m1.median, 5400);
   assert.deepEqual(c.last, { day: '2026-12-01', seconds: 7200 });
 });
 
-test('windows by end day; median resists one forgotten record', () => {
+test('windows by end day; the first record cuts the windows', () => {
   const rows = [
     rec('2026-11-20', '20:00', '20:20'), rec('2026-11-25', '20:00', '20:20'), rec('2026-11-28', '20:00', '05:20', 0, 0, '2026-11-29'),
     rec('2025-06-01', '20:00', '20:30'),
@@ -33,10 +33,12 @@ test('windows by end day; median resists one forgotten record', () => {
   const c = computeHowLong(item, rows, '2026-12-09');
   const m1 = c.windows.find(w => w.key === '1m')!, y1 = c.windows.find(w => w.key === '1y')!, y3 = c.windows.find(w => w.key === '3y')!;
   assert.equal(m1.n, 3);
-  assert.equal(m1.median, 1200);                         // 20m, though one ran 9h 20m
   assert.equal(Math.round(m1.average!), Math.round((1200 + 1200 + 33600) / 3));
   assert.equal(y1.n, 3);                                 // June 2025 is before 10 Dec 2025
-  assert.equal(y3.n, 4);
+  // The first record is 1 June 2025: 3y is the shortest window reaching back → cut; 5y n/a.
+  assert.equal(y3.n, 4); assert.equal(y3.cut, true); assert.equal(y3.na, false);
+  const y5 = c.windows.find(w => w.key === '5y')!;
+  assert.equal(y5.na, true); assert.equal(y5.average, null); assert.equal(y5.n, 0);
   assert.equal(c.total, 4);
 });
 
@@ -56,10 +58,30 @@ test('rowOf: each point\'s own offset; no real length → left out', () => {
   assert.equal(rowOf({ start: { datetime: new Date() }, end: {} }), null);
 });
 
-test('median: odd and even counts', () => {
-  assert.equal(median([3, 1, 2]), 2);
-  assert.equal(median([4, 1, 3, 2]), 2.5);
-  assert.equal(median([]), null);
+test('windowPlan: Hyoje\'s two examples (9 Dec)', () => {
+  // 정수기 필터, first changed 15 Mar 2026: 1m · 3m · 6m normal, 1y cut, 3y · 5y n/a.
+  const a = windowPlan('2026-12-09', '2026-03-15');
+  assert.deepEqual(a.map(w => w.na ? 'na' : w.cut ? 'cut' : 'ok'), ['na', 'na', 'cut', 'ok', 'ok', 'ok']);
+  assert.equal(a[2].from, '2026-03-14');                 // the cut window starts on the first day
+  // 아침 준비, recorded for 27 days: 1m cut, the rest n/a.
+  const b = windowPlan('2026-12-09', '2026-11-12');
+  assert.deepEqual(b.map(w => w.na ? 'na' : w.cut ? 'cut' : 'ok'), ['na', 'na', 'na', 'na', 'na', 'cut']);
+  // Older than 5 years: all normal. No record: all normal.
+  assert.ok(windowPlan('2026-12-09', '2019-01-01').every(w => !w.na && !w.cut));
+  assert.ok(windowPlan('2026-12-09', null).every(w => !w.na && !w.cut));
+});
+
+test('How Often: the filter changed every ~90 days since March shows no 913-day cycle', () => {
+  const c = computeCard({ kind: 'activity', category: '가사', name: '정수기 필터 교체' }, ['2026-03-15', '2026-06-14', '2026-09-12', '2026-12-05'], '2026-12-09');
+  const w = Object.fromEntries(c.windows.map(x => [x.key, x]));
+  assert.equal(w['5y'].na, true); assert.equal(w['5y'].every, null);
+  assert.equal(w['3y'].na, true);
+  assert.equal(w['1y'].cut, true); assert.equal(w['1y'].done, 4);
+  assert.equal(Math.round(w['1y'].every!), Math.round(270 / 4));   // 15 Mar … 9 Dec = 270 days
+});
+
+test('countText', () => {
+  assert.deepEqual([5, 848, 1000, 1240, 12400].map(countText), ['5', '848', '1.0k', '1.2k', '12k']);
 });
 
 test('shortLength for the bars', () => {

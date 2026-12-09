@@ -24,9 +24,8 @@ export function matchOf(userId: string, it: HowOftenItem): Record<string, unknow
 
 /** Every card for the list, newest data. `today` = the viewer's local date. */
 export async function loadCards(userId: string, items: HowOftenItem[], today: string): Promise<HowOftenCard[]> {
-  const [first, ...perItem] = await Promise.all([
-    Log.findOne({ userId, 'start.year': { $gt: 0 } }, { 'start.year': 1, 'start.month': 1, 'start.day': 1 })
-      .sort({ 'start.year': 1, 'start.month': 1, 'start.day': 1 }).lean(),
+  // Windows are cut at each item's own first day (computeCard → windowPlan, 9 Dec).
+  const perItem = await Promise.all([
     ...items.map(it => Log.aggregate([
       { $match: matchOf(userId, it) },
       // The day a record counts on = its END day (Hyoje, 28 Nov: a 독서(기간) from 3 to
@@ -39,12 +38,10 @@ export async function loadCards(userId: string, items: HowOftenItem[], today: st
       } } },
     ])),
   ]);
-  const f: any = first;
-  const firstRecord = f?.start?.year ? isoDate(f.start.year, f.start.month, f.start.day) : null;
   return items.map((it, i) => {
     const rows = perItem[i] as { _id: { y: number; m: number; d: number } }[];
     const dates = rows.filter(r => r._id?.y).map(r => isoDate(r._id.y, r._id.m, r._id.d));
-    return computeCard(it, dates, today, firstRecord);
+    return computeCard(it, dates, today);
   });
 }
 

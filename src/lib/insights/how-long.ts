@@ -12,14 +12,15 @@
 //   real length (each point's own offset), not Time Use's split of overlaps. Records
 //   whose Relationship is 타인 count, as in How Often.
 // - A record falls in a window by its END day. Windows end today (the viewer's date):
-//   5y, 3y, 1y, 6m, 3m, 1m, as How Often (an average needs no cut at the first record).
-// - Per window: the average, the median and the number of records; then Last = the
-//   most recent record's own length.
+//   5y, 3y, 1y, 6m, 3m, 1m, as How Often, with How Often's cut: windows reaching back
+//   before the item's first record are n/a, except the shortest, which is cut (*).
+// - Per window: the average and the number of records (the median was shown on 9 Dec
+//   and taken away the same day); then Last = the most recent record's own length.
 // - The global period / cross filters are not used, as in How Often.
 //
 // Pure (the widget imports it); the database part is how-long-db.ts.
 
-import { WINDOWS, isoDate, monthsBack, type HowOftenItem } from './how-often';
+import { isoDate, windowPlan, type HowOftenItem } from './how-often';
 
 /** One record as the widget needs it. */
 export interface LengthRow {
@@ -36,9 +37,11 @@ export interface LengthWindow {
   label: string;
   /** Records in the window. */
   n: number;
-  /** Average and median length in seconds; null when n = 0. */
+  /** Average length in seconds; null when n = 0 or n/a. */
   average: number | null;
-  median: number | null;
+  /** Cut at the item's first record / reaching back before it (windowPlan). */
+  cut: boolean;
+  na: boolean;
 }
 
 export interface HowLongCard {
@@ -50,25 +53,16 @@ export interface HowLongCard {
   windows: LengthWindow[];
 }
 
-/** The middle value (the mean of the two middle ones for an even count). */
-export function median(values: number[]): number | null {
-  if (!values.length) return null;
-  const v = [...values].sort((a, b) => a - b);
-  const mid = Math.floor(v.length / 2);
-  return v.length % 2 ? v[mid] : (v[mid - 1] + v[mid]) / 2;
-}
-
 /** Pure: one card from an item's records. Rows ending after today are left out. */
 export function computeHowLong(item: HowOftenItem, rows: LengthRow[], today: string): HowLongCard {
   const ok = rows.filter(r => r.day <= today && Number.isFinite(r.seconds) && r.seconds > 0);
   const latest = ok.reduce<LengthRow | null>((a, r) => (!a || r.endMs > a.endMs ? r : a), null);
-  const windows: LengthWindow[] = WINDOWS.map(w => {
-    const from = monthsBack(today, w.months);           // exclusive, as How Often
-    const s = ok.filter(r => r.day > from).map(r => r.seconds);
+  const first = ok.reduce<string | null>((a, r) => (!a || r.day < a ? r.day : a), null);
+  const windows: LengthWindow[] = windowPlan(today, first).map(w => {
+    const s = w.na ? [] : ok.filter(r => r.day > w.from).map(r => r.seconds);
     return {
-      key: w.key, label: w.label, n: s.length,
+      key: w.key, label: w.label, n: s.length, cut: w.cut, na: w.na,
       average: s.length ? s.reduce((a, b) => a + b, 0) / s.length : null,
-      median: median(s),
     };
   });
   return { item, last: latest ? { day: latest.day, seconds: latest.seconds } : null, total: ok.length, windows };
@@ -94,4 +88,12 @@ export function rowOf(doc: any): LengthRow | null {
   const eMs = new Date(e).getTime() - (Number(doc.end.timezoneOffset) || 0) * HOUR_MS;
   if (!Number.isFinite(sMs) || !Number.isFinite(eMs) || eMs <= sMs) return null;
   return { day: isoDate(doc.end.year, doc.end.month, doc.end.day), seconds: (eMs - sMs) / 1000, endMs: eMs };
+}
+
+/** The small count under a bar (How Often's days done, How Long's records): 1,000 and
+ *  more as "1.2k" / "12k", so it fits a 344 px column. */
+export function countText(n: number): string {
+  if (n < 1000) return String(n);
+  const k = n / 1000;
+  return k < 9.95 ? `${(Math.round(k * 10) / 10).toFixed(1)}k` : `${Math.round(k)}k`;
 }

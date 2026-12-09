@@ -5,11 +5,11 @@
 // takes. How Often's sister: the same cards, Add pop-up and chart style.
 //
 // Each card: name · path · × · "last 25 Nov 2026 · 18m" · a bar per window (5y … 1m) at
-// its AVERAGE length, the median and the number of records in small text under the
-// number, then Last (the latest record's own length) set apart by a thin rule. Each
-// window bar's dashed line runs to the right edge, so Last can be read against it.
-// Numbers on the bars are short ("22m", "1.5h", "2.1d"); a tap / hover gives the full
-// length. One card per row on a narrow widget (the numbers need the room), two wider.
+// its AVERAGE length, the number of records under the number, then Last (the latest
+// record's own length) set apart by a thin rule. Each window bar's dashed line runs to
+// the right edge, so Last can be read against it. Numbers on the bars are short ("22m",
+// "1.5h", "2.1d"); a tap / hover gives the full length. Two cards per row, as How Often
+// (9 Dec; the median was taken away). Windows from before the item began: n/a (windowPlan).
 
 import { useCallback, useEffect, useState } from 'react';
 import { WidgetCard } from '../_components/WidgetCard';
@@ -19,7 +19,7 @@ import { localToday } from '../_components/charts/CalendarHeatmap';
 import { formatDuration } from '@/lib/format/duration';
 import type { WidgetProps } from '../_lib/types';
 import { itemLabel, itemPath, sameItem, type HowOftenItem } from '@/lib/insights/how-often';
-import { shortLength, type HowLongCard, type LengthWindow } from '@/lib/insights/how-long';
+import { countText, shortLength, type HowLongCard, type LengthWindow } from '@/lib/insights/how-long';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayText = (iso: string) => {
@@ -30,16 +30,17 @@ const dayText = (iso: string) => {
 // ── The chart ─────────────────────────────────────────────────────────────────
 
 const CHART_H = 92;     // px, bars area
-const LABEL_H = 34;     // px, room above the tallest bar for its three lines
+const LABEL_H = 26;     // px, room above the tallest bar for its two lines
 
-type Col = { key: string; label: string; value: number | null; median: number | null; n: number | null; now: boolean; tip: string };
+type Col = { key: string; label: string; value: number | null; n: number | null; na: boolean; now: boolean; tip: string };
 
 function Bars({ windows, last }: { windows: LengthWindow[]; last: HowLongCard['last'] }) {
   const cols: Col[] = [
-    ...windows.map(w => ({ key: w.key, label: w.label, value: w.average, median: w.median, n: w.n, now: false,
-      tip: w.average === null ? `${w.label}: no records`
-        : `${w.label}: ${w.n} ${w.n === 1 ? 'record' : 'records'} · average ${formatDuration(w.average)} · median ${formatDuration(w.median)}` })),
-    { key: 'last', label: 'Last', value: last?.seconds ?? null, median: null, n: null, now: true,
+    ...windows.map(w => ({ key: w.key, label: w.cut ? `${w.label}*` : w.label, value: w.average, n: w.na ? null : w.n, na: w.na, now: false,
+      tip: w.na ? `${w.label}: n/a — it began after this window started`
+        : w.average === null ? `${w.label}: no records`
+        : `${w.label}: ${w.n} ${w.n === 1 ? 'record' : 'records'} · average ${formatDuration(w.average)}` })),
+    { key: 'last', label: 'Last', value: last?.seconds ?? null, n: null, na: false, now: true,
       tip: last ? `Last time (${dayText(last.day)}): ${formatDuration(last.seconds)}` : 'No records' },
   ];
   const max = Math.max(1, ...cols.map(c => c.value ?? 0));
@@ -57,14 +58,13 @@ function Bars({ windows, last }: { windows: LengthWindow[]; last: HowLongCard['l
           <div key={c.key} title={c.tip}
             className="absolute bottom-0 flex flex-col items-center justify-end"
             style={{ left: colLeft(i), width: `${100 / n}%`, height: CHART_H }}>
-            <span className="relative z-20 mb-1 flex flex-col items-center rounded-sm bg-white dark:bg-zinc-900 px-0.5 font-mono leading-none">
+            <span className="relative z-20 mb-1 flex flex-col items-center rounded-sm bg-white dark:bg-zinc-900 tabular-nums tracking-tighter leading-none">
               <span className={c.now
                 ? 'text-[11px] font-semibold text-blue-700 dark:text-teal-400'
                 : 'text-[10px] text-stone-600 dark:text-zinc-300'}>
-                {c.value === null ? '–' : shortLength(c.value)}
+                {c.na ? 'n/a' : c.value === null ? '–' : shortLength(c.value)}
               </span>
-              {c.median !== null && <span className="mt-0.5 text-[9px] text-stone-400 dark:text-zinc-500" data-testid="median">{shortLength(c.median)}</span>}
-              {c.n !== null && c.n > 0 && <span className="mt-0.5 text-[9px] text-stone-400 dark:text-zinc-500">n{c.n}</span>}
+              {c.n !== null && c.n > 0 && <span className="mt-0.5 text-[9px] text-stone-400 dark:text-zinc-500" data-testid="count">{countText(c.n)}</span>}
             </span>
             {c.value !== null && (
               <div className={`w-[58%] rounded-t-[3px] ${c.now
@@ -141,22 +141,23 @@ export function HowLongWidget(_: WidgetProps) {
 
   return (
     <WidgetCard title="How Long" floor={1} loading={loading} error={error}>
-      <div className="@container flex flex-col gap-3">
-        <div className="grid grid-cols-1 @[34rem]:grid-cols-2 gap-x-4 gap-y-4">
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           {(cards ?? []).map(c => (
             <ItemCard key={JSON.stringify(c.item)} card={c}
               onRemove={() => save(items.filter(it => !sameItem(it, c.item)))} />
           ))}
           <button onClick={() => setAdding(true)}
-            className="min-h-[64px] rounded-lg border border-dashed border-stone-300 dark:border-zinc-600 text-stone-400 dark:text-zinc-500 hover:text-stone-700 hover:bg-stone-50 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 text-xs flex flex-col items-center justify-center gap-0.5">
+            className="min-h-[120px] rounded-lg border border-dashed border-stone-300 dark:border-zinc-600 text-stone-400 dark:text-zinc-500 hover:text-stone-700 hover:bg-stone-50 dark:hover:text-zinc-200 dark:hover:bg-zinc-800 text-xs flex flex-col items-center justify-center gap-0.5">
             <span className="text-lg leading-none">+</span>
             <span>Add</span>
           </button>
         </div>
         <p className="text-[9px] text-stone-400 dark:text-zinc-500 leading-snug">
-          Bars = the average length over the last 5y · 3y · 1y · 6m · 3m · 1m, with the median and the number of
-          records under it; then the last time&apos;s length. Per record (a record counts on its end day), whole length,
-          records with a start and end time only; the period and cross filters aren&apos;t used.
+          Bars = the average length over the last 5y · 3y · 1y · 6m · 3m · 1m, with the number of records (small) under
+          it; then the last time&apos;s length. Per record (a record counts on its end day), whole length, records with a
+          start and end time only; the period and cross filters aren&apos;t used. * cut at the first record; n/a = it began
+          after that window started.
         </p>
       </div>
 
