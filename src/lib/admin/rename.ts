@@ -24,6 +24,8 @@ import mongoose from 'mongoose';
 import Log from '@/models/Log';
 import MasterChange from '@/models/MasterChange';
 import CalendarSettings from '@/models/CalendarSettings';
+import InsightSettings from '@/models/InsightSettings';
+import { cardsAfter } from './cardFollow';
 import { colorKeyFor } from '@/app/calendar/_lib/calendar-colors';
 import { getArchiveUntil } from '@/lib/archiveYear';
 import { countsByTab, savedByTab, type TabCount } from '@/lib/yearTabs';
@@ -324,6 +326,7 @@ async function previewListRename(def: ListDef, userId: string, req: RenameReques
   if (f.calendar) {
     const cal = await calendarChange(userId, p, false);
     if (cal) warnings.push(cal);
+    if (await cardsChange(userId, p, false)) warnings.push('How Often and Since Then cards follow.');
   }
   return { ok: true, preview: { title: titleOf(f, p), counts, rows, warnings, sheetSteps: stepsFor(f, p, counts, rows), plan: p } };
 }
@@ -455,12 +458,13 @@ async function applyRenameOnly(def: ListDef, userId: string, req: RenameRequest,
       }
       const calKept: { hides?: { before: HideRow[]; after: HideRow[] } } = {};
       if (f.calendar) await calendarChange(userId, p, true, session, calKept);
+      const cards = f.calendar ? await cardsChange(userId, p, true, session) : null;
 
       const [ch] = await MasterChange.create([{
         userId, list: def.slug, kind, rowId, before, after,
         recordsChanged: ids.length, recordIds: ids,
         sheetSteps: pv.preview.sheetSteps,
-        extra: { title: pv.preview.title, plan: p, counts, ...(calKept.hides ? { calendarHides: calKept.hides } : {}) },
+        extra: { title: pv.preview.title, plan: p, counts, ...(calKept.hides ? { calendarHides: calKept.hides } : {}), ...(cards ? { insightCards: cards } : {}) },
       }], { session });
       changeId = String(ch._id);
       changed = ids.length;
@@ -572,6 +576,7 @@ async function undoListChange(userId: string, ch: any, defOf: (slug: string) => 
         await Log.updateMany({ _id: { $in: ids } }, { $set: recordSet(f, p.to, p.from) }, { session });
       }
       if (f.calendar) await calendarUndo(userId, p, session, ch.extra?.calendarHides);
+      if (f.calendar) await cardsUndo(userId, session, ch.extra?.insightCards);
 
       const now = new Date();
       await MasterChange.updateOne({ _id: ch._id }, {
@@ -594,6 +599,35 @@ async function undoListChange(userId: string, ch: any, defOf: (slug: string) => 
     await session.endSession();
   }
   return { ok: true, changeId: newId, recordsChanged: ids.length, sheetNeeded };
+}
+
+// ── How Often and Since Then cards (9 Dec) ─────────────────────────────────────
+
+type Cards = { howOften: any[]; sinceThen: any[] };
+
+/** The cards after the change (cardFollow.ts); null when none move. With `write`, saved in the
+ *  transaction; the before / after go into the change for Undo. */
+export async function cardsChange(userId: string, p: Plan, write: boolean, session?: mongoose.ClientSession): Promise<{ before: Cards; after: Cards } | null> {
+  const doc = await InsightSettings.findOne({ userId }).session(session ?? null).lean() as any;
+  if (!doc) return null;
+  const before: Cards = { howOften: doc.howOften ?? [], sinceThen: doc.sinceThen ?? [] };
+  const after: Cards = { howOften: cardsAfter(before.howOften, p), sinceThen: cardsAfter(before.sinceThen, p) };
+  if (JSON.stringify(after) === JSON.stringify(before)) return null;
+  if (write) await InsightSettings.updateOne({ userId }, { $set: after }, { session });
+  return { before, after };
+}
+
+/** Undo puts each widget's cards back if they are still as the change left them (a card added
+ *  or removed since keeps that widget as it is). */
+export async function cardsUndo(userId: string, session: mongoose.ClientSession, kept?: { before: Cards; after: Cards }) {
+  if (!kept) return;
+  const doc = await InsightSettings.findOne({ userId }).session(session).lean() as any;
+  if (!doc) return;
+  const set: Partial<Cards> = {};
+  for (const k of ['howOften', 'sinceThen'] as const) {
+    if (JSON.stringify(doc[k] ?? []) === JSON.stringify(kept.after[k])) set[k] = kept.before[k];
+  }
+  if (Object.keys(set).length) await InsightSettings.updateOne({ userId }, { $set: set }, { session });
 }
 
 /** Puts back only the Calendar settings the change touched. */
