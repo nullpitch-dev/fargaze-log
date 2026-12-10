@@ -83,6 +83,9 @@ export interface Names {
   spiciness: { high: string; medium: string; low: string };
   /** The currency a new cost starts in */
   homeCurrency: string;
+  /** (10 Dec) The currency costs are stored and added up in (cost.amountKRW holds it); the
+   *  exchange rates are this currency per unit. Changing it converts nothing. */
+  baseCurrency: string;
   /** Place words meaning "no place" (Google Calendar leaves them out); any case */
   noPlaceWords: string[];
 }
@@ -125,6 +128,7 @@ export const DEFAULT_NAMES: Names = {
   caffeineWords: ['커피', '카페인'],
   spiciness: { high: 'H', medium: 'M', low: 'L' },
   homeCurrency: 'GBP',
+  baseCurrency: 'KRW',
   noPlaceWords: ['na', 'n/a'],
 };
 
@@ -211,6 +215,7 @@ export const ROLES: RoleDef[] = [
   { key: 'spiciness', group: 'Fixed values', label: 'Spiciness levels', usedBy: 'Diet', source: 'ref:nutrient_level',
     fields: [{ key: 'high', label: 'High' }, { key: 'medium', label: 'Medium' }, { key: 'low', label: 'Low' }] },
   { key: 'homeCurrency', group: 'Fixed values', label: 'Home currency', usedBy: 'the form (a new cost)', source: 'currency' },
+  { key: 'baseCurrency', group: 'Fixed values', label: 'Base currency', usedBy: 'costs are stored and added up in it; Spending, the form, the detail pane (changing it converts nothing)', source: 'currency' },
   { key: 'sleepQuality', group: 'Sleep & Bowel', label: 'Sleep quality', usedBy: 'Sleep, the form’s pills', source: 'sleepQuality',
     fields: [{ key: 'good', label: 'Good' }, { key: 'ok', label: 'OK' }, { key: 'bad', label: 'Bad' }] },
   { key: 'bowelHow', group: 'Sleep & Bowel', label: 'How it went (easiest first)', usedBy: 'Bowel', source: 'bowelCharacteristic', ordered: true },

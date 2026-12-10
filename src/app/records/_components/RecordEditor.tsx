@@ -26,6 +26,7 @@ import { closeModalThen } from '@/app/_components/useBackToClose';
 import { useRouter } from 'next/navigation';
 import type { RecordForm, FormFood, FormAlcohol, FormItem, FormExercise } from '@/lib/records/form';
 import { mealTotalText } from '@/lib/records/meal';
+import { currencyDecimals, currencySymbol, formatMoney } from '@/lib/format/money';
 import type { FormOptions } from '@/lib/records/formOptions';
 import { AddLink, Choice, Field, IngredientsNote, ItemList, NoteBox, NumberBox, PickText, Row, Section, Select, TagInput, Text, ToggleChips, OnePills, addBtn, inputCls, shownCls } from './fields';
 import { PeopleEditor, withNewGroup } from './PeopleEditor';
@@ -974,8 +975,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     && opts.currencies.includes(names.homeCurrency) ? names.homeCurrency : '');
   const rate: any = rateOverride !== undefined ? rateOverride
     : (cur === saved.currency && impliedRate != null ? impliedRate : latestRate(cur));
+  // Rounded to the base currency's own decimals (10 Dec): whole won, pence for pounds.
+  const baseStep = 10 ** currencyDecimals(names.baseCurrency);
   const krw = (foreign: unknown, r: unknown) =>
-    typeof foreign === 'number' && typeof r === 'number' && Number.isFinite(foreign * r) ? Math.round(foreign * r) : null;
+    typeof foreign === 'number' && typeof r === 'number' && Number.isFinite(foreign * r) ? Math.round(foreign * r * baseStep) / baseStep : null;
   const setCurrency = (cur: string) => {
     if (!cur) { setRateOverride(undefined); setKrwPicked(true); patch('cost', { currency: '', amountForeign: null }); return; }
     const r = latestRate(cur);
@@ -1179,7 +1182,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const portionSum = f.food.foods.reduce((a, x) => a + (typeof (x as Portioned).portion === 'number' ? Number((x as Portioned).portion) : 0), 0);
   // "+ Add a food / drink" in the subheading line (8 Dec): the same as the list's own add.
   const addFoodRow = (kind: 'drinks' | 'foods') => {
-    const v = [...f.food[kind], blankFood()];
+    const v = [blankFood(), ...f.food[kind]];   // on top (Hyoje, 10 Dec: the link is at the top)
     patch('food', { [kind]: kind === 'foods' && whole ? shareWhole(v, whole) : v } as any);
   };
   const foodRows = (kind: 'drinks' | 'foods') => (
@@ -1415,19 +1418,19 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                   from the Exchange rates list (or, for a saved cost, from its own amounts) and
                   may be changed for this record; it is not saved. */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <Field label="Currency"><Select value={cur} onChange={setCurrency} options={opts.currencies} empty="— (KRW)" /></Field>
+                <Field label="Currency"><Select value={cur} onChange={setCurrency} options={opts.currencies} empty={`— (${names.baseCurrency})`} /></Field>
                 {cur ? (
                   <>
                     <Field label={`Amount (${cur})`}><NumberBox value={f.cost.amountForeign} onChange={v => patch('cost', { currency: cur, amountForeign: v, amountKRW: krw(v, rate) })} /></Field>
-                    <Field label={`Rate (₩ per 1 ${cur})`}><NumberBox value={rate} onChange={v => { setRateOverride(v); patch('cost', { amountKRW: krw(f.cost.amountForeign, v) }); }} /></Field>
-                    <Field label="Amount (KRW)" note="Calculated">
+                    <Field label={`Rate (${currencySymbol(names.baseCurrency)} per 1 ${cur})`}><NumberBox value={rate} onChange={v => { setRateOverride(v); patch('cost', { amountKRW: krw(f.cost.amountForeign, v) }); }} /></Field>
+                    <Field label={`Amount (${names.baseCurrency})`} note="Calculated">
                       <div className={`${shownCls} text-right font-mono text-stone-600 dark:text-zinc-300`}>
-                        {f.cost.amountKRW != null && f.cost.amountKRW !== ('' as any) ? `₩${Number(f.cost.amountKRW).toLocaleString('en-GB')}` : '—'}
+                        {f.cost.amountKRW != null && f.cost.amountKRW !== ('' as any) ? formatMoney(Number(f.cost.amountKRW), names.baseCurrency) : '—'}
                       </div>
                     </Field>
                   </>
                 ) : (
-                  <Field label="Amount (KRW)"><NumberBox value={f.cost.amountKRW} onChange={v => patch('cost', { amountKRW: v })} suffix="₩" /></Field>
+                  <Field label={`Amount (${names.baseCurrency})`}><NumberBox value={f.cost.amountKRW} onChange={v => patch('cost', { amountKRW: v })} suffix={currencySymbol(names.baseCurrency)} /></Field>
                 )}
               </div>
             </Section>
@@ -1435,7 +1438,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
           {shown('purchase') && (
             <Section title={`Purchases${req('purchase')}`} onRemove={removeBtn('purchase')} onReset={resetBtn('purchase')}
-              action={<AddLink onClick={() => set('purchase', [...f.purchase, blankItem()])}>+ Add an item</AddLink>}>
+              action={<AddLink onClick={() => set('purchase', [blankItem(), ...f.purchase])}>+ Add an item</AddLink>}>
               <ItemList<FormItem> items={f.purchase} onChange={v => set('purchase', v)} blank={blankItem} noAdd
                 render={(x, setX) => (
                   <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2">
@@ -1498,7 +1501,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                 {foodRows('drinks')}
               </div>
               <div className="flex flex-col gap-1">
-                <div className="flex items-center justify-between gap-2"><span className={subhead}>Alcohol</span><AddLink onClick={() => patch('food', { alcohols: [...f.food.alcohols, blankAlcohol()] })}>+ Add</AddLink></div>
+                <div className="flex items-center justify-between gap-2"><span className={subhead}>Alcohol</span><AddLink onClick={() => patch('food', { alcohols: [blankAlcohol(), ...f.food.alcohols] })}>+ Add</AddLink></div>
                 <ItemList<FormAlcohol> items={f.food.alcohols} onChange={v => patch('food', { alcohols: v })} blank={blankAlcohol} noAdd
                   render={(x, setX) => (
                     <div className="flex flex-col gap-2">
@@ -1516,7 +1519,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
           {shown('exercise') && (
             <Section title={`Exercise${req('exercise')}`} onRemove={removeBtn('exercise')} onReset={resetBtn('exercise')}
-              action={<AddLink onClick={() => set('exercise', [...f.exercise, blankExercise()])}>+ Add an exercise</AddLink>}>
+              action={<AddLink onClick={() => set('exercise', [blankExercise(), ...f.exercise])}>+ Add an exercise</AddLink>}>
               <ItemList<FormExercise> items={f.exercise} onChange={v => set('exercise', v)} blank={blankExercise} noAdd
                 render={(x, setX) => (
                   <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2">
@@ -1607,8 +1610,8 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           {shown('income') && (
             <Section title={`Income${req('income')}`} onRemove={removeBtn('income')} onReset={resetBtn('income')}>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Before tax"><NumberBox value={f.income.gross} onChange={v => patch('income', { gross: v })} suffix="₩" /></Field>
-                <Field label="After tax"><NumberBox value={f.income.net} onChange={v => patch('income', { net: v })} suffix="₩" /></Field>
+                <Field label="Before tax"><NumberBox value={f.income.gross} onChange={v => patch('income', { gross: v })} suffix={currencySymbol(names.baseCurrency)} /></Field>
+                <Field label="After tax"><NumberBox value={f.income.net} onChange={v => patch('income', { net: v })} suffix={currencySymbol(names.baseCurrency)} /></Field>
               </div>
             </Section>
           )}

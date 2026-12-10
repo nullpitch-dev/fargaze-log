@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useCallback, useMemo } from 'react';
-import { DetailPanel, type LogEntry, formatDate, formatDuration, formatKRW } from '@/app/_components/LogDetailPanel';
+import { DetailPanel, type LogEntry, formatDate, formatDuration } from '@/app/_components/LogDetailPanel';
+import { formatMoney } from '@/lib/format/money';
+import { useBaseCurrency } from '@/app/_components/useBaseCurrency';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -37,7 +39,7 @@ const FIELD_OPTIONS = [
 ];
 
 const AGG_LABELS: Record<string, string> = {
-  'cost.amountKRW':       'Cost (KRW)',
+  'cost.amountKRW':       'Cost',
   'cost.amountForeign':   'Cost (foreign)',
   'duration.totalSeconds':'Duration',
   'income.gross':         'Income (gross)',
@@ -48,9 +50,9 @@ const AGG_LABELS: Record<string, string> = {
   'golf.putts':           'Putts',
 };
 
-function formatAggValue(field: string, value: number): string {
+function formatAggValue(field: string, value: number, base: string): string {
   if (field === 'duration.totalSeconds') return formatDuration(value);
-  if (field.includes('KRW') || field.includes('gross') || field.includes('net')) return formatKRW(value);
+  if (field.includes('KRW') || field.includes('gross') || field.includes('net')) return formatMoney(value, base);
   if (field === 'body.weight') return `${value.toFixed(1)} kg`;
   return value.toLocaleString('en-GB');
 }
@@ -107,6 +109,7 @@ const defaultDir = (key: SortKey): SortDir => (SORT_COLS[key].numeric ? 'desc' :
 let conditionIdCounter = 1;
 
 export default function SearchPage() {
+  const base = useBaseCurrency();
   const [query, setQuery] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [dateFrom, setDateFrom] = useState('');
@@ -326,9 +329,9 @@ export default function SearchPage() {
             {Object.entries(response!.aggregations).map(([field, agg]) => (
               <div key={field} className="bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded-lg px-4 py-3 shadow-sm">
                 <p className="text-xs text-stone-500 dark:text-zinc-300 mb-1.5">{AGG_LABELS[field] ?? field}</p>
-                <p className="text-sm font-medium text-stone-800 dark:text-zinc-100">Total {formatAggValue(field, agg.sum)}</p>
-                <p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">Average {formatAggValue(field, agg.avg)} · {agg.count} records</p>
-                <p className="text-xs text-stone-500 dark:text-zinc-300 mt-0.5">Min {formatAggValue(field, agg.min)} · Max {formatAggValue(field, agg.max)}</p>
+                <p className="text-sm font-medium text-stone-800 dark:text-zinc-100">Total {formatAggValue(field, agg.sum, base)}</p>
+                <p className="text-xs text-stone-500 dark:text-zinc-400 mt-1">Average {formatAggValue(field, agg.avg, base)} · {agg.count} records</p>
+                <p className="text-xs text-stone-500 dark:text-zinc-300 mt-0.5">Min {formatAggValue(field, agg.min, base)} · Max {formatAggValue(field, agg.max, base)}</p>
               </div>
             ))}
           </div>
@@ -406,7 +409,7 @@ export default function SearchPage() {
                       </td>
                       <td className="px-3 py-2 text-right text-xs">
                         {entry.cost?.amountKRW ? (
-                          <span className="text-stone-600 dark:text-zinc-300">{formatKRW(entry.cost.amountKRW)}</span>
+                          <span className="text-stone-600 dark:text-zinc-300">{formatMoney(entry.cost.amountKRW, base)}</span>
                         ) : entry.cost?.amountForeign ? (
                           <span className="text-stone-500 dark:text-zinc-400">{entry.cost.amountForeign.toLocaleString()} {entry.cost.currency}</span>
                         ) : (

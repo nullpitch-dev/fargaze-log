@@ -9,6 +9,8 @@
 // as written — and an Edit button that opens the record's edit page (/records/<id>), plus Copy
 // (13 Nov) that opens a new entry copied from it (/entry/new?copy=<id>).
 
+import { formatMoney } from '@/lib/format/money';
+import { useBaseCurrency } from './useBaseCurrency';
 import { splitText } from '@/lib/entry/splitText';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -84,8 +86,9 @@ import { formatDuration } from '@/lib/format/duration';
 import { describe, scheduleOf } from '@/app/records/_components/RepeatPicker';
 export { formatDuration };
 
+/** An amount in the KRW base (older callers); pages use formatMoney with the user's base (10 Dec). */
 export function formatKRW(amount: number): string {
-  return '₩' + amount.toLocaleString('en-GB');
+  return formatMoney(amount, 'KRW');
 }
 
 /**
@@ -174,6 +177,8 @@ function DetailSection({ title, children }: { title: string; children: React.Rea
 }
 
 export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () => void }) {
+  const base = useBaseCurrency();
+  const money = (n: number) => formatMoney(n, base);
   const s = entry.start;
   const e = entry.end;
   // Back closes the pane (Hyoje, 12 Nov); Edit opens its page once that Back has landed.
@@ -298,7 +303,7 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
 
           {entry.cost && (entry.cost.amountKRW || entry.cost.amountForeign) && (
             <DetailSection title="Cost">
-              <DetailRow label="Amount (KRW)" value={entry.cost.amountKRW ? formatKRW(entry.cost.amountKRW) : undefined} />
+              <DetailRow label={`Amount (${base})`} value={entry.cost.amountKRW ? money(entry.cost.amountKRW) : undefined} />
               <DetailRow label="Foreign amount" value={entry.cost.amountForeign ? `${(Math.round(entry.cost.amountForeign * 100) / 100).toLocaleString()} ${entry.cost.currency ?? ''}` : undefined} />
               <DetailRow label="Category" value={[entry.cost.category, entry.cost.categoryDetail].filter(Boolean).join(' › ')} />
             </DetailSection>
@@ -369,8 +374,8 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
 
           {entry.income && (entry.income.gross || entry.income.net) && (
             <DetailSection title="Income">
-              <DetailRow label="Before tax" value={entry.income.gross ? formatKRW(entry.income.gross) : undefined} />
-              <DetailRow label="After tax" value={entry.income.net ? formatKRW(entry.income.net) : undefined} />
+              <DetailRow label="Before tax" value={entry.income.gross ? money(entry.income.gross) : undefined} />
+              <DetailRow label="After tax" value={entry.income.net ? money(entry.income.net) : undefined} />
             </DetailSection>
           )}
 

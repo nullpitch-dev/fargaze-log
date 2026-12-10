@@ -138,7 +138,7 @@ const COLUMNS: Column[] = [
   scalar(26, 'Place', 'location.activity'),
   scalar(27, 'Online', 'location.online'),
   scalar(28, 'Other location', 'location.other'),
-  scalar(29, 'Cost (KRW)', 'cost.amountKRW'),
+  scalar(29, 'Cost', 'cost.amountKRW'),
   scalar(30, 'Cost (foreign)', 'cost.amountForeign'),
   scalar(31, 'Currency', 'cost.currency'),
   scalar(32, 'Cost detail', 'cost.categoryDetail'),
@@ -363,12 +363,12 @@ const pointPlain = (p: any) => {
   if (!p?.year) return '(empty)';
   return `${p.year}-${pad(p.month)}-${pad(p.day)} ${s(p.hour) || 'all day'}${s(p.timezone) ? ` ${s(p.timezone)}` : ''}`;
 };
-/** 85,000 KRW, or 20 GBP (36,400 KRW). */
+/** 85,000 (the base currency), or 20 GBP (36,400). No code written for the base (10 Dec). */
 const num = (v: unknown) => (v == null || v === '' ? '' : Number.isFinite(Number(v)) ? Number(v).toLocaleString('en-GB') : s(v));
 const moneyPlain = (d: any) => {
   const k = num(d?.cost?.amountKRW), f = num(d?.cost?.amountForeign), c = s(d?.cost?.currency);
-  if (c || f) return `${f || '?'} ${c || '?'}${k ? ` (${k} KRW)` : ''}`;
-  return k ? `${k} KRW` : '(empty)';
+  if (c || f) return `${f || '?'} ${c || '?'}${k ? ` (${k})` : ''}`;
+  return k || '(empty)';
 };
 /** ABC Hotel → 집 · 귀가 · 택시 · 대중교통 */
 const journeyPlain = (d: any) => {

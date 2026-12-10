@@ -283,7 +283,7 @@ export const LISTS: ListDef[] = [
     model: () => ExchangeRate,
     columns: [
       { key: 'currency', label: 'Currency', type: 'text', required: true },
-      { key: 'rateKRW', label: 'KRW per unit', type: 'number', required: true },
+      { key: 'rateKRW', label: 'Base currency per unit', type: 'number', required: true },
     ],
     unique: ['currency'],
     sort: { currency: 1 },

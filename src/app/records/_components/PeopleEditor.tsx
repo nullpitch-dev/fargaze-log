@@ -31,7 +31,8 @@ function flatten(groups: Group[]): FormPerson[] {
 }
 
 /** A new empty group (the "+ Add a group" link in the People heading, 8 Dec). */
-export const withNewGroup = (people: FormPerson[]): FormPerson[] => [...people, { method: '', category: '', target: '' }];
+// On top (10 Dec), as the other lists: the link sits in the heading.
+export const withNewGroup = (people: FormPerson[]): FormPerson[] => [{ method: '', category: '', target: '' }, ...people];
 
 export function PeopleEditor({ people, onChange, methods, categories, names }: {
   people: FormPerson[];

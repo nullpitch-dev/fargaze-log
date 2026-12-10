@@ -1,5 +1,9 @@
 'use client';
 
+import { formatMoney, formatInUnit as inUnit, unitNote } from '@/lib/format/money';
+import { useBaseCurrency } from '@/app/_components/useBaseCurrency';
+/** An amount in the table's unit (₩1,000 / £1) for the user's base currency. */
+const formatInUnit = (code: string, n: number) => inUnit(n, code);
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatDuration as sharedDuration } from '@/lib/format/duration';
 import { createPortal } from 'react-dom';
@@ -68,13 +72,8 @@ const EXCLUDE_KEY = 'fargaze-exclude-categories';
 
 // ── Formatters ────────────────────────────────────────────────────────────────
 
-function formatKRW(amount: number): string {
-  return Math.round(amount / 1_000).toLocaleString('en-GB');
-}
-
-function formatKRWFull(amount: number): string {
-  return '₩' + amount.toLocaleString('en-GB');
-}
+// (10 Dec) In the user's base currency (names.baseCurrency): the table in its unit (₩1,000 / £1),
+// single amounts in full. Was ₩ written in.
 
 function formatMonthLabel(monthKey: string, prevMonthKey?: string): string {
   const [year, month] = monthKey.split('-');
@@ -316,6 +315,7 @@ function DetailSection({ title, children }: { title: string; children: React.Rea
 }
 
 function RecordModal({ entry, onClose }: { entry: Transaction; onClose: () => void }) {
+  const base = useBaseCurrency();   // (10 Dec) amounts in the base currency
   const s = entry.start;
   const e = entry.end;
   return (
@@ -351,7 +351,7 @@ function RecordModal({ entry, onClose }: { entry: Transaction; onClose: () => vo
           </DetailSection>
           {entry.cost && (entry.cost.amountKRW || entry.cost.amountForeign) && (
             <DetailSection title="Cost">
-              <DetailRow label="Amount (KRW)" value={entry.cost.amountKRW ? formatKRWFull(entry.cost.amountKRW) : undefined} />
+              <DetailRow label={`Amount (${base})`} value={entry.cost.amountKRW ? formatMoney(entry.cost.amountKRW, base) : undefined} />
               <DetailRow label="Amount (foreign)" value={entry.cost.amountForeign ? `${entry.cost.amountForeign.toLocaleString()} ${entry.cost.currency ?? ''}` : undefined} />
               <DetailRow label="Cost type" value={entry.cost.categoryDetail} />
               <DetailRow label="Cost category" value={entry.cost.category} />
@@ -390,6 +390,7 @@ function RecordModal({ entry, onClose }: { entry: Transaction; onClose: () => vo
 // ── Drill-Down Sidebar ────────────────────────────────────────────────────────
 
 function DrillDownSidebar({ drill, onClose }: { drill: DrillDownState; onClose: () => void }) {
+  const base = useBaseCurrency();   // (10 Dec) amounts in the base currency
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
@@ -456,7 +457,7 @@ function DrillDownSidebar({ drill, onClose }: { drill: DrillDownState; onClose: 
                       )}
                     </div>
                     <p className="text-xs text-stone-800 dark:text-zinc-200 font-mono shrink-0">
-                      {tx.cost?.amountKRW ? formatKRWFull(tx.cost.amountKRW) : '—'}
+                      {tx.cost?.amountKRW ? formatMoney(tx.cost.amountKRW, base) : '—'}
                     </p>
                   </div>
                 </button>
@@ -468,7 +469,7 @@ function DrillDownSidebar({ drill, onClose }: { drill: DrillDownState; onClose: 
           <div className="border-t border-stone-200 dark:border-zinc-700 px-4 py-3 flex items-center justify-between shrink-0">
             <p className="text-xs text-stone-500 dark:text-zinc-400">{transactions.length} records</p>
             <p className="text-xs font-mono text-stone-900 dark:text-zinc-50">
-              {formatKRWFull(transactions.reduce((s, tx) => s + (tx.cost?.amountKRW ?? 0), 0))}
+              {formatMoney(transactions.reduce((s, tx) => s + (tx.cost?.amountKRW ?? 0), 0), base)}
             </p>
           </div>
         )}
@@ -492,6 +493,7 @@ function CostCategoryRow({
   onToggleDetail: (detail: string) => void;
   onMoveUp: () => void; onMoveDown: () => void;
 }) {
+  const base = useBaseCurrency();   // (10 Dec) amounts in the base currency
   const [filterOpen, setFilterOpen] = useState(false);
   const filterRef = useRef<HTMLDivElement>(null);
 
@@ -574,7 +576,7 @@ function CostCategoryRow({
       </td>
       <td className="px-2 py-1 text-right border-r-2 border-stone-300 dark:border-zinc-600">
         <span className="text-xs font-mono text-stone-600 dark:text-zinc-300">
-          {formatKRW(Math.round(fullMonthTotal / fullMonthCount))}
+          {formatInUnit(base, Math.round(fullMonthTotal / fullMonthCount))}
         </span>
       </td>
       {monthKeys.map(mk => (
@@ -584,7 +586,7 @@ function CostCategoryRow({
               onClick={() => onCellClick(mk)}
               className="text-xs font-mono text-stone-700 dark:text-zinc-200 hover:text-stone-900 dark:hover:text-zinc-50 hover:underline transition-colors"
             >
-              {formatKRW(months[mk])}
+              {formatInUnit(base, months[mk])}
             </button>
           ) : (
             <span className="text-xs text-stone-300 dark:text-zinc-600">—</span>
@@ -606,6 +608,7 @@ function CostDetailRow({
   fullMonthKeys: string[]; fullMonthCount: number;
   onMoveUp: () => void; onMoveDown: () => void;
 }) {
+  const base = useBaseCurrency();   // (10 Dec) amounts in the base currency
   const fullMonthTotal = fullMonthKeys.reduce((s, mk) => s + (months[mk] ?? 0), 0);
 
   return (
@@ -621,7 +624,7 @@ function CostDetailRow({
       </td>
       <td className="px-2 py-1 text-right border-r-2 border-stone-300 dark:border-zinc-600">
         <span className="text-xs font-mono text-stone-500 dark:text-zinc-300">
-          {formatKRW(Math.round(fullMonthTotal / fullMonthCount))}
+          {formatInUnit(base, Math.round(fullMonthTotal / fullMonthCount))}
         </span>
       </td>
       {monthKeys.map(mk => (
@@ -631,7 +634,7 @@ function CostDetailRow({
               onClick={() => onCellClick(mk)}
               className="text-xs font-mono text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-50 hover:underline transition-colors"
             >
-              {formatKRW(months[mk])}
+              {formatInUnit(base, months[mk])}
             </button>
           ) : (
             <span className="text-xs text-stone-300 dark:text-zinc-600">—</span>
@@ -645,6 +648,7 @@ function CostDetailRow({
 // ── Main Page ─────────────────────────────────────────────────────────────────
 
 export default function CostPage() {
+  const base = useBaseCurrency();   // (10 Dec) amounts in the base currency
   // Date defaults
   // The 1st of the month six full months back, through today (Hyoje, 12 Nov: entries are live
   // now). Local dates: toISOString gave UTC, so local midnight on 1 May (summer time) read
@@ -939,7 +943,7 @@ export default function CostPage() {
       {/* ── Table ─────────────────────────────────────────────────────────── */}
       {data && !loading && (
         <div className="w-fit">
-          <div className="text-xs text-stone-500 dark:text-zinc-400 text-right mb-1">Unit: ₩1,000</div>
+          <div className="text-xs text-stone-500 dark:text-zinc-400 text-right mb-1">{unitNote(base)}</div>
           <div className="overflow-x-auto rounded-lg border border-stone-200 dark:border-zinc-700 shadow-sm inline-block">
             <table className="text-sm border-collapse" style={{ minWidth: `${200 + monthKeys.length * 80 + 80}px` }}>
               <thead>
@@ -984,7 +988,7 @@ export default function CostPage() {
                   </td>
                   <td className="px-2 py-1 text-right border-r-2 border-stone-300 dark:border-zinc-600">
                     <span className="text-xs font-mono text-stone-900 dark:text-zinc-50">
-                      {formatKRW(
+                      {formatInUnit(base, 
                         Math.round(sortedCategories.reduce((s, cat) => {
                           const visibleDetails = (layout.detailOrder[cat] ?? allDetails(cat))
                             .filter(d => !(layout.hiddenDetails[cat] ?? []).includes(d));
@@ -1008,7 +1012,7 @@ export default function CostPage() {
                     return (
                       <td key={mk} className="px-2 py-1 text-right">
                         <span className="text-xs font-mono text-stone-600 dark:text-zinc-300">
-                          {colTotal > 0 ? formatKRW(colTotal) : '—'}
+                          {colTotal > 0 ? formatInUnit(base, colTotal) : '—'}
                         </span>
                       </td>
                     );

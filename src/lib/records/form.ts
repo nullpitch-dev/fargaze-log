@@ -394,7 +394,7 @@ export function buildRecord(form: RecordForm, base: any | null, ctx: FormContext
     duration: { totalSeconds },
     location: { activity: str(tidyPlace(f?.location?.activity)), online: str(f?.location?.online), other: str(f?.location?.other) },
     cost: {
-      amountKRW: num(f?.cost?.amountKRW, 'Cost (KRW)', problems), amountForeign: num(f?.cost?.amountForeign, 'Cost (foreign)', problems),
+      amountKRW: num(f?.cost?.amountKRW, 'Cost amount', problems), amountForeign: num(f?.cost?.amountForeign, 'Cost (foreign)', problems),
       currency: str(f?.cost?.currency), categoryDetail: str(f?.cost?.categoryDetail), category: str(f?.cost?.category),
     },
     purchase,
@@ -429,7 +429,7 @@ export function buildRecord(form: RecordForm, base: any | null, ctx: FormContext
   if ([c.amountKRW, c.amountForeign, c.currency, c.category, c.categoryDetail].some(v => v != null)) {
     const oldCost = same(c, base?.cost && { amountKRW: base.cost.amountKRW, amountForeign: base.cost.amountForeign, currency: base.cost.currency, categoryDetail: base.cost.categoryDetail, category: base.cost.category });
     const missing = [c.amountKRW == null && 'the KRW amount', !c.category && 'the category', !c.categoryDetail && 'the second category layer'].filter(Boolean);
-    if (missing.length) flag(`Cost: ${missing.join(', ')} missing — a cost needs its KRW amount and both category layers`, oldCost);
+    if (missing.length) flag(`Cost: ${missing.join(', ')} missing — a cost needs its amount (base currency) and both category layers`, oldCost);
     if ((c.amountForeign == null) !== (c.currency == null)) flag(`Cost: ${c.currency ? `${c.currency} without a foreign amount` : 'a foreign amount without its currency'}`, oldCost);
   }
 

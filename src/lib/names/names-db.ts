@@ -41,14 +41,15 @@ export type NameOptions = Record<string, string[]>;
 
 /** Every source's values, for the Names page and the save check. */
 export async function nameOptions(userId: string): Promise<NameOptions> {
-  const o = await loadFormOptions(userId);
+  const [o, names] = await Promise.all([loadFormOptions(userId), loadNames(userId)]);
   const uniq = (xs: string[]) => [...new Set(xs.filter(Boolean))];
   const out: NameOptions = {
     activity: uniq(o.activities.map(a => a.name)),
     category: uniq(o.activities.map(a => a.category)),
     place: o.used.places,
     person: o.used.people,
-    currency: uniq(['KRW', ...o.currencies]),
+    // The base currency isn't in the Exchange rates list (rates are per unit of it).
+    currency: uniq([names.baseCurrency, 'KRW', ...o.currencies]),
     ingredient: uniq(o.ingredients.map(i => i.level2)),
     foodUnit: o.used.foodUnits,
     setStyle: o.used.setStyles,

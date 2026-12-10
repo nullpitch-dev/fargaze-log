@@ -476,6 +476,36 @@ export function TagInput({ values, onChange, suggest, describe, known, placehold
 // ── Item lists ───────────────────────────────────────────────────────────────
 
 /** A list of cards (purchases, foods, exercise …): × removes one, + adds one. */
+/**
+ * Keys that stay with their rows (10 Dec: new rows go in at the TOP, so a row's own state —
+ * an open note box, a word being typed — must not move to its neighbour). A row is the same
+ * row while it is the same object; an edit replaces only its own row's object, so with the
+ * length unchanged a changed row keeps the key at its place. Pure, tested.
+ */
+export function alignKeys<T>(prev: T[], prevKeys: number[], items: T[], next: () => number): number[] {
+  const used = new Set<number>();
+  const found = items.map(it => {
+    for (let j = 0; j < prev.length; j++) if (!used.has(j) && prev[j] === it) { used.add(j); return prevKeys[j]; }
+    return null;
+  });
+  return found.map((k, i) => {
+    if (k !== null) return k;
+    // Same length: an edit of this row (its old object is the one left unmatched here).
+    if (items.length === prev.length && i < prev.length && !used.has(i)) { used.add(i); return prevKeys[i]; }
+    return next();
+  });
+}
+
+function useStableKeys<T>(items: T[]): number[] {
+  const ref = useRef<{ items: T[]; keys: number[]; n: number }>({ items: [], keys: [], n: 0 });
+  const r = ref.current;
+  if (r.items !== items) {
+    r.keys = alignKeys(r.items, r.keys, items, () => ++r.n);
+    r.items = items;
+  }
+  return r.keys;
+}
+
 export function ItemList<T>({ items, onChange, blank, render, addLabel = '+ Add', noAdd }: {
   items: T[];
   onChange: (v: T[]) => void;
@@ -485,11 +515,12 @@ export function ItemList<T>({ items, onChange, blank, render, addLabel = '+ Add'
   /** The caller shows the add link in its heading line (AddLink, 8 Dec). Default off. */
   noAdd?: boolean;
 }) {
+  const keys = useStableKeys(items);
   if (noAdd && !items.length) return null;
   return (
     <div className="flex flex-col gap-2">
       {items.map((it, i) => (
-        <div key={i} className="relative rounded border border-stone-200 dark:border-zinc-700 bg-stone-50/60 dark:bg-zinc-800/50 p-2 pr-8">
+        <div key={keys[i]} className="relative rounded border border-stone-200 dark:border-zinc-700 bg-stone-50/60 dark:bg-zinc-800/50 p-2 pr-8">
           {render(it, patch => onChange(items.map((x, k) => (k === i ? { ...x, ...patch } : x))), i)}
           <button type="button" onClick={() => onChange(items.filter((_, k) => k !== i))} aria-label="Remove"
             className="absolute top-1.5 right-2 text-stone-400 hover:text-stone-800 dark:text-zinc-500 dark:hover:text-zinc-100 text-lg leading-none">×</button>
