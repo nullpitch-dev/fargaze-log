@@ -26,12 +26,19 @@ test('Even: unpinned equal shares of what the pinned leave', () => {
   assert.deepEqual(r(out), [25, 25, 50]);
 });
 
-test('a pinned food is left alone when another is added or removed', () => {
-  const pinned = typed(meal(), 0, 70);                  // 70 pinned, 30 free
-  const withNew = added([{ item: '' } as any, ...pinned], 0);  // new 33.3, the free one 0 → nothing left for it
-  assert.equal(withNew[1].portion, 70);
-  const gone = removed([withNew[1], withNew[2]]);       // the new one removed again
-  assert.deepEqual(r(gone), [70, 30]);
+test('a new food shares what the pinned leave (Hyoje, 11 Dec)', () => {
+  // A pinned 50% + B 50%, add C → C 25%, B 25%, A 50%.
+  const ab = typed([{ item: 'B', portion: 50 }, { item: 'A', portion: 50 }] as any[], 1, 50);
+  assert.deepEqual(r(added([{ item: 'C' } as any, ...ab], 0)), [25, 25, 50]);
+  // A pinned 70% + B 30%, add C → 15 / 15 / 70 (no longer 133% red).
+  const pinned = typed(meal(), 0, 70);
+  const withNew = added([{ item: '' } as any, ...pinned], 0);
+  assert.deepEqual(r(withNew), [15, 70, 15]);
+  // The new one removed again: B takes the gap back.
+  assert.deepEqual(r(removed([withNew[1], withNew[2]])), [70, 30]);
+  // Everything pinned to 100%: the new food starts at 0, nothing else moves.
+  const full = typed(typed(meal(), 0, 60), 1, 40);
+  assert.deepEqual(r(added([{ item: '' } as any, ...full], 0)), [0, 60, 40]);
 });
 
 test('an emptied box stays empty while typing (nothing moves)', () => {

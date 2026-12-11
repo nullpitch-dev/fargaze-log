@@ -5,7 +5,8 @@
 //   1. Typing a % PINS that food (a pin by the box; tap it to release).
 //   2. The total stays 100%: after a change, the UNPINNED foods share what's left, keeping
 //      their ratios to each other.
-//   3. A new food starts at an equal share (100 ÷ foods), taken from the unpinned ones.
+//   3. A new food joins the unpinned ones: together they share what the pinned leave, the new one
+//      an equal part of it (11 Dec: A pinned 50% + B, add C → B 25%, C 25%; was C 33.3%, B 16.7%).
 //   4. Even: the unpinned foods get equal shares of what's left.
 //   5. Pinned foods alone over 100% → nothing moves; Portions shows red.
 // Portions and pins live on the page only (never saved): on reopening, portions come from the
@@ -35,9 +36,14 @@ export function typed<T extends Share>(foods: T[], i: number, value: number | st
   return num(value) === null ? next : rebalance(next, new Set([i]));
 }
 
-/** Food i was just added (no portion yet): an equal share, taken from the unpinned others. */
+/** Food i was just added (no portion yet): it joins the unpinned foods, and they share what the
+ *  pinned ones leave — the new one an equal part (no pins: 100 ÷ foods, as before). Pinned at or
+ *  over 100% → the new food starts at 0 and nothing else moves. */
 export function added<T extends Share>(foods: T[], i: number): T[] {
-  const next = foods.map((x, k) => (k === i ? { ...x, portion: 100 / foods.length, pinned: false } : x));
+  const pinnedSum = foods.reduce((a, x, k) => a + (k !== i && x.pinned ? num(x.portion) ?? 0 : 0), 0);
+  const unpinned = foods.filter((x, k) => k !== i && !x.pinned).length;
+  const share = Math.max(0, 100 - pinnedSum) / (unpinned + 1);
+  const next = foods.map((x, k) => (k === i ? { ...x, portion: share, pinned: false } : x));
   return rebalance(next, new Set([i]));
 }
 
