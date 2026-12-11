@@ -395,12 +395,14 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         // A repeating plan: its repeat, shown on the form (24 Nov).
         let rule0: any = null;
         if (mode === 'plan' && rb.repeatId) {
-          const rr = await fetch(`/api/entry/repeats/${rb.repeatId}`, { cache: 'no-store' }).then(x => x.json()).catch(() => null);
+          // At most ~4.5 s (11 Dec): with a weak signal and no saved copy it waited for good.
+          const rr = await readWithin(`/api/entry/repeats/${rb.repeatId}`, 4500).then(x => x.json()).catch(() => null);
           rule0 = rr?.rule ?? null;
         }
         const from0: any = await fromJob;
         if (!live) return;
         setRule(rule0); setRepeat(scheduleOf(rule0)); setFromRule(from0);
+        setOpenKey(form0 ? formJson({ ...form0, food: { ...form0.food, wholeMeal: whole0 != null } }) : '');
         setRec(rb); setForm(form0); setAdded(new Set()); setRemoved(new Set()); setRateOverride(undefined); setWhole(whole0); setCheck(null); setSaveError(null); setLoadError(''); setKrwPicked(false);
       } catch (e: any) {
         if (live) setLoadError(isNoSignal(e) ? 'No signal, and this one isn\'t saved on the phone yet. Open Now once with a signal first.' : String(e.message ?? e));
@@ -413,7 +415,11 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
   const formKey = useMemo(() => (form ? formJson(form) : ''), [form]);
   const origKey = useMemo(() => (rec ? JSON.stringify(rec.form) : ''), [rec]);
-  const changed = !!form && !result && formKey !== origKey;
+  // (11 Dec fix) What the form sets by itself on opening isn't a change: a plan opens like a new
+  // entry, with Whole meal ticked when nothing would be lost (11 Nov), and the saved tick
+  // follows it — every plan (수면, 저녁 준비 …) asked "Leave without saving?" unchanged.
+  const [openKey, setOpenKey] = useState('');
+  const changed = !!form && !result && formKey !== origKey && formKey !== openKey;
   // A new entry or a plan is checked (and can be saved) as it is: confirming a plan unchanged is fine.
   const dirty = entryMode ? !!form && !result : changed;
 
