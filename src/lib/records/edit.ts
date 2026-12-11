@@ -16,6 +16,7 @@
 // a record ended here must then have its activity's required groups (groups.ts).
 
 
+import { mergeEdit, nothingChanged } from './mergeEdit';
 import mongoose from 'mongoose';
 import Log from '../../models/Log';
 import LogTrash from '../../models/LogTrash';
@@ -175,6 +176,24 @@ export async function previewEdit(userId: string, id: string, form: RecordForm) 
 }
 
 // ── Save ─────────────────────────────────────────────────────────────────────
+
+/** An edit saved on the phone with no signal, sent later (11 Dec, Design §15.20): only the
+ *  fields changed on the phone are applied to the record as it is now (mergeEdit); the same
+ *  field changed elsewhere meanwhile → the phone wins. Shows in Record changes like any edit. */
+export async function saveQueuedEdit(userId: string, id: string, base: RecordForm, edited: RecordForm) {
+  const cur = await getForEdit(userId, id);
+  if (!cur.ok) return cur;
+  if (nothingChanged(base as any, edited as any)) return { ok: true as const, nothing: true, updatedAt: cur.updatedAt };
+  const form = mergeEdit(cur.form as any, base as any, edited as any) as RecordForm;
+  const r = await saveEdit(userId, id, form, cur.updatedAt);
+  // Changed again in the moment between reading and saving: once more.
+  if (!r.ok && (r as any).status === 409) {
+    const again = await getForEdit(userId, id);
+    if (!again.ok) return again;
+    return saveEdit(userId, id, mergeEdit(again.form as any, base as any, edited as any) as RecordForm, again.updatedAt);
+  }
+  return r;
+}
 
 export async function saveEdit(userId: string, id: string, form: RecordForm, updatedAt: string) {
   const r = await prepare(userId, id, form);

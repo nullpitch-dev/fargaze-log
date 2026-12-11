@@ -29,11 +29,11 @@ export function overlapKey(f: RecordForm): string {
 export const questionsKey = (i: OverlapInfo | null) =>
   i ? JSON.stringify([i.atStart.top.map(w => w.id), i.during.map(d => d.id)]) : '';
 
-export async function checkOverlaps(form: RecordForm, selfId?: string): Promise<OverlapInfo> {
+export async function checkOverlaps(form: RecordForm, selfId?: string, ms = 8000): Promise<OverlapInfo> {
   const r = await fetchWithin('/api/entry/overlaps/check', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ form, selfId }, (k, x) => (k === 'portion' ? undefined : x)),
-  }, 8000);
+  }, ms);
   const b = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(b.error ?? `HTTP ${r.status}`);
   return b as OverlapInfo;

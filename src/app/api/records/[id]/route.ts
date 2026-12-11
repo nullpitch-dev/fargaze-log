@@ -3,13 +3,14 @@
 //   GET ?view=1                      → { entry } the record as stored, for the record pane
 //                                      (Find & replace preview rows, 8 Nov)
 //   PUT    { form, updatedAt }       → saves; one change-list entry, one line per changed cell
+//   PUT    { form, base }            → an edit from the phone's outbox: merged into the record as it is now
 //   DELETE { updatedAt }             → moves the record to log_trash; one change-list entry
 // updatedAt is the value GET returned: a record changed since is refused (409).
 // 422 = refused, with { problems } (the same list the preview shows).
 
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/admin/guard';
-import { getForEdit, saveEdit, deleteRecord } from '@/lib/records/edit';
+import { getForEdit, saveEdit, saveQueuedEdit, deleteRecord } from '@/lib/records/edit';
 import mongoose from 'mongoose';
 import Log from '@/models/Log';
 import { syncAfter } from '@/lib/gcal/sync';
@@ -35,9 +36,12 @@ export async function PUT(req: Request, { params }: Ctx) {
   syncAfter(g.userId, [(await params).id]);   // Google Calendar (§15.9): after the answer
   const { id } = await params;
   const body = await req.json().catch(() => null);
-  if (!body?.form || typeof body.updatedAt !== 'string') {
+  if (!body?.form || (typeof body.updatedAt !== 'string' && !body.base)) {
     return NextResponse.json({ error: 'Send { form, updatedAt }' }, { status: 400 });
   }
+  // An edit saved on the phone with no signal (11 Dec): it carries the form as opened (base)
+  // and is merged into the record as it is now, field by field (mergeEdit).
+  if (body.base) return reply(await saveQueuedEdit(g.userId, id, body.base, body.form));
   return reply(await saveEdit(g.userId, id, body.form, body.updatedAt));
 }
 

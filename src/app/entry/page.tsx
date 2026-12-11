@@ -28,6 +28,7 @@ interface Point { date: string; hour: string; timezone: string }
 interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
   /** changed on the phone, not sent yet (offline slice 3) */ local?: boolean;
   /** pressed with a signal, being sent now (22 Nov) */ sending?: boolean;
+  /** (11 Dec) an edit made on the phone, not sent yet: shown as edited, still opens */ edited?: boolean;
   /** (5 Dec, §15.17) paused under an interruption, or sharing the time */
   standing?: { state: 'paused'; by: string; at: Point } | { state: 'shared'; with: string[] } | { state: 'background'; behind: string[] } }
 interface Preset { id: string; name: string; order: number; time: { kind: 'open' | 'moment' | 'length'; minutes: number | null } }
@@ -144,6 +145,28 @@ function withOutbox(h: Home, ob: OutboxItem[], sending: Set<string> = new Set())
   return { ...h, comingUp, inProgress, done, ongoing };
 }
 
+/** (11 Dec, §15.20) Now as it will be once the edits saved on the phone are sent: the row shows
+ *  the new name, times and place with "On phone"; an end typed into a running record moves it
+ *  to Done. A refused edit shows the item as it was (the reason is in Waiting to send). */
+function withEdits(h: Home, ob: OutboxItem[]): Home {
+  const edits = new Map(ob.filter(x => x.kind === 'edit' && x.state === 'waiting' && x.edit).map(x => [`${x.edit!.plan ? 'p' : 'r'}${x.edit!.target}`, x]));
+  if (!edits.size) return h;
+  const pt = (p: any): Point => ({ date: p?.date ?? '', hour: p?.hour ?? '', timezone: p?.timezone ?? '' });
+  const patch = (it: Item, plan: boolean): Item => {
+    const x = edits.get(`${plan ? 'p' : 'r'}${it.id}`);
+    if (!x) return it;
+    const f = x.body.form;
+    return { ...it, activity: f.activity?.name ?? it.activity, title: f.activity?.title ?? it.title, start: pt(f.start), end: pt(f.end),
+      place: f.location?.activity ?? it.place, plannedEnd: f.plannedEnd ? pt(f.plannedEnd) : it.plannedEnd, seconds: null, edited: true };
+  };
+  const comingUp = h.comingUp.map(it => patch(it, true));
+  const running = [...h.inProgress, ...h.ongoing].map(it => patch(it, false));
+  const ended = running.filter(it => it.edited && it.end.hour);
+  const gone = new Set(ended.map(x => x.id));
+  return { ...h, comingUp, inProgress: h.inProgress.map(it => patch(it, false)).filter(x => !gone.has(x.id)),
+    ongoing: h.ongoing.map(it => patch(it, false)).filter(x => !gone.has(x.id)), done: [...ended, ...h.done.map(it => patch(it, false))] };
+}
+
 /** A refused press that something else has settled since (Hyoje, 26 Nov: End now was refused
  *  — Foods missing — then the record was filled in and ended on its form, yet the refused
  *  press stayed in Waiting to send): an End for a record no longer open, a Start for a plan no
@@ -166,6 +189,7 @@ function dropSettled(h: Home) {
 function warmItems(h: any) {
   try {
     if (!outboxOn() || !navigator.serviceWorker?.controller) return;
+    warmChanged(h);
     const last = Number(localStorage.getItem('fg-warm-items') || 0);
     // Every 2 hours (20 minutes until 26 Nov: the warm-ups were the largest use of Vercel's
     // free CPU); the worker also skips copies saved in the last 6 hours.
@@ -179,6 +203,29 @@ function warmItems(h: any) {
     ];
     navigator.serviceWorker.controller.postMessage({ type: 'warm', data: [...new Set(data)] });
   } catch { /* nothing saved; fine */ }
+}
+
+/** (11 Dec, §15.20) Everything Now shows can be opened and edited with no signal: an item new
+ *  to Now, or changed since the phone saved it, is saved at once — once, in the background,
+ *  after the page is drawn; one that hasn't changed isn't fetched again. Records get their
+ *  form and their pane (?view=1), plans their form. */
+const WARM_SEEN = 'fg-warm-seen';
+function warmChanged(h: any) {
+  const items: { id: string; updatedAt: string; plan: boolean }[] = [
+    ...(h.comingUp ?? []).map((x: any) => ({ ...x, plan: true })),
+    ...[...(h.inProgress ?? []), ...(h.ongoing ?? []), ...(h.done ?? [])].map((x: any) => ({ ...x, plan: false })),
+  ].filter(x => x.id && x.updatedAt);
+  let seen: Record<string, string> = {};
+  try { seen = JSON.parse(localStorage.getItem(WARM_SEEN) || '{}'); } catch { /* none */ }
+  const key = (x: { id: string; plan: boolean }) => `${x.plan ? 'p' : 'r'}${x.id}`;
+  const fresh = items.filter(x => seen[key(x)] !== x.updatedAt)
+    .flatMap(x => (x.plan ? [`/api/entry/plans/${x.id}`] : [`/api/records/${x.id}`, `/api/records/${x.id}?view=1`]));
+  // Only what Now shows today is remembered, so the list stays small.
+  localStorage.setItem(WARM_SEEN, JSON.stringify(Object.fromEntries(items.map(x => [key(x), x.updatedAt]))));
+  if (!fresh.length) return;
+  const send = () => navigator.serviceWorker?.controller?.postMessage({ type: 'warm', fresh, only: true });
+  // After the page is drawn: never in the way of Now itself.
+  if ('requestIdleCallback' in window) (window as any).requestIdleCallback(send, { timeout: 3000 }); else setTimeout(send, 1500);
 }
 
 /** Copy recent's search results (25 Nov): their forms saved on the phone while the list is
@@ -621,8 +668,10 @@ function EntryHome() {
     ...outbox.filter(x => x.kind === 'stamp').map(x => ({ id: x.id, note: x.body.note ?? '', start: x.body.start, end: x.body.end ?? { date: '', hour: '', timezone: '' }, updatedAt: '', local: true })).reverse(),
     ...(data.stamps ?? []).filter(st => !outbox.some(x => x.kind === 'stamp' && x.id === st.id)).map(waitingChange),
   ].filter(st => !usedStamps.has(st.id));
-  const waiting = outbox.filter(x => x.kind === 'entry' || x.kind === 'action');
-  const view = withOutbox(data, [...outbox, ...pending, ...sentWait], new Set(pending.map(x => x.id)));
+  const waiting = outbox.filter(x => x.kind === 'entry' || x.kind === 'action' || x.kind === 'edit');
+  const view = withEdits(withOutbox(data, [...outbox, ...pending, ...sentWait], new Set(pending.map(x => x.id))), outbox);
+  /** (11 Dec) The edit form for what Now shows: under /entry, so it opens with no signal. */
+  const editHref = (id: string, plan = false) => `/entry/edit?${plan ? 'plan' : 'id'}=${id}`;
   const discard = (x: OutboxItem) => { if (window.confirm(`Discard “${x.label}”? It was never sent, so it is lost.`)) dropOutbox(x.id); };
   const newHref = (extra: Record<string, string> = {}) => `/entry/new?${new URLSearchParams(extra)}`;
   const recent = copyQ.trim() ? (found ?? data.recent.filter(r => name(r).toLowerCase().includes(copyQ.trim().toLowerCase()))) : data.recent;
@@ -682,7 +731,7 @@ function EntryHome() {
           : href
           ? <Link href={href} prefetch={false} {...copyMenu(it, plan)} className="block text-sm text-stone-800 dark:text-zinc-100 hover:underline truncate select-none">{name(it)}</Link>
           : <span className="block text-sm text-stone-800 dark:text-zinc-100 truncate">{name(it)}</span>}
-        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : it.standing.state === 'shared' ? `Sharing the time with ${it.standing.with.join(', ')}` : `In the background${it.standing.behind.length ? ` behind ${it.standing.behind.join(', ')}` : ''}: takes no time`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}</span>
+        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : it.standing.state === 'shared' ? `Sharing the time with ${it.standing.with.join(', ')}` : `In the background${it.standing.behind.length ? ` behind ${it.standing.behind.join(', ')}` : ''}: takes no time`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}{!it.local && it.edited && <span className={onPhone}>On phone</span>}</span>
       </div>
       {right}
     </li>
@@ -690,8 +739,8 @@ function EntryHome() {
 
   // Ended, details still to come (29 Nov): the end is kept; Fill in opens the record.
   const unfinishedRow = (it: Item) => row(it,
-    <Link href={`/records/${it.id}`} prefetch={false} className={`${small} select-none !border-amber-500 !text-amber-700 dark:!border-amber-400 dark:!text-amber-300`}>Fill in</Link>,
-    `/records/${it.id}`,
+    <Link href={editHref(it.id)} prefetch={false} className={`${small} select-none !border-amber-500 !text-amber-700 dark:!border-amber-400 dark:!text-amber-300`}>Fill in</Link>,
+    editHref(it.id),
     `ended ${when({ ...it, start: it.end }, today, true, false).replace(/^(Today|Yesterday|Tomorrow)/, m => m.toLowerCase())} · needs details`);
 
   return (
@@ -758,7 +807,13 @@ function EntryHome() {
                 {waiting.map(x => (
                   <li key={x.id} data-longpress="" className="flex items-start gap-3 px-3 py-1.5 border-t first:border-t-0 border-stone-200 dark:border-zinc-700 select-none [-webkit-touch-callout:none]">
                     <div className="flex-1 min-w-0">
-                      {x.kind === 'entry' ? (
+                      {x.kind === 'edit' && x.edit ? (
+                        <Link href={editHref(x.edit.target, x.edit.plan)} {...press(() => setMenu({ title: x.label, actions: [
+                            { label: 'Open', hint: 'Check or change the edit, then save again', run: () => router.push(editHref(x.edit!.target, x.edit!.plan)) },
+                            { label: 'Discard', hint: 'Never sent: the record or plan stays as it was', run: () => discard(x) },
+                          ] }))}
+                          className="block text-sm text-stone-800 dark:text-zinc-100 hover:underline truncate select-none">Edit · {x.label}</Link>
+                      ) : x.kind === 'entry' ? (
                         <Link href={`/entry/new?outbox=${x.id}`} {...press(() => setMenu({ title: x.label, actions: [
                             { label: 'Open', hint: 'Check or fix it, then save again', run: () => router.push(`/entry/new?outbox=${x.id}`) },
                             { label: 'Discard', hint: 'Never sent, so it is lost', run: () => discard(x) },
@@ -818,7 +873,7 @@ function EntryHome() {
                 !it.start.hour
                   ? <button onClick={() => doneAllDay(it)} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>Done</button>
                   : <button onClick={() => startNow(it)} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>Start now</button>,
-                `/entry/plan/${it.id}`,
+                editHref(it.id, true),
                 `${when(it, today)}${it.repeat ? ' · repeats' : ''}`, true))}
             </ul>
           ) : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing planned for the rest of today.</p>}
@@ -830,7 +885,7 @@ function EntryHome() {
             <ul className={card}>
               {view.inProgress.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
                 <button onClick={() => endNow(it)} {...endMenu(it)} disabled={busy !== null} className={`${small} select-none`}>End now</button>,
-                `/records/${it.id}`,
+                editHref(it.id),
                 `since ${when(it, today, true, false).replace(/^(Today|Yesterday|Tomorrow)/, m => m.toLowerCase())}${until(it, today)}`))}
             </ul>
           ) : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing running.</p>}
@@ -853,7 +908,7 @@ function EntryHome() {
             <ul className={`${card} mt-2`}>
               {view.ongoing.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
                 <button onClick={() => endNow(it)} {...endMenu(it)} disabled={busy !== null} className={`${small} select-none`}>End now</button>,
-                `/records/${it.id}`, `since ${when(it, today, true, false)}${until(it, today)}`))}
+                editHref(it.id), `since ${when(it, today, true, false)}${until(it, today)}`))}
             </ul>
           </details>
         )}

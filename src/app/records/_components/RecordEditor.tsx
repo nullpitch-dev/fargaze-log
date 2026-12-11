@@ -39,7 +39,8 @@ import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
 import { addMinutes, localNow, zoneCodeFor, zoneFits, type ZoneRow } from '@/lib/entry/time';
 import { RESETTABLE, resetSection, type ResettableSection } from '@/lib/entry/forms';
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
-import { dropOutbox, fetchWithin, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
+import { mergeEdit } from '@/lib/records/mergeEdit';
+import { dropOutbox, editKey, fetchWithin, getOutbox, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
 
 import { DEFAULT_NAMES, type Names } from '@/lib/names/names';
 import { forgetDetails } from '@/app/_components/detailsCache';
@@ -358,13 +359,19 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         const fromJob = mode === 'edit'
           ? fetch(`/api/entry/repeats?record=${encodeURIComponent(id)}`, { cache: 'no-store' }).then(x => x.json()).then(x => x?.rule ?? null).catch(() => null)
           : Promise.resolve(null);
+        // (11 Dec) An edit saved on the phone and not sent yet: it opens as it was left, and
+        // opens even when the phone has no copy of the record.
+        const pend = mode === 'new' ? null : getOutbox(editKey(id));
         const [r] = await Promise.all([
-          mode === 'new' ? Promise.resolve(null) : fetch(mode === 'plan' ? `/api/entry/plans/${id}` : `/api/records/${id}`, { cache: 'no-store' }),
+          mode === 'new' ? Promise.resolve(null) : fetch(mode === 'plan' ? `/api/entry/plans/${id}` : `/api/records/${id}`, { cache: 'no-store' })
+            .catch(e => { if (pend) return null; throw e; }),
           keptO ? null : oJob,
           keptE ? null : eJob,
         ]);
-        let rb: any = mode === 'new' ? { id, form: initial, updatedAt: '', category: null, tab: null, findRow: '' } : await r!.json().catch(() => ({}));
-        if (r && !r.ok) throw new Error(rb.error ?? `HTTP ${r.status}`);
+        let rb: any = mode === 'new' ? { id, form: initial, updatedAt: '', category: null, tab: null, findRow: '' }
+          : r ? await r.json().catch(() => ({})) : { id, form: pend!.body.base, updatedAt: '', state: 'open', category: null, tab: null, findRow: '' };
+        if (r && !r.ok && !(pend && r.status >= 500)) throw new Error(rb.error ?? `HTTP ${r.status}`);
+        if (r && !r.ok) rb = { id, form: pend!.body.base, updatedAt: '', state: 'open', category: null, tab: null, findRow: '' };
         if (mode === 'plan') {
           if (rb.state !== 'open') throw new Error(rb.state === 'done' ? 'This plan is a record now: open it from Now or the Calendar.' : 'This plan was deleted.');
           rb = { ...rb, category: null, tab: null, findRow: '' };
@@ -374,11 +381,14 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         // lost; an existing record opens ticked when it was saved that way (8 Dec,
         // food.wholeMeal) and nothing would be lost. The record's own form stays the
         // baseline (portions are page-only).
-        let form0 = rb.form, whole0: { amount: any; unit: string } | null = null;
-        if (rb.form?.food && (mode !== 'edit' || rb.form.food.wholeMeal)) {
+        // The waiting edit on top of the record as the phone has it now (End sent since, …):
+        // the same merge the server does, so saving again never undoes a change made since.
+        const src = pend ? mergeEdit(rb.form, pend.body.base, pend.body.form) : rb.form;
+        let form0 = src, whole0: { amount: any; unit: string } | null = null;
+        if (src?.food && (mode !== 'edit' || src.food.wholeMeal)) {
           const rulesNow: EntryOptions | null = keptE ?? (eJob ? await eJob.catch(() => null) : null);
-          const w = wholeFrom(rb.form.food.foods ?? [], (rulesNow?.names ?? DEFAULT_NAMES).servingUnit);
-          if (w.safe) { whole0 = w.whole; form0 = { ...rb.form, food: { ...rb.form.food, foods: shareWhole(w.foods, w.whole) } }; }
+          const w = wholeFrom(src.food.foods ?? [], (rulesNow?.names ?? DEFAULT_NAMES).servingUnit);
+          if (w.safe) { whole0 = w.whole; form0 = { ...src, food: { ...src.food, foods: shareWhole(w.foods, w.whole) } }; }
         }
         // A repeating plan: its repeat, shown on the form (24 Nov).
         let rule0: any = null;
@@ -422,7 +432,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         setCheck({ for: formJson(form), data: entryMode ? { problems: b.problems ?? [], warnings: b.warnings ?? [], tab: '', findRow: '', moveTo: null, lines: [], changes: [], kind: b.kind } : b });
       } catch (e: any) {
         if (n !== seq.current) return;
-        if (mode === 'new' && outboxOn() && isNoSignal(e)) { setCheckOffline(true); setCheckError(''); return; }
+        if (outboxOn() && isNoSignal(e)) { setCheckOffline(true); setCheckError(''); return; }   // any form (11 Dec)
         setCheckError(String(e.message ?? e));
       }
     }, 500);
@@ -671,7 +681,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     if (planning || !fm.start.hour) return fm;
     let info = overlapInfo;
     try {
-      const fresh = await checkOverlaps(fm, id);
+      const fresh = await checkOverlaps(fm, id, mode === 'new' ? 8000 : 5000);
       if (questionsKey(fresh) !== questionsKey(overlapInfo)) {
         setOverlapInfo(fresh);
         if (fresh.atStart.top.length || fresh.during.length) {
@@ -729,6 +739,25 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
       return;
     }
     setSaving(true); setSaveError(null);
+    // (11 Dec, §15.20) An edit or a plan change with no signal (or a weak one: ~5 s) waits in
+    // the outbox like a new entry; the server merges only the fields changed here.
+    const queueEdit = () => {
+      putOutbox({
+        id: editKey(id), kind: 'edit', url: mode === 'plan' ? `/api/entry/plans/${id}` : `/api/records/${id}`, method: 'PUT',
+        body: JSON.parse(formJson({ form: fm, base: rec.form })),
+        label: [fm.activity.name.trim(), fm.activity.title.trim()].filter(Boolean).join(' · ') || 'Edit',
+        when: `${fm.start.date} ${fm.start.hour}`.trim(),
+        edit: { target: id, plan: mode === 'plan' },
+      });
+      setSaving(false);
+      leaveTo(backTo() ?? `/entry?queued=${editKey(id)}`);
+    };
+    // Not a repeat (a repeating plan, or a repeat being added): those need a signal.
+    const canQueue = outboxOn() && (mode === 'plan' ? !rule && !repeat : mode === 'edit' && !(repeat && !fromRule));
+    if (canQueue && (navigator.onLine === false || seemsOffline())) { queueEdit(); return; }
+    const putWithin = (url: string, body: unknown) => (canQueue
+      ? fetchWithin(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: formJson(body) }, 5000)
+      : fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: formJson(body) }));
     if (entryMode) {
       // No signal (#71 step 3): a new entry waits in the outbox on the phone and is sent,
       // under the same ID, once there is one.
@@ -746,16 +775,18 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         const r = mode === 'new'
           ? await (outboxOn() ? fetchWithin('/api/entry/records', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: formJson({ id, form: fm, presetId, stampId }) }, 12000)
             : fetch('/api/entry/records', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: formJson({ id, form: fm, presetId, stampId }) }))
-          : await fetch(`/api/entry/plans/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: formJson({ form: fm, updatedAt: rec.updatedAt }) });
+          : await putWithin(`/api/entry/plans/${id}`, { form: fm, updatedAt: rec.updatedAt });
         const b = await r.json().catch(() => ({}));
         if (!r.ok) { setSaveError({ text: b.error ?? `HTTP ${r.status}`, problems: b.problems, conflict: r.status === 409 }); return; }
         if (mode === 'new') dropOutbox(id);   // reopened from the outbox and saved with a signal
+        else dropOutbox(editKey(id));          // a waiting edit, saved with a signal
         if (b.kind === 'record') await saveOtherOverlaps();
         const saved = new URLSearchParams({ saved: b.kind, id: b.id ?? id });
         if (mode === 'plan') saved.set('from', 'plan');
         leaveTo(backTo() ?? `/entry?${saved}`);
       } catch (e: any) {
         if (mode === 'new' && outboxOn() && isNoSignal(e)) { queue(); return; }
+        if (mode === 'plan' && canQueue && isNoSignal(e)) { queueEdit(); return; }
         setSaveError({ text: String(e.message ?? e) });
       } finally {
         setSaving(false);
@@ -793,11 +824,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         window.scrollTo({ top: 0 });
         return;
       }
-      const r = await fetch(`/api/records/${id}`, {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: formJson({ form: fm, updatedAt: rec.updatedAt }),
-      });
+      const r = await putWithin(`/api/records/${id}`, { form: fm, updatedAt: rec.updatedAt });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) { setSaveError({ text: b.error ?? `HTTP ${r.status}`, problems: b.problems, conflict: r.status === 409 }); return; }
+      dropOutbox(editKey(id));   // a waiting edit, saved with a signal
       // Back to Coming up (17 Nov): the record is a plan now, so Today shows it there.
       if (b.toPlan) { leaveTo(backTo() ?? `/entry?${new URLSearchParams({ saved: 'plan', id: b.planId, from: 'moved' })}`); return; }
       await saveOtherOverlaps();
@@ -806,6 +836,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
       setResult({ kind: 'saved', noSheet: !!b.noSheet, changeId: b.changeId, tab: b.tab, findRow: b.findRow, moveTo: b.moveTo, lines: b.lines, changes: b.changes ?? [], sheetDone: !!b.noSheet, undone: null });
       window.scrollTo({ top: 0 });
     } catch (e: any) {
+      if (canQueue && !makeRepeat && isNoSignal(e)) { queueEdit(); return; }
       setSaveError({ text: String(e.message ?? e) });
     } finally {
       setSaving(false);

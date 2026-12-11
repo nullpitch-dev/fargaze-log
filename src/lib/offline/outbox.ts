@@ -9,7 +9,7 @@
 // Kept in localStorage: small, survives closing the app, readable at once on load.
 import { offlineAllowed } from './config';
 
-export type OutboxKind = 'entry' | 'stamp' | 'action';   // action: slice 3, a button on Today
+export type OutboxKind = 'entry' | 'stamp' | 'action' | 'edit';   // action: slice 3, a button on Today; edit: 11 Dec
 export interface OutboxItem {
   id: string;               // the phone's ID for the record / plan / stamp
   kind: OutboxKind;
@@ -25,7 +25,12 @@ export interface OutboxItem {
   /** An action (slice 3): what it does, for Today to show it before it is sent.
    *  op start / onTime / nowDone on a plan (target), giving recordId; end on a record. */
   meta?: { op: 'start' | 'onTime' | 'nowDone' | 'done' | 'end'; target: string; recordId?: string; at: any; item: any };
+  /** (11 Dec) An edit of a record or plan Now showed: body { form, base }, merged by the server. */
+  edit?: { target: string; plan: boolean };
 }
+
+/** The outbox ID of a waiting edit: one per record or plan (a second edit replaces it). */
+export const editKey = (id: string) => `edit:${id}`;
 
 const KEY = 'fg-outbox-v1';
 const EVENT = 'fg-outbox';

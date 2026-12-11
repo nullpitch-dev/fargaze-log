@@ -188,7 +188,8 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
   const here = typeof window !== 'undefined' ? window.location.pathname + window.location.search : '';
   const back = here.startsWith('/calendar') ? `back=${encodeURIComponent(here)}` : '';
   // (5 Dec) a record's Edit carries it too: its Saved page's Calendar button returns to this view and date
-  const editHref = entry.plan ? `/entry/plan/${entry._id}${back ? `?${back}` : ''}` : `/records/${entry._id}${back ? `?${back}` : ''}`;
+  // (11 Dec) The edit form under /entry, which opens with no signal (one saved copy for all).
+  const editHref = `/entry/edit?${entry.plan ? 'plan' : 'id'}=${entry._id}${back ? `&${back}` : ''}`;
   // (4 Dec, Hyoje) The repeat it belongs to — a plan's own, or the one a record came from —
   // in the form's words ("Weekly on Mon, 20 times"); (5 Dec) Time Use's Split for an ended record
   // (§15.17). (6 Dec, Hyoje: the Split row came ~0.5 s late and pushed the rows below) both come in

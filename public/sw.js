@@ -30,7 +30,8 @@ const DATA_WAIT = 3500;
 const STATIC_MAX = 400;
 
 // What the entry app needs to open offline; fetched again on every online visit.
-const WARM_PAGES = ['/entry', '/entry/new'];
+// /entry/edit (11 Dec): the edit form for anything Now shows, one copy for every ID (?id= / ?plan=).
+const WARM_PAGES = ['/entry', '/entry/new', '/entry/edit'];
 const WARM_DATA = ['/api/entry/rules', '/api/records/options', '/api/entry/recent'];
 // How old a saved copy may be before a warm-up fetches it again (26 Nov, Vercel CPU).
 const WARM_PAGES_AGE = 6 * 3600_000;
@@ -127,6 +128,15 @@ async function cacheFirst(event) {
   if (keepable(res)) { await cache.put(event.request, res.clone()); trim(cache); }
   return res;
 }
+/** The /_next/static files a page's HTML names, saved if missing (11 Dec). */
+async function keepStatics(html) {
+  const urls = [...new Set((html.match(/\/_next\/static\/[^"'\s)\\]+/g) || []))];
+  const cache = await caches.open(STATIC);
+  for (const u of urls) {
+    if (await cache.match(u)) continue;
+    try { const res = await fetch(u); if (keepable(res)) await cache.put(u, res); } catch { /* offline */ }
+  }
+}
 async function trim(cache) {
   const keys = await cache.keys();
   for (let i = 0; i < keys.length - STATIC_MAX; i++) await cache.delete(keys[i]);   // oldest first
@@ -181,7 +191,11 @@ self.addEventListener('message', event => {
           if (at && Date.now() - at < maxAge) return;
         }
         const res = await fetch(url, { credentials: 'same-origin' });
-        if (keepable(res)) await (await caches.open(cacheName)).put(key, await stamped(res));
+        if (!keepable(res)) return;
+        // A page (11 Dec): its script and style files too, so it opens offline even if it was
+        // never visited (the edit form, until the first edit).
+        if (cacheName === PAGES) await keepStatics(await res.clone().text());
+        await (await caches.open(cacheName)).put(key, await stamped(res));
       } catch { /* offline: keep what is there */ }
     };
     await Promise.all([
@@ -190,6 +204,10 @@ self.addEventListener('message', event => {
       ...(m.only ? [] : WARM_DATA.map(u => put(DATA, u, u, WARM_DATA_AGE))),
       ...(m.data || []).filter(u => isData(new URL(u, self.location.origin).pathname))
         .map(u => { const x = new URL(u, self.location.origin); return put(DATA, x.pathname + x.search, x.href, WARM_ITEM_AGE); }),
+      // fresh (11 Dec): items new to Now or changed since they were saved — fetched whatever
+      // the age of the copy (Now sends only those, so this stays small).
+      ...(m.fresh || []).filter(u => isData(new URL(u, self.location.origin).pathname))
+        .map(u => { const x = new URL(u, self.location.origin); return put(DATA, x.pathname + x.search, x.href, 0); }),
     ]);
     const statics = (m.statics || []).filter(u => new URL(u, self.location.origin).pathname.startsWith('/_next/static/'));
     const cache = await caches.open(STATIC);

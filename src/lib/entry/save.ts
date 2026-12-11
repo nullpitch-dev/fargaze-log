@@ -16,6 +16,7 @@
 // The checks are the edit feature's: master lists, ingredients, the same record twice;
 // plus the activity's required field groups (groups.ts).
 
+import { mergeEdit, nothingChanged } from '@/lib/records/mergeEdit';
 import { defaultOverlap } from './overlaps';
 import mongoose from 'mongoose';
 import Log from '../../models/Log';
@@ -285,6 +286,21 @@ export async function adjustPlan(userId: string, id: string, form: RecordForm, u
     if (e?.conflict) return fail(409, CHANGED);
     throw e;
   }
+}
+
+/** A plan edit saved on the phone with no signal, sent later (11 Dec, Design §15.20): merged
+ *  into the plan as it is now. If the plan became a record meanwhile (Start now sent first from
+ *  the outbox), the edit goes to that record, merged the same way. */
+export async function adjustQueuedPlan(userId: string, id: string, base: RecordForm, edited: RecordForm) {
+  const p = await loadPlan(userId, id);
+  if (!p) return fail(404, 'This plan no longer exists.');
+  if (p.plan?.state === 'done' && p.plan?.recordId) {
+    const { saveQueuedEdit } = await import('@/lib/records/edit');
+    return saveQueuedEdit(userId, String(p.plan.recordId), base, edited);
+  }
+  if (p.plan?.state !== 'open') return fail(409, 'This plan was deleted.');
+  if (nothingChanged(base as any, edited as any)) return { ok: true as const, kind: 'plan' as const, id: String(p._id), updatedAt: iso(p.updatedAt) };
+  return adjustPlan(userId, id, mergeEdit(fromRecord(p) as any, base as any, edited as any) as RecordForm, iso(p.updatedAt));
 }
 
 export async function deletePlan(userId: string, id: string, updatedAt: string) {

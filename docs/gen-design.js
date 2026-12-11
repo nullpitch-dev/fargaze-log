@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.64  |  11 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.65  |  11 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.65","11 Dec 2026","OFFLINE EDITS OF WHAT NOW SHOWS (new §15.20, Hyoje 11 Dec: at a club house with a weak signal a tap on an In progress title did nothing and an edit was lost). Now's items open in /entry/edit (?id= / ?plan=), kept on the phone; items new or changed on Now are saved in the background; Save waits about 5 s, then keeps the edit in the outbox; the server merges only the changed fields (the phone wins on the same field). Repeats and the overlap questions about other records still need a signal."],
     ["4.64","11 Dec 2026","PORTIONS, A NEW FOOD (§15.18.2, Hyoje 11 Dec): a new food joins the unpinned foods and they share what the pinned leave, the new one an equal part — A pinned 50% + B, add C → B 25%, C 25% (v4.63 gave C 33.3% of the whole meal and B 16.7%, and with A pinned at 70% left 133% red). No pins: 100 ÷ foods as before; pinned at 100%: the new food starts at 0."],
     ["4.63","11 Dec 2026","WHOLE MEAL PORTIONS WITH PINS (§15.18.2, Hyoje 10–11 Dec: sometimes one food's portion is fixed, sometimes the others should shrink evenly). Typing a % pins that food (a pin by its box; tap to release); the unpinned foods share what is left so the total stays 100%, keeping their ratios; a new food starts at an equal share taken from the unpinned ones; Even (under Portions) gives the unpinned equal shares; pinned alone over 100% → nothing moves, Portions red. Pins are page-only like portions."],
     ["4.62","10 Dec 2026","BASE CURRENCY AS A SETTING (§15.18.3, Hyoje 10 Dec; before the demo): costs are stored and added up in the user's base currency — name setting baseCurrency, default KRW (Hyoje's site unchanged), the demo GBP; cost.amountKRW keeps its name. No ₩ or KRW written into the pages any more: the form, the detail pane, Spending (table unit ₩1,000 for a currency without decimals, else 1), Search, the change list, the Exchange rates list. A foreign cost's base amount is rounded to the base currency's decimals (pence). NEW ROWS ON TOP: the heading '+ Add' links put the new food / drink / alcohol / item / exercise / people group first; rows keep stable keys so a row's own state stays with it."],
@@ -3133,6 +3134,21 @@ C(bullet("src/lib/insights/how-long.ts (pure): LengthRow, LengthWindow, HowLongC
 C(bullet("src/lib/insights/how-long-db.ts: loadHowLong(userId, items, today) — Log.find with How Often's matchOf + start.hour and end.hour set + end.year > 0, fetching only start / end; lengths worked out in rowOf"));
 C(bullet("Route GET / PUT /api/insights/how-long (?today=; { items }); widget src/app/insights/_widgets/HowLongWidget.tsx, registered in insights/page.tsx (id how-long). insight_settings.howLong added to the model; rename.ts cardsChange / cardsUndo carry it. tests/how-long.test.ts"));
 
+C(h2("15.20 Editing what Now shows with no signal (v4.65)"));
+C(p("Asked by Hyoje on 11 Dec 2026 after a golf round: a copied 라운드 was started with Start now at the club house; with a weak signal a tap on its title did nothing, End now worked (the outbox), and an edit made on the record's page was lost. Approved design: everything Now shows — In progress, Done today, Ongoing, Coming up — can be opened and edited offline, whether the phone knows it is offline or the signal is only weak, without slowing Now."));
+C(h3("15.20.1 Decisions (Hyoje, 11 Dec)"));
+C(bullet("Saved on the phone as soon as it appears on Now: an item new to Now or changed since (its updatedAt) is fetched once, in the background, after the page is drawn (requestIdleCallback); unchanged items are not fetched again. Records: their form and their pane (?view=1); plans: their form."));
+C(bullet("A weak signal is treated like none: Save waits about 5 s (the overlap check before it also 5 s), then the edit goes into the outbox. With no signal known (offline, or a request failed in the last minute) it goes there at once."));
+C(bullet("Back on Now the row shows the change with On phone (a typed end moves a running record to Done); the form's check line says 'No signal · saves on the phone, checked when sent'; a refusal shows in Waiting to send (Edit · …) with its reason, and Open reopens the edit."));
+C(bullet("A late edit is merged field by field: only what was changed on the phone is applied to the record as it is then (an End now sent first stays); the same field changed elsewhere meanwhile → the phone wins. It is an ordinary edit in Record changes, so it can be undone there."));
+C(bullet("Still need a signal: repeats (a repeating plan, or a repeat being added) and the overlap answers for other records. A record started on the phone and not yet sent can't be opened until it is (no copy exists)."));
+C(h3("15.20.2 How it works"));
+C(bullet("Route /entry/edit?id=<record> · ?plan=<plan>: the same RecordEditor as /records/<id> and /entry/plan/<id>, under /entry so the service worker keeps it (entry pages are keyed by path: one copy for every ID). Now's titles, Fill in, and the pane's Edit button open it. sw.js: '/entry/edit' in WARM_PAGES; a warmed page also saves the /_next/static files its HTML names (keepStatics), so it opens offline before its first visit; a warm message's fresh list is fetched whatever the copy's age."));
+C(bullet("Outbox kind 'edit', ID edit:<id> (one per record or plan: a second edit replaces it, keeping the first base), PUT with body { form, base } — base is the form as opened. Reopening an item with a waiting edit shows mergeEdit(the record as the phone has it, base, edit), so saving again never undoes a change made since."));
+C(bullet("Server: PUT /api/records/<id> with { form, base } → saveQueuedEdit (src/lib/records/edit.ts): mergeEdit onto the record as it is now, then saveEdit with its current updatedAt (once more on a 409). PUT /api/entry/plans/<id> with { form, base } → adjustQueuedPlan (src/lib/entry/save.ts); a plan that became a record meanwhile (Start now sent first) → the edit goes to that record. Nothing changed → nothing saved."));
+C(bullet("mergeEdit (src/lib/records/mergeEdit.ts, pure; tests/merge-edit.test.ts): per top-level part; a part that is an object on all three sides is merged one level down (start.hour without start.date); lists and values are taken whole."));
+C(bullet("Testing here (11 Dec): click-through at 344 px with a hung PUT (queued after 5.1 s), no signal (0.1 s), reopening a waiting edit, and Now with a waiting and a refused edit. A real weak signal can only be simulated here: test on fargaze-log-test with the phone."));
+
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3365,7 +3381,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.64 — 11 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.65 — 11 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3402,6 +3418,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.64.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.64.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.65.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.65.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
