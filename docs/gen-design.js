@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.68  |  11 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.69  |  11 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.69","11 Dec 2026","WARM-UP GUARD (§15.20, Hyoje 11 Dec): a reload of Now while a warm-up batch ran sent the whole batch again (the page marked items only when the batch ended, and the new page knew nothing of it). Now: one queue in the service worker for every warm-up message (never more than one request at a time in all); a URL already queued or running is skipped; each saved copy is reported at once to every open page (tellWarmed), so a reloaded Now marks it too. Tested with the real worker and a reload mid-batch: 19 fetches for 17 URLs (was one full batch per reload), one at a time."],
     ["4.68","11 Dec 2026","WARM-UPS ONE AT A TIME (§15.20, 11 Dec): Atlas alerted twice (14:36, 14:45 UK) — the primary reached ~400 connections from about 14:35 to 14:45, during Hyoje's first Nows after the field-test fixes (6ebef23). The service worker fetched every warm-up URL at once (Now's fresh list: up to 3 per item); Vercel ran many function copies, each with its own MongoDB pool (maxPoolSize 5 + monitoring). Now the worker fetches them one after another. Likely cause from the timing and the code; not proven (Vercel logs would show the burst)."],
     ["4.67","11 Dec 2026","LEAVE WITHOUT SAVING ON PLANS (bug, Hyoje 11 Dec): every plan (수면, 저녁 준비, 통학버스 맞이) asked 'Leave without saving?' on Cancel with nothing changed, online too; records didn't. A plan opens like a new entry, with Whole meal ticked when nothing would be lost (11 Nov) — also on a plan with no food — and the saved tick (food.wholeMeal) follows the tick, so the form differed from the stored plan. Now the form as it opened also counts as unchanged (RecordEditor openKey). Also: a repeating plan's repeat is read within 4.5 s (readWithin), as the record's."],
     ["4.66","11 Dec 2026","OFFLINE EDITS, FIRST FIELD TEST (§15.20.3, Hyoje 11 Dec): Coming up opened, In progress didn't, some Done panes said No signal. Causes: the edit form also waits for the record's repeat, which was never saved, and with a weak signal and no copy the service worker waits for the network for good; and Now marked items as saved when it asked, not when they were saved (the first Now after the update, still on the old worker, and any weak-signal Now marked them for good). Fixed: the repeat is saved too; reads give up (repeat 4.5 s, record and pane 8 s); an item counts as saved only when the worker confirms it."],
@@ -3390,7 +3391,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.68 — 11 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.69 — 11 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3427,6 +3428,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.68.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.68.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.69.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.69.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
