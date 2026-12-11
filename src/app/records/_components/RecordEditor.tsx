@@ -26,6 +26,7 @@ import { closeModalThen } from '@/app/_components/useBackToClose';
 import { useRouter } from 'next/navigation';
 import type { RecordForm, FormFood, FormAlcohol, FormItem, FormExercise } from '@/lib/records/form';
 import { mealTotalText } from '@/lib/records/meal';
+import { added as addedShare, even as evenShares, removed as removedShare, togglePin, typed as typedShare } from '@/lib/records/portions';
 import { currencyDecimals, currencySymbol, formatMoney } from '@/lib/format/money';
 import type { FormOptions } from '@/lib/records/formOptions';
 import { AddLink, Choice, Field, IngredientsNote, ItemList, NoteBox, NumberBox, PickText, Row, Section, Select, TagInput, Text, ToggleChips, OnePills, addBtn, inputCls, shownCls } from './fields';
@@ -178,7 +179,7 @@ function putBack(form: RecordForm, orig: RecordForm, part: string): RecordForm {
 
 // Whole meal portions (Hyoje, 7 Nov): each food carries a `portion` (%) on the page only —
 // never saved, and left out of the change check. Amount = whole × portion ÷ all portions.
-type Portioned = FormFood & { portion?: number | string | null };
+type Portioned = FormFood & { portion?: number | string | null; pinned?: boolean };
 const round1 = (x: number) => Math.round(x * 10) / 10;
 /** 'YYYY-MM-DD' ± days, and the days from one to the other (14 Nov: End follows Start). */
 const addDays = (date: string, n: number) => {
@@ -192,7 +193,7 @@ const realDate = (d: string) => /^(19|20|21)\d\d-\d\d-\d\d$/.test(d);
 const minutesOf = (hour: string) => { const m = /^(\d{1,2}):(\d{2})/.exec(hour); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 const round3 = (x: number) => Math.round(x * 1000) / 1000;
 /** JSON without the page-only portions. */
-export const formJson = (v: unknown) => JSON.stringify(v, (k, x) => (k === 'portion' ? undefined : x));
+export const formJson = (v: unknown) => JSON.stringify(v, (k, x) => (k === 'portion' || k === 'pinned' ? undefined : x));
 
 /** Ticking Whole meal: portions from the foods' own amounts (equal when those can't tell),
  *  the whole = their sum. `safe` = nothing typed would be lost (one unit, amounts that add up). */
@@ -948,7 +949,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     patch('food', { foods: shareWhole(foods, w) });
   };
   const toggleWhole = (on: boolean) => {
-    if (!on) { setWhole(null); patch('food', { foods: f.food.foods.map((x: Portioned) => { const y = { ...x }; delete y.portion; return y; }) }); return; }
+    if (!on) { setWhole(null); patch('food', { foods: f.food.foods.map((x: Portioned) => { const y = { ...x }; delete y.portion; delete y.pinned; return y; }) }); return; }
     const w = wholeFrom(f.food.foods, names.servingUnit);
     setWholeMeal(w.whole, w.foods);
   };
@@ -1183,12 +1184,19 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // "+ Add a food / drink" in the subheading line (8 Dec): the same as the list's own add.
   const addFoodRow = (kind: 'drinks' | 'foods') => {
     const v = [blankFood(), ...f.food[kind]];   // on top (Hyoje, 10 Dec: the link is at the top)
-    patch('food', { [kind]: kind === 'foods' && whole ? shareWhole(v, whole) : v } as any);
+    // Ticked: the new food's equal share comes from the unpinned others (11 Dec, portions.ts).
+    patch('food', { [kind]: kind === 'foods' && whole ? shareWhole(addedShare(v as Portioned[], 0), whole) : v } as any);
   };
+  // Whole meal portions with pins (11 Dec): typing pins; the unpinned share the rest.
+  const setFoods = (v: Portioned[]) => patch('food', { foods: whole ? shareWhole(v, whole) : v });
+  const typePortion = (i: number, v: any) => setFoods(typedShare(f.food.foods as Portioned[], i, v));
+  const pinPortion = (i: number) => setFoods(togglePin(f.food.foods as Portioned[], i));
   const foodRows = (kind: 'drinks' | 'foods') => (
     <ItemList<FormFood>
       items={f.food[kind]}
-      onChange={v => patch('food', { [kind]: kind === 'foods' && whole ? shareWhole(v, whole) : v } as any)}
+      onChange={v => patch('food', { [kind]: kind === 'foods' && whole
+        // A food removed: the unpinned ones fill the gap (11 Dec).
+        ? shareWhole(v.length < f.food.foods.length ? removedShare(v as Portioned[]) : v, whole) : v } as any)}
       blank={blankFood}
       noAdd
       render={(x, setX, i) => (
@@ -1200,7 +1208,19 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             <Text value={x.amount} onChange={v => setX({ amount: v })} placeholder="Amt" disabled={kind === 'foods' && wholeOn} className={amtW} />
             <Text value={x.unit} onChange={v => setX({ unit: v })} suggest={used.foodUnits} placeholder="Unit" disabled={kind === 'foods' && wholeOn} className={unitW} wideList />
             {kind === 'foods' && (wholeOn
-              ? <NumberBox value={typeof (x as Portioned).portion === 'number' ? Math.round((x as Portioned).portion as number) : (x as Portioned).portion ?? null} onChange={v => setX({ portion: v } as any)} placeholder="%" suffix="%" className={pctW} />
+              ? <div className="relative shrink-0">
+                  {/* Pinned shows what was typed; unpinned rounded (11 Dec). */}
+                  <NumberBox value={typeof (x as Portioned).portion === 'number' && !(x as Portioned).pinned ? Math.round((x as Portioned).portion as number) : (x as Portioned).portion ?? null}
+                    onChange={v => typePortion(i, v)} placeholder="%" suffix="%" className={pctW} />
+                  <button type="button" onClick={() => pinPortion(i)} data-testid="pin"
+                    aria-label={(x as Portioned).pinned ? 'Release this portion' : 'Pin this portion'} aria-pressed={!!(x as Portioned).pinned}
+                    title={(x as Portioned).pinned ? 'Pinned: other changes leave it alone. Tap to release.' : 'Pin: keep this portion when others change'}
+                    className={`absolute -top-2 -left-2 z-10 flex h-5 w-5 items-center justify-center rounded-full border text-[9px] leading-none ${(x as Portioned).pinned
+                      ? 'border-blue-700 bg-blue-700 text-white dark:border-teal-400 dark:bg-teal-400 dark:text-zinc-900'
+                      : 'border-stone-300 bg-white text-stone-400 dark:border-zinc-600 dark:bg-zinc-900 dark:text-zinc-500'}`}>
+                    <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden fill="currentColor"><path d="M10.5 1.5 14.5 5.5 12 6.5 9.5 9l.5 4-1.5 1.5-3-3L2 15l-1-1 3.5-3.5-3-3L3 6l4 .5L9.5 4z" /></svg>
+                  </button>
+                </div>
               : <div title="Portion: this food's share of the meal" className={`${pctW} shrink-0 rounded border border-stone-200 dark:border-zinc-700 bg-stone-100 dark:bg-zinc-800 px-1 py-1 text-sm text-right font-mono text-stone-500 dark:text-zinc-400`}>
                   {foodShares[i] != null ? `${Math.round(foodShares[i]!)}%` : '—'}
                 </div>)}
@@ -1486,7 +1506,9 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                     </Field>
                     <Field label="Unit"><Text value={whole.unit} onChange={v => setWholeMeal({ ...whole, unit: v })} suggest={used.foodUnits} placeholder="Unit" /></Field>
                     {/* The portions' total (Hyoje, 8 Dec; was a note under the amount): red unless 100%. */}
-                    <Field label="Portions">
+                    <Field label="Portions" note={f.food.foods.length > 1
+                      ? <button type="button" onClick={() => setFoods(evenShares(f.food.foods as Portioned[]))} className="text-stone-500 hover:text-stone-800 underline-offset-2 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100">Even</button>
+                      : undefined}>
                       <div data-testid="portion-total" title={Math.abs(portionSum - 100) < 0.05 ? undefined : 'Each food gets its share of this total'}
                         className={`${shownCls} text-right font-mono ${f.food.foods.length && Math.abs(portionSum - 100) >= 0.05 ? 'text-red-700 dark:text-red-400 border-red-300 dark:border-red-700' : 'text-stone-600 dark:text-zinc-300'}`}>
                         {f.food.foods.length ? `${round1(portionSum)}%` : '—'}
