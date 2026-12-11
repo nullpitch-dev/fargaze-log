@@ -200,17 +200,22 @@ self.addEventListener('message', event => {
         await (await caches.open(cacheName)).put(key, await stamped(res));
       } catch { /* offline: keep what is there */ }
     };
-    await Promise.all([
+    // ONE AT A TIME (11 Dec fix): all at once, a Now with ~25 new items sent ~75 requests together;
+    // Vercel started a function copy for many of them, each with its own MongoDB connections, and
+    // the cluster reached ~400 connections (Atlas alerts at 14:36 and 14:45). In turn, the same
+    // copy answers them all. Slower, but it runs in the background.
+    const jobs = [
       // only: just the listed data (Copy recent's search results, 25 Nov)
-      ...(m.only ? [] : WARM_PAGES.map(u => put(PAGES, u, u, WARM_PAGES_AGE))),
-      ...(m.only ? [] : WARM_DATA.map(u => put(DATA, u, u, WARM_DATA_AGE))),
+      ...(m.only ? [] : WARM_PAGES.map(u => () => put(PAGES, u, u, WARM_PAGES_AGE))),
+      ...(m.only ? [] : WARM_DATA.map(u => () => put(DATA, u, u, WARM_DATA_AGE))),
       ...(m.data || []).filter(u => isData(new URL(u, self.location.origin).pathname))
-        .map(u => { const x = new URL(u, self.location.origin); return put(DATA, x.pathname + x.search, x.href, WARM_ITEM_AGE); }),
+        .map(u => { const x = new URL(u, self.location.origin); return () => put(DATA, x.pathname + x.search, x.href, WARM_ITEM_AGE); }),
       // fresh (11 Dec): items new to Now or changed since they were saved — fetched whatever
-      // the age of the copy (Now sends only those, so this stays small).
+      // the age of the copy (Now sends only those).
       ...(m.fresh || []).filter(u => isData(new URL(u, self.location.origin).pathname))
-        .map(u => { const x = new URL(u, self.location.origin); return put(DATA, x.pathname + x.search, x.href, 0); }),
-    ]);
+        .map(u => { const x = new URL(u, self.location.origin); return () => put(DATA, x.pathname + x.search, x.href, 0); }),
+    ];
+    for (const job of jobs) await job();
     // Now marks an item as saved only when this says so: a failed fetch (weak signal) is tried
     // again on the next Now with a signal, not forgotten.
     if (m.fresh?.length) event.source?.postMessage({ type: 'warmed', keys: saved });
