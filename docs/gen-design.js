@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.65  |  11 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.66  |  11 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.66","11 Dec 2026","OFFLINE EDITS, FIRST FIELD TEST (§15.20.3, Hyoje 11 Dec): Coming up opened, In progress didn't, some Done panes said No signal. Causes: the edit form also waits for the record's repeat, which was never saved, and with a weak signal and no copy the service worker waits for the network for good; and Now marked items as saved when it asked, not when they were saved (the first Now after the update, still on the old worker, and any weak-signal Now marked them for good). Fixed: the repeat is saved too; reads give up (repeat 4.5 s, record and pane 8 s); an item counts as saved only when the worker confirms it."],
     ["4.65","11 Dec 2026","OFFLINE EDITS OF WHAT NOW SHOWS (new §15.20, Hyoje 11 Dec: at a club house with a weak signal a tap on an In progress title did nothing and an edit was lost). Now's items open in /entry/edit (?id= / ?plan=), kept on the phone; items new or changed on Now are saved in the background; Save waits about 5 s, then keeps the edit in the outbox; the server merges only the changed fields (the phone wins on the same field). Repeats and the overlap questions about other records still need a signal."],
     ["4.64","11 Dec 2026","PORTIONS, A NEW FOOD (§15.18.2, Hyoje 11 Dec): a new food joins the unpinned foods and they share what the pinned leave, the new one an equal part — A pinned 50% + B, add C → B 25%, C 25% (v4.63 gave C 33.3% of the whole meal and B 16.7%, and with A pinned at 70% left 133% red). No pins: 100 ÷ foods as before; pinned at 100%: the new food starts at 0."],
     ["4.63","11 Dec 2026","WHOLE MEAL PORTIONS WITH PINS (§15.18.2, Hyoje 10–11 Dec: sometimes one food's portion is fixed, sometimes the others should shrink evenly). Typing a % pins that food (a pin by its box; tap to release); the unpinned foods share what is left so the total stays 100%, keeping their ratios; a new food starts at an equal share taken from the unpinned ones; Even (under Portions) gives the unpinned equal shares; pinned alone over 100% → nothing moves, Portions red. Pins are page-only like portions."],
@@ -3147,6 +3148,12 @@ C(bullet("Route /entry/edit?id=<record> · ?plan=<plan>: the same RecordEditor a
 C(bullet("Outbox kind 'edit', ID edit:<id> (one per record or plan: a second edit replaces it, keeping the first base), PUT with body { form, base } — base is the form as opened. Reopening an item with a waiting edit shows mergeEdit(the record as the phone has it, base, edit), so saving again never undoes a change made since."));
 C(bullet("Server: PUT /api/records/<id> with { form, base } → saveQueuedEdit (src/lib/records/edit.ts): mergeEdit onto the record as it is now, then saveEdit with its current updatedAt (once more on a 409). PUT /api/entry/plans/<id> with { form, base } → adjustQueuedPlan (src/lib/entry/save.ts); a plan that became a record meanwhile (Start now sent first) → the edit goes to that record. Nothing changed → nothing saved."));
 C(bullet("mergeEdit (src/lib/records/mergeEdit.ts, pure; tests/merge-edit.test.ts): per top-level part; a part that is an object on all three sides is merged one level down (start.hour without start.date); lists and values are taken whole."));
+C(h3("15.20.3 First field test (11 Dec) and fixes (v4.66)"));
+C(bullet("Seen: Coming up items opened with a weak signal, the In progress round didn't; some Done items showed their pane, others said 'No signal: the record opens once there is one'."));
+C(bullet("Cause 1 (In progress, from the code): the edit form of a record also reads its repeat (/api/entry/repeats?record=…), which nothing saved. With a weak signal and no saved copy the service worker waits for the network for good (networkFirst: 'nothing saved → wait for the network'), so the form never opened. Plans don't read a repeat, which is why Coming up worked."));
+C(bullet("Cause 2 (Done panes): Now marked an item as saved when it asked the worker, not when the worker had saved it. The first Now after the update ran on the old worker, which ignores the new list, and any Now with a weak signal failed the fetches, yet both marked the items as saved, so they were never tried again until they changed. Panes opened once with a signal were saved anyway, hence some yes, some no."));
+C(bullet("Fixes: Now also saves each record's repeat; the worker replies 'warmed' with what it really saved and only those are marked (per URL), so failures are tried again on the next Now with a signal; reads that may have no copy give up (readWithin in outbox.ts, never shortened below 4 s so the worker's 3.5 s copy still wins): the repeat after 4.5 s (the form opens without it), the record or plan and the Done pane after 8 s ('No signal, and this one isn't saved on the phone yet. Open Now once with a signal first.')."));
+C(bullet("Tested here (11 Dec) with the real service worker and mocked server: a first Now saved all 17 URLs and the second fetched none; with the item fetches failing nothing was marked, and the next Now saved all 17; a repeat that never answers → the form opens; a record that never answers either → the message above. On the phone: open Now once with a signal after the update so the new worker saves everything."));
 C(bullet("Testing here (11 Dec): click-through at 344 px with a hung PUT (queued after 5.1 s), no signal (0.1 s), reopening a waiting edit, and Now with a waiting and a refused edit. A real weak signal can only be simulated here: test on fargaze-log-test with the phone."));
 
 C(h1("Appendix A — Conventions & Patterns"));
@@ -3381,7 +3388,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.65 — 11 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.66 — 11 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3418,6 +3425,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.65.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.65.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.66.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.66.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

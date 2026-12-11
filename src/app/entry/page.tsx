@@ -21,7 +21,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { localNow, zoneCodeFor, type ZoneRow } from '@/lib/entry/time';
 import { DetailPanel, formatDuration, type LogEntry } from '@/app/_components/LogDetailPanel';
 import { ActionSheet, useLongPress, type SheetAction } from './_components/LongPress';
-import { dropOutbox, fetchWithin, flushOutbox, getOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
+import { readWithin, dropOutbox, fetchWithin, flushOutbox, getOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
 import { newEntryId } from '@/lib/entry/forms';
 
 interface Point { date: string; hour: string; timezone: string }
@@ -210,18 +210,37 @@ function warmItems(h: any) {
  *  after the page is drawn; one that hasn't changed isn't fetched again. Records get their
  *  form and their pane (?view=1), plans their form. */
 const WARM_SEEN = 'fg-warm-seen';
+/** (11 Dec fix) URL → the item's updatedAt, for fetches sent and not yet confirmed. */
+const warmAsked = new Map<string, string>();
+let warmListening = false;
 function warmChanged(h: any) {
+  // Marked as saved only when the service worker confirms it (an old worker never does, a
+  // failed fetch isn't confirmed): before this fix every item was marked when asked, so one
+  // weak-signal Now, or the first Now after the update, left them unsaved for good.
+  if (!warmListening && navigator.serviceWorker) {
+    warmListening = true;
+    navigator.serviceWorker.addEventListener('message', ev => {
+      if (ev.data?.type !== 'warmed') return;
+      let seen: Record<string, string> = {};
+      try { seen = JSON.parse(localStorage.getItem(WARM_SEEN) || '{}'); } catch { /* none */ }
+      for (const k of ev.data.keys ?? []) { const v = warmAsked.get(k); if (v !== undefined) { seen[k] = v; warmAsked.delete(k); } }
+      try { localStorage.setItem(WARM_SEEN, JSON.stringify(seen)); } catch { /* full */ }
+    });
+  }
   const items: { id: string; updatedAt: string; plan: boolean }[] = [
     ...(h.comingUp ?? []).map((x: any) => ({ ...x, plan: true })),
     ...[...(h.inProgress ?? []), ...(h.ongoing ?? []), ...(h.done ?? [])].map((x: any) => ({ ...x, plan: false })),
   ].filter(x => x.id && x.updatedAt);
   let seen: Record<string, string> = {};
   try { seen = JSON.parse(localStorage.getItem(WARM_SEEN) || '{}'); } catch { /* none */ }
-  const key = (x: { id: string; plan: boolean }) => `${x.plan ? 'p' : 'r'}${x.id}`;
-  const fresh = items.filter(x => seen[key(x)] !== x.updatedAt)
-    .flatMap(x => (x.plan ? [`/api/entry/plans/${x.id}`] : [`/api/records/${x.id}`, `/api/records/${x.id}?view=1`]));
+  // Per URL: a record's form, its pane and its repeat (the form waits for that too).
+  const urls = items.flatMap(x => (x.plan ? [`/api/entry/plans/${x.id}`]
+    : [`/api/records/${x.id}`, `/api/records/${x.id}?view=1`, `/api/entry/repeats?record=${x.id}`]).map(u => [u, x.updatedAt] as const));
+  const fresh = urls.filter(([u, at]) => seen[u] !== at).map(([u]) => u);
+  for (const [u, at] of urls) if (seen[u] !== at) warmAsked.set(u, at);
   // Only what Now shows today is remembered, so the list stays small.
-  localStorage.setItem(WARM_SEEN, JSON.stringify(Object.fromEntries(items.map(x => [key(x), x.updatedAt]))));
+  const now = new Set(urls.map(([u]) => u));
+  localStorage.setItem(WARM_SEEN, JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([u]) => now.has(u)))));
   if (!fresh.length) return;
   const send = () => navigator.serviceWorker?.controller?.postMessage({ type: 'warm', fresh, only: true });
   // After the page is drawn: never in the way of Now itself.
@@ -296,7 +315,7 @@ function EntryHome() {
   /** Done: a tap opens the record pane (Edit is in it), like the Calendar (Hyoje, 10 Nov). */
   async function openPane(id: string) {
     try {
-      const r = await fetch(`/api/records/${id}?view=1`, { cache: 'no-store' });
+      const r = await readWithin(`/api/records/${id}?view=1`, 8000);   // never waits for good (11 Dec fix)
       const b = await r.json().catch(() => ({}));
       if (r.ok && b.entry) setPane(b.entry); else setToast({ text: b.error ?? 'Could not open the record' });
     } catch (e) {

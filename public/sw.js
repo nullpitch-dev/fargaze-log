@@ -183,15 +183,17 @@ self.addEventListener('message', event => {
     // Vercel CPU (26 Nov): a copy saved recently is kept as it is, not fetched again — the
     // warm-ups were the largest use of the free plan's CPU. Opening something with a signal
     // still fetches it fresh (network first), and that refreshes the copy too.
+    const saved = [];   // (11 Dec fix) what was really saved, told back to the page
     const put = async (cacheName, key, url, maxAge) => {
       try {
         if (maxAge) {
           const have = await (await caches.open(cacheName)).match(key);
           const at = Number(have?.headers.get('x-offline-saved') || 0);
-          if (at && Date.now() - at < maxAge) return;
+          if (at && Date.now() - at < maxAge) { saved.push(key); return; }
         }
         const res = await fetch(url, { credentials: 'same-origin' });
         if (!keepable(res)) return;
+        saved.push(key);
         // A page (11 Dec): its script and style files too, so it opens offline even if it was
         // never visited (the edit form, until the first edit).
         if (cacheName === PAGES) await keepStatics(await res.clone().text());
@@ -209,6 +211,9 @@ self.addEventListener('message', event => {
       ...(m.fresh || []).filter(u => isData(new URL(u, self.location.origin).pathname))
         .map(u => { const x = new URL(u, self.location.origin); return put(DATA, x.pathname + x.search, x.href, 0); }),
     ]);
+    // Now marks an item as saved only when this says so: a failed fetch (weak signal) is tried
+    // again on the next Now with a signal, not forgotten.
+    if (m.fresh?.length) event.source?.postMessage({ type: 'warmed', keys: saved });
     const statics = (m.statics || []).filter(u => new URL(u, self.location.origin).pathname.startsWith('/_next/static/'));
     const cache = await caches.open(STATIC);
     for (const u of statics) {

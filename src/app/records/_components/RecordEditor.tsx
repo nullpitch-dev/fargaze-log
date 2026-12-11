@@ -40,7 +40,7 @@ import { addMinutes, localNow, zoneCodeFor, zoneFits, type ZoneRow } from '@/lib
 import { RESETTABLE, resetSection, type ResettableSection } from '@/lib/entry/forms';
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
 import { mergeEdit } from '@/lib/records/mergeEdit';
-import { dropOutbox, editKey, fetchWithin, getOutbox, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
+import { dropOutbox, editKey, fetchWithin, readWithin, getOutbox, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
 
 import { DEFAULT_NAMES, type Names } from '@/lib/names/names';
 import { forgetDetails } from '@/app/_components/detailsCache';
@@ -357,13 +357,15 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         oJob?.catch(() => {}); eJob?.catch(() => {});
         // The record's repeat (edit), alongside the rest.
         const fromJob = mode === 'edit'
-          ? fetch(`/api/entry/repeats?record=${encodeURIComponent(id)}`, { cache: 'no-store' }).then(x => x.json()).then(x => x?.rule ?? null).catch(() => null)
+          // (11 Dec fix) At most ~4 s: with a weak signal and no saved copy this used to wait for
+          // the network for good, and the form never opened (Hyoje's In progress round).
+          ? readWithin(`/api/entry/repeats?record=${encodeURIComponent(id)}`, 4500).then(x => x.json()).then(x => x?.rule ?? null).catch(() => null)
           : Promise.resolve(null);
         // (11 Dec) An edit saved on the phone and not sent yet: it opens as it was left, and
         // opens even when the phone has no copy of the record.
         const pend = mode === 'new' ? null : getOutbox(editKey(id));
         const [r] = await Promise.all([
-          mode === 'new' ? Promise.resolve(null) : fetch(mode === 'plan' ? `/api/entry/plans/${id}` : `/api/records/${id}`, { cache: 'no-store' })
+          mode === 'new' ? Promise.resolve(null) : readWithin(mode === 'plan' ? `/api/entry/plans/${id}` : `/api/records/${id}`, 8000)
             .catch(e => { if (pend) return null; throw e; }),
           keptO ? null : oJob,
           keptE ? null : eJob,
@@ -401,7 +403,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
         setRule(rule0); setRepeat(scheduleOf(rule0)); setFromRule(from0);
         setRec(rb); setForm(form0); setAdded(new Set()); setRemoved(new Set()); setRateOverride(undefined); setWhole(whole0); setCheck(null); setSaveError(null); setLoadError(''); setKrwPicked(false);
       } catch (e: any) {
-        if (live) setLoadError(String(e.message ?? e));
+        if (live) setLoadError(isNoSignal(e) ? 'No signal, and this one isn\'t saved on the phone yet. Open Now once with a signal first.' : String(e.message ?? e));
       }
     })();
     return () => { live = false; };

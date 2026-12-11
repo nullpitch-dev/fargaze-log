@@ -80,6 +80,17 @@ export function onOutbox(fn: () => void) {
 export const isNoSignal = (e: unknown) =>
   (typeof navigator !== 'undefined' && navigator.onLine === false) || e instanceof TypeError || (e as any)?.name === 'AbortError' || (e as any)?.name === 'TimeoutError';
 
+/** (11 Dec fix) A read that gives up after `ms`, never shortened: the service worker answers
+ *  from the phone's copy after DATA_WAIT (3.5 s), so `ms` must stay above that. Without a copy and
+ *  with a weak signal the worker waits for the network for good — this is what stops that. */
+export async function readWithin(url: string, ms = 8000): Promise<Response> {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), Math.max(ms, 4000));
+  try { return await fetch(url, { cache: 'no-store', signal: ctl.signal }); }
+  catch (e) { if (isNoSignal(e)) noteNoSignal(); throw e; }
+  finally { clearTimeout(t); }
+}
+
 /** fetch that gives up after `ms` (a weak signal: better queued than waiting forever). */
 // Weak signal remembered on the page too (24 Nov): after one request found no signal (or
 // no answer in time), the next minute waits only WEAK_WAIT before the phone keeps the entry —
