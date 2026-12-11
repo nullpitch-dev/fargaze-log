@@ -156,6 +156,11 @@ async function loadPlan(userId: string, id: string) {
 export async function getPlan(userId: string, id: string) {
   const p = await loadPlan(userId, id);
   if (!p) return fail(404, 'This plan no longer exists.');
+  return planView(p);
+}
+
+/** GET /api/entry/plans/<id>'s answer for a plan already read (also the offline pack, §15.21). */
+export function planView(p: any) {
   return {
     ok: true as const, id: String(p._id), form: fromRecord(p), updatedAt: iso(p.updatedAt),
     state: p.plan?.state ?? 'open', repeatId: p.plan?.repeatId ? String(p.plan.repeatId) : null,

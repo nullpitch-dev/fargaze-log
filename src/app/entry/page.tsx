@@ -23,6 +23,7 @@ import { DetailPanel, formatDuration, type LogEntry } from '@/app/_components/Lo
 import { ActionSheet, useLongPress, type SheetAction } from './_components/LongPress';
 import { readWithin, dropOutbox, fetchWithin, flushOutbox, getOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
 import { newEntryId } from '@/lib/entry/forms';
+import { packAfterNow, packFound } from '@/lib/offline/save-pack';
 
 interface Point { date: string; hour: string; timezone: string }
 interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
@@ -184,78 +185,9 @@ function dropSettled(h: Home) {
   } catch { /* no storage: nothing kept */ }
 }
 
-/** Offline (#71 step 3): ask the service worker to save the plans, stamps and recent records
- *  Home shows, so they open and copy with no signal. At most every 20 minutes. */
-function warmItems(h: any) {
-  try {
-    if (!outboxOn() || !navigator.serviceWorker?.controller) return;
-    warmChanged(h);
-    const last = Number(localStorage.getItem('fg-warm-items') || 0);
-    // Every 2 hours (20 minutes until 26 Nov: the warm-ups were the largest use of Vercel's
-    // free CPU); the worker also skips copies saved in the last 6 hours.
-    if (Date.now() - last < 2 * 3600_000) return;
-    localStorage.setItem('fg-warm-items', String(Date.now()));
-    const data = [
-      '/api/entry/ingredients?all=1',   // the ingredient fill with no signal
-      ...(h.comingUp ?? []).map((x: any) => `/api/entry/plans/${x.id}`),
-      ...(h.stamps ?? []).map((x: any) => `/api/entry/stamps/${x.id}`),
-      ...[...(h.inProgress ?? []), ...(h.recent ?? []).filter((x: any) => !x.plan).slice(0, 8)].map((x: any) => `/api/records/${x.id}`),
-    ];
-    navigator.serviceWorker.controller.postMessage({ type: 'warm', data: [...new Set(data)] });
-  } catch { /* nothing saved; fine */ }
-}
-
-/** (11 Dec, §15.20) Everything Now shows can be opened and edited with no signal: an item new
- *  to Now, or changed since the phone saved it, is saved at once — once, in the background,
- *  after the page is drawn; one that hasn't changed isn't fetched again. Records get their
- *  form and their pane (?view=1), plans their form. */
-const WARM_SEEN = 'fg-warm-seen';
-/** (11 Dec fix) URL → the item's updatedAt, for fetches sent and not yet confirmed. */
-const warmAsked = new Map<string, string>();
-let warmListening = false;
-function warmChanged(h: any) {
-  // Marked as saved only when the service worker confirms it (an old worker never does, a
-  // failed fetch isn't confirmed): before this fix every item was marked when asked, so one
-  // weak-signal Now, or the first Now after the update, left them unsaved for good.
-  if (!warmListening && navigator.serviceWorker) {
-    warmListening = true;
-    navigator.serviceWorker.addEventListener('message', ev => {
-      if (ev.data?.type !== 'warmed') return;
-      let seen: Record<string, string> = {};
-      try { seen = JSON.parse(localStorage.getItem(WARM_SEEN) || '{}'); } catch { /* none */ }
-      for (const k of ev.data.keys ?? []) { const v = warmAsked.get(k); if (v !== undefined) { seen[k] = v; warmAsked.delete(k); } }
-      try { localStorage.setItem(WARM_SEEN, JSON.stringify(seen)); } catch { /* full */ }
-    });
-  }
-  const items: { id: string; updatedAt: string; plan: boolean }[] = [
-    ...(h.comingUp ?? []).map((x: any) => ({ ...x, plan: true })),
-    ...[...(h.inProgress ?? []), ...(h.ongoing ?? []), ...(h.done ?? [])].map((x: any) => ({ ...x, plan: false })),
-  ].filter(x => x.id && x.updatedAt);
-  let seen: Record<string, string> = {};
-  try { seen = JSON.parse(localStorage.getItem(WARM_SEEN) || '{}'); } catch { /* none */ }
-  // Per URL: a record's form, its pane and its repeat (the form waits for that too).
-  const urls = items.flatMap(x => (x.plan ? [`/api/entry/plans/${x.id}`]
-    : [`/api/records/${x.id}`, `/api/records/${x.id}?view=1`, `/api/entry/repeats?record=${x.id}`]).map(u => [u, x.updatedAt] as const));
-  const fresh = urls.filter(([u, at]) => seen[u] !== at).map(([u]) => u);
-  for (const [u, at] of urls) if (seen[u] !== at) warmAsked.set(u, at);
-  // Only what Now shows today is remembered, so the list stays small.
-  const now = new Set(urls.map(([u]) => u));
-  localStorage.setItem(WARM_SEEN, JSON.stringify(Object.fromEntries(Object.entries(seen).filter(([u]) => now.has(u)))));
-  if (!fresh.length) return;
-  const send = () => navigator.serviceWorker?.controller?.postMessage({ type: 'warm', fresh, only: true });
-  // After the page is drawn: never in the way of Now itself.
-  if ('requestIdleCallback' in window) (window as any).requestIdleCallback(send, { timeout: 3000 }); else setTimeout(send, 1500);
-}
-
-/** Copy recent's search results (25 Nov): their forms saved on the phone while the list is
- *  read, so a tap opens one even when the signal drops. */
-function warmFound(found: any[]) {
-  try {
-    if (!outboxOn() || !navigator.serviceWorker?.controller) return;
-    const data = found.slice(0, 6).map((x: any) => (x.plan ? `/api/entry/plans/${x.id}` : `/api/records/${x.id}`));
-    if (data.length) navigator.serviceWorker.controller.postMessage({ type: 'warm', data, only: true });
-  } catch { /* nothing saved; fine */ }
-}
+/* Offline copies of what Now shows (§15.21, 11 Dec incident): ONE pack per Now that changed,
+ * fetched and saved by the page (src/lib/offline/save-pack.ts). The per-item warm-ups through
+ * the service worker (warmItems / warmChanged / warmFound, up to 3 requests per item) are gone. */
 
 /** How long Start / End wait for an answer before the phone keeps them (22 Nov). */
 const SEND_WAIT = 6000;
@@ -267,6 +199,9 @@ function EntryHome() {
   const params = useSearchParams();
   const [data, setData] = useState<Home | null>(null);
   const [zones, setZones] = useState<ZoneRow[] | null>(null);
+  // (§15.21) Read inside load through a ref: with zones in load's dependencies, the zones
+  // arriving made a new load and the effect below sent home a second time on every Now.
+  const zonesRef = useRef<ZoneRow[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -344,17 +279,17 @@ function EntryHome() {
         fresh
           ? fetchWithin(`/api/entry/home?tz=${encodeURIComponent(iana)}`, { cache: 'no-store', headers: { 'X-FG-Fresh': '1' } }, 25000)
           : fetch(`/api/entry/home?tz=${encodeURIComponent(iana)}`, { cache: 'no-store' }),
-        zones ? Promise.resolve(null) : fetch('/api/entry/rules'),
+        zonesRef.current ? Promise.resolve(null) : fetch('/api/entry/rules'),
       ]);
       const hb = await h.json().catch(() => ({}));
       if (!h.ok) throw new Error(hb.error ?? `HTTP ${h.status}`);
-      if (z) { const zb = await z.json().catch(() => ({})); if (z.ok) setZones(zb.zones ?? []); }
+      if (z) { const zb = await z.json().catch(() => ({})); if (z.ok) { zonesRef.current = zb.zones ?? []; setZones(zonesRef.current); } }
       // Offline (#71 step 3): the service worker answered with the copy it saved last.
       const saved = h.headers.get('x-offline-from-cache') ? Number(h.headers.get('x-offline-saved')) : 0;
       setSavedAt(saved || null);
       lastSaved.current = !!saved;
       setData(hb); setError('');
-      if (!saved) { warmItems(hb); dropSettled(hb); setChecking(false); setSentWait([]); }
+      if (!saved) { packAfterNow(hb); dropSettled(hb); setChecking(false); setSentWait([]); }
       else if (!fresh && navigator.onLine !== false) void loadRef.current?.(true);
       else setChecking(false);
     } catch (e: any) {
@@ -362,7 +297,7 @@ function EntryHome() {
       if (fresh) return;   // the saved copy stays, now with the banner
       setError(navigator.onLine === false ? 'No signal, and Home hasn’t been saved on this phone yet.' : String(e.message ?? e));
     }
-  }, [iana, zones]);
+  }, [iana]);
   useEffect(() => { loadRef.current = load; }, [load]);
   useEffect(() => { load(); }, [load]);
 
@@ -385,7 +320,7 @@ function EntryHome() {
     const t = setTimeout(async () => {
       const r = await fetch(`/api/entry/recent?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
       const b = await r.json().catch(() => ({}));
-      if (live && r.ok) { setFound(b.recent ?? []); warmFound(b.recent ?? []); }
+      if (live && r.ok) { setFound(b.recent ?? []); packFound(b.recent ?? []); }
     }, 300);
     return () => { live = false; clearTimeout(t); };
   }, [copyQ]);

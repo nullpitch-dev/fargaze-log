@@ -334,11 +334,33 @@ export function syncAfter(userId: string, ids: string[] = []) {
 }
 
 const lastSoon = new Map<string, number>();
-/** When Today or the Calendar loads: a catch-up run, at most every 2 minutes per server. */
+const SOON_EVERY = 120_000;   // 30 s until 26 Nov (Vercel CPU)
+/** When Today or the Calendar loads: a catch-up run, at most every 2 minutes PER USER.
+ *  (§15.21, 11 Dec) It was per server instance: a burst on many instances started many runs.
+ *  Now the instance that moves gcal_state.soonAt runs it; the others find it taken. The
+ *  per-instance map still saves even the claim when this instance asked recently. */
 export function syncSoon(userId: string) {
   if (!syncConfigured()) return;
   const t = lastSoon.get(userId) ?? 0;
-  if (Date.now() - t < 120_000) return;   // 30 s until 26 Nov (Vercel CPU)
+  if (Date.now() - t < SOON_EVERY) return;
   lastSoon.set(userId, Date.now());
-  start(() => syncCalendar(userId));
+  start(async () => {
+    if (await claimSoon(userId)) await syncCalendar(userId);
+  });
+}
+
+/** One conditional update: true for the one instance that claims this 2-minute slot. */
+export async function claimSoon(userId: string, now = Date.now()): Promise<boolean> {
+  await connectDB();
+  try {
+    const got = await GcalState.findOneAndUpdate(
+      { userId, $or: [{ soonAt: null }, { soonAt: { $lt: new Date(now - SOON_EVERY) } }] },
+      { $set: { soonAt: new Date(now) } },
+      { upsert: true, new: true },
+    ).lean();
+    return !!got;
+  } catch (e: any) {
+    if (e?.code === 11000) return false;   // the slot is taken (the upsert met the existing row)
+    throw e;
+  }
 }

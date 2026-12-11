@@ -11,6 +11,8 @@ const GcalStateSchema = new Schema({
   pendingIds: { type: [String], default: [] },
   lastRunAt: { type: Date, default: null },
   lastReport: { type: String, default: null },
+  // (§15.21) When a catch-up run (syncSoon) was last claimed: once per user, not per instance.
+  soonAt: { type: Date, default: null },
 }, { collection: 'gcal_state' });
 
 GcalStateSchema.index({ userId: 1 }, { unique: true });

@@ -73,7 +73,11 @@ export async function getForEdit(userId: string, id: string) {
   if (!mongoose.isValidObjectId(id)) return fail(404, 'Unknown record.');
   const doc = await Log.findOne({ _id: id, userId }).lean() as any;
   if (!doc) return fail(404, 'This record no longer exists (deleted, or rebuilt by a migration). Open it again from the Calendar or Search.');
-  const archiveUntil = await getArchiveUntil(userId);
+  return editView(doc, await getArchiveUntil(userId));
+}
+
+/** GET /api/records/<id>'s answer for a record already read (also the offline pack, §15.21). */
+export function editView(doc: any, archiveUntil: Awaited<ReturnType<typeof getArchiveUntil>>) {
   return {
     ok: true as const,
     id: String(doc._id),

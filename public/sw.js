@@ -8,8 +8,9 @@
  *                          saved last time. Other pages: network only; offline → a short note.
  *   GET /api/entry/…,      network first; no answer within DATA_WAIT or no signal → the copy
  *   /api/records/options,  saved last time, marked x-offline-saved: <ms> so the page can say
- *   /api/records/<id>      how old it is. Home asks for its plans, stamps and recent records
- *                          to be saved (slice 2), so they open and copy offline.
+ *   /api/records/<id>      how old it is. The copies of Now's items are written into this
+ *                          cache by the page itself (the offline pack, §15.21), not by this
+ *                          worker.
  *   RSC of /entry/…        (a tap on a link inside the app) network, but no answer within
  *                          PAGE_WAIT (or WEAK_WAIT while weak) → an error, so Next loads the
  *                          page itself and the page rule above serves the saved copy (25 Nov:
@@ -32,11 +33,11 @@ const STATIC_MAX = 400;
 // What the entry app needs to open offline; fetched again on every online visit.
 // /entry/edit (11 Dec): the edit form for anything Now shows, one copy for every ID (?id= / ?plan=).
 const WARM_PAGES = ['/entry', '/entry/new', '/entry/edit'];
-const WARM_DATA = ['/api/entry/rules', '/api/records/options', '/api/entry/recent'];
-// How old a saved copy may be before a warm-up fetches it again (26 Nov, Vercel CPU).
+// [url, how old a saved copy may be before a warm-up fetches it again] (26 Nov, Vercel CPU).
+// The ingredient fill (moved here from Now's 2-hourly warm-up, §15.21).
+const WARM_DATA = [['/api/entry/rules', 30 * 60_000], ['/api/records/options', 30 * 60_000], ['/api/entry/recent', 30 * 60_000],
+  ['/api/entry/ingredients?all=1', 2 * 3600_000]];
 const WARM_PAGES_AGE = 6 * 3600_000;
-const WARM_DATA_AGE = 30 * 60_000;
-const WARM_ITEM_AGE = 6 * 3600_000;   // one record, plan or stamp
 
 const isEntryPage = p => p === '/entry' || p.startsWith('/entry/');
 // A record's form (/api/records/<id>): Copy to new entry works offline for the ones saved.
@@ -174,63 +175,42 @@ self.addEventListener('fetch', event => {
   }
 });
 
-// The page asks for a refresh of what the entry app needs, plus the files it loaded itself
-// before this worker was in charge.
-/** (11 Dec guard) Warm-up fetches queued or running, by cache key: a second Now (a reload while
- *  a batch runs) skips them instead of sending them again. */
+// The page asks for a refresh of what the entry app needs offline: its 3 pages and the few
+// data lists above, plus the files it loaded itself before this worker was in charge.
+//
+// (§15.21, the 11 Dec incident) NO PER-ITEM WARM-UPS HERE. Old workers fetched Now's items
+// (up to 3 URLs each) on the page's say-so, all at once, and right after an update the new
+// page was still talking to the old worker: ~100 requests in a second, Atlas over its limits.
+// Now's items come in one pack the page fetches and saves itself (src/lib/offline/save-pack.ts).
+// A message's `data` / `fresh` lists (sent by pages from before the change) are ignored, so
+// whatever page talks to this worker, one message means at most 3 pages + 4 data URLs, one at
+// a time, each skipped while its copy is young.
 const warming = new Set();
 let warmQueue = Promise.resolve();
-/** Tell every open page that a copy was saved: the page that asked may have been reloaded. */
-async function tellWarmed(key) {
-  for (const c of await self.clients.matchAll({ type: 'window' })) c.postMessage({ type: 'warmed', keys: [key] });
-}
 
 self.addEventListener('message', event => {
   const m = event.data || {};
   if (m.type !== 'warm') return;
   event.waitUntil((async () => {
-    // Vercel CPU (26 Nov): a copy saved recently is kept as it is, not fetched again — the
-    // warm-ups were the largest use of the free plan's CPU. Opening something with a signal
-    // still fetches it fresh (network first), and that refreshes the copy too.
-    // (11 Dec) Each copy is reported as soon as it is saved, to every open page (not at the end
-    // of the batch, to the page that asked): a reload mid-batch no longer starts it all again.
-    const put = async (cacheName, key, url, maxAge) => {
+    // A copy saved recently is kept as it is, not fetched again (26 Nov, Vercel CPU).
+    const put = async (cacheName, key, maxAge) => {
       try {
-        if (maxAge) {
-          const have = await (await caches.open(cacheName)).match(key);
-          const at = Number(have?.headers.get('x-offline-saved') || 0);
-          if (at && Date.now() - at < maxAge) { await tellWarmed(key); return; }
-        }
-        const res = await fetch(url, { credentials: 'same-origin' });
+        const have = await (await caches.open(cacheName)).match(key);
+        const at = Number(have?.headers.get('x-offline-saved') || 0);
+        if (at && Date.now() - at < maxAge) return;
+        const res = await fetch(key, { credentials: 'same-origin' });
         if (!keepable(res)) return;
         // A page (11 Dec): its script and style files too, so it opens offline even if it was
         // never visited (the edit form, until the first edit).
         if (cacheName === PAGES) await keepStatics(await res.clone().text());
         await (await caches.open(cacheName)).put(key, await stamped(res));
-        await tellWarmed(key);
       } catch { /* offline: keep what is there */ }
     };
-    // ONE AT A TIME (11 Dec fix): all at once, a Now with ~25 new items sent ~75 requests together;
-    // Vercel started a function copy for many of them, each with its own MongoDB connections, and
-    // the cluster reached ~400 connections (Atlas alerts at 14:36 and 14:45). In turn, the same
-    // copy answers them all. Slower, but it runs in the background.
-    // Each job: [cache key, fetch-and-save].
-    const job = (cacheName, key, url, maxAge) => [key, () => put(cacheName, key, url, maxAge)];
-    const dataJob = (u, maxAge) => { const x = new URL(u, self.location.origin); return job(DATA, x.pathname + x.search, x.href, maxAge); };
-    const isDataUrl = u => isData(new URL(u, self.location.origin).pathname);
-    const jobs = [
-      // fresh (11 Dec): items new to Now or changed since they were saved — fetched whatever
-      // the age of the copy (Now sends only those). First, so a key also in `data` is fetched.
-      ...(m.fresh || []).filter(isDataUrl).map(u => dataJob(u, 0)),
-      // only: just the listed data (Copy recent's search results, 25 Nov)
-      ...(m.only ? [] : WARM_PAGES.map(u => job(PAGES, u, u, WARM_PAGES_AGE))),
-      ...(m.only ? [] : WARM_DATA.map(u => job(DATA, u, u, WARM_DATA_AGE))),
-      ...(m.data || []).filter(isDataUrl).map(u => dataJob(u, WARM_ITEM_AGE)),
+    const jobs = m.only ? [] : [
+      ...WARM_PAGES.map(u => [u, () => put(PAGES, u, WARM_PAGES_AGE)]),
+      ...WARM_DATA.map(([u, age]) => [u, () => put(DATA, u, age)]),
     ];
-    // Now marks an item as saved only when told (tellWarmed): a failed fetch (weak signal) is
-    // tried again on the next Now with a signal, not forgotten.
-    // One queue for every warm-up message (Now's fresh list, the 2-hourly one, a reload's):
-    // never more than one warm-up request at a time in all; a key already queued is skipped.
+    // One at a time across all messages; a key already queued is skipped (11 Dec guard).
     const mine = [];
     for (const j of jobs) if (!warming.has(j[0])) { warming.add(j[0]); mine.push(j); }
     const run = warmQueue.then(async () => { for (const [k, job] of mine) { try { await job(); } finally { warming.delete(k); } } });

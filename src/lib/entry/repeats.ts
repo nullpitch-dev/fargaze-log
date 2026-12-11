@@ -319,6 +319,8 @@ async function dropUntouched(userId: string, ruleId: mongoose.Types.ObjectId, to
 }
 
 const view = (r: any) => ({ ...r, _id: String(r._id) });
+/** A rule as GET /api/entry/repeats?record=… gives it (the offline pack, §15.21). */
+export const ruleView = view;
 
 export async function listRules(userId: string) {
   const rules = await RepeatRule.find({ userId }).sort({ stoppedAt: 1, name: 1 }).lean() as any[];
