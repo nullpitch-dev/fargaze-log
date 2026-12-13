@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.73  |  13 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.74  |  13 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.74","13 Dec 2026","§15.22 after Hyoje’s review of the sample days: the children’s activities are named as Alex’s part in them (Putting the kids to bed, Helping with homework, Taking the kids swimming — as Hyoje’s own 공부 봐주기); the school run is two journeys, Home → School with the children and School → Home alone (return type After the school run), then work at home; no Christmas cross activity (Christmas at home is Normal, just off work). Now 26,306 records to 12 Dec 2026, 14.6 a day, 30.0 MB. Hyoje stays on the classic project with the handover (13 Dec)."],
     ["4.73","13 Dec 2026","§15.22 APPROVED (Hyoje, 13 Dec) with 5 years from 1 Jan 2022, never dropped, and Google Calendar as a later step. STEP 1 BUILT: the pure generator src/lib/demo/ (seed, cast, stories, day, masters). 1 Jan 2022 – 12 Dec 2026: 25,927 records (14.3 a day), 29.6 MB of documents measured (indexes not counted), 206 master rows; every record passes buildRecord and the master-list check (as the app’s save); the same date gives the same records and IDs; the stories checked in tests (average bedtime 38 min earlier in Apr–Dec 2023 than in Apr–Dec 2022; runs longer, none while injured, 21.1 km on 12 Oct 2025; Lisbon in WEST; the flight home from New York EDT → BST). One unmarked overlap left in 25,927 (a car wash during a late breakfast). Next: Hyoje reviews sample days, then the writer and the first build."],
     ["4.72","11 Dec 2026","THE DEMO (new §15.22, PROPOSED, WBS 84): Alex Morgan’s 3 years made by a pure, date-seeded generator that writes forms and passes them through the app’s own buildRecord (so the demo obeys every rule the real site does); its own Vercel project and database fargaze-log-demo on the same cluster (Hyoje 11 Dec: no second cluster for now), so the generator is gentle with it: the 3 years are built once, slowly, and each night only the days visitors touched, yesterday and the window’s two ends are rewritten. Also: Since Then shows the Descriptive badge (was Facts; Hyoje 11 Dec)."],
     ["4.71","11 Dec 2026","§15.21 APPROVED BY HYOJE AND BUILT (11 Dec): POST /api/entry/offline (the pack: 6 database calls whatever the number of items, each copy what its own route answers); the page saves it into the worker’s data cache when Now changed or the pack is over 2 h old; the worker’s warm message keeps only 3 pages + 4 data lists (ingredients moved there) and ignores item lists; attachDatabasePool with maxIdleTimeMS 5 s; [db] log lines; syncSoon claimed once per user (gcal_state.soonAt). Also found while counting: every Now load sent home twice (the zones arriving re-ran the load) — fixed. Checked with the production build and the real worker (15.21.7)."],
@@ -3260,6 +3261,7 @@ C(bullet("Measured, 1 Jan 2022 – 12 Dec 2026: 25,927 records (14.3 a day), 29.
 C(bullet("A day: wake (weekday ~6:45, weekend ~7:50; ~55 min earlier on a weekday run), a run first thing, bowel, shower, breakfast with the family; office Tue–Thu (walk or cycle; the first Wednesday by train to London) or home Mon/Fri with the school run; lunch (bought 40% of office days), afternoon coffee or tea, snacks; cooking (often with a podcast), dinner, homework, bedtime, washing up, bins on Tuesdays, TV or reading; Friday pub nights; Saturday swimming lessons, groceries, outings; Sunday video calls to the parents; haircut ~6 weeks, nail trim ~12 days, car wash ~5 weeks, boiler each September, rent and bills, birthdays."));
 C(bullet("Overlaps are deliberate: a phone call, the lunchtime gym, lunch and coffee interrupt work; a podcast shares cooking; nail trim and laundry share the evening. A scan for unmarked overlaps (someone in two places at once) finds 1 in 25,927."));
 C(bullet("Tests (tests/demo.test.ts): every record from 1 Jan 2022 to 31 Dec 2026 passes buildRecord and the master-list check with no problems or warnings (bar ‘no end time’); 12–22 records a day; the same date gives identical records; IDs never repeat; the stories show (bedtime, runs, the injury gap, the half marathon, Lisbon’s zone, the flight across zones)."));
+C(bullet("After Hyoje’s review (v4.74): Alex’s part in the children’s day is named as such (Putting the kids to bed, Helping with homework, Taking the kids swimming); the school run is two journeys (there with the children, back alone: After the school run); Christmas is a Normal day off (no Christmas cross activity). 26,306 records, 14.6 a day, 30.0 MB."));
 C(bullet("Not yet: plans, repeat rules, stamps, presets and the insight cards (written with the writer, step 3); the writer itself; today’s top-up; the nightly job."));
 
 C(h1("Appendix A — Conventions & Patterns"));
@@ -3494,7 +3496,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.73 — 13 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.74 — 13 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3531,6 +3533,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.73.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.73.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.74.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.74.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

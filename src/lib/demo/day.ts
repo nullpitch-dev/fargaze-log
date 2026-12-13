@@ -126,14 +126,14 @@ function homeDay(date: string): RecordForm[] {
   const r = rngFor(date, 'day');
   const wd = weekdayOf(date);
   const mode = workMode(date, null);
-  const cross = christmasBreak(date) ? 'Christmas' : 'Normal';
+  const cross = 'Normal';   // Christmas at home is a normal day (Hyoje 13 Dec), just off work
   const z = LONDON;
   const recs: RecordForm[] = [];
   const add = (x: Spec) => recs.push(form({ cross, ...x }));
   const wake = wakeOf(date);
   const kidsAtSchool = !schoolHoliday(date) && wd >= 1 && wd <= 5;
   const xmasDay = date.slice(5) === '12-25' || date.slice(5) === '12-24';
-  const nightOut = !xmasDay && ((wd === 5 && r.chance(0.3)) || (wd === 6 && r.chance(0.12)) || (cross === 'Christmas' && r.chance(0.2)));
+  const nightOut = !xmasDay && ((wd === 5 && r.chance(0.3)) || (wd === 6 && r.chance(0.12)) || (christmasBreak(date) && r.chance(0.2)));
   let lateCoffee = false;
   let homeAt = 0;   // when Alex is back home in the evening
 
@@ -165,11 +165,15 @@ function homeDay(date: string): RecordForm[] {
   if (mode === 'office' || mode === 'home') {
     const office = mode === 'office';
     const toLondon = office && wd === 3 && Number(date.slice(8)) <= 7;          // first Wednesday: London
-    let t = bf + 30;
+    let t = bf + 30, back = 0;
     if (!office && kidsAtSchool) {
       const sr = Math.max(8 * 60 + 20, bfEnd + 5);
-      add({ name: 'School run', start: [date, sr, z], end: [date, sr + 25, z], place: 'School', people: fam(['Lily', 'Ben']),
+      // The school run: there with the children, back alone (Hyoje 13 Dec), then work at home.
+      add({ name: 'Journey', start: [date, sr, z], end: [date, sr + 15, z], people: fam(['Lily', 'Ben']),
         transport: { from: 'Home', to: 'School', purpose: 'School', method: 'Walk' } });
+      add({ name: 'Journey', start: [date, sr + 17, z], end: [date, sr + 30, z],
+        transport: { from: 'School', to: 'Home', purpose: 'Home', method: 'Walk', returnType: 'After the school run' } });
+      back = sr + 30;
     }
     let workPlace = office ? 'Office' : 'Home';
     if (office) {
@@ -185,7 +189,7 @@ function homeDay(date: string): RecordForm[] {
         t = go + 30;
         if (r.chance(0.35)) add({ name: 'Drink', start: [date, t, z], end: [date, t + 10, z], place: 'Office', food: { type: 'Drink', drinks: [drink('Flat white', ['Coffee', 'Milk'])] }, cost: { amount: 3.4, category: 'Food', detail: 'Coffee' } });
       }
-    } else t = 9 * 60;
+    } else t = Math.max(9 * 60, back + 5);
     const workEnd = 17 * 60 + r.int(15, 50);
     add({ name: 'Work', start: [date, t, z], end: [date, workEnd, z], place: workPlace });
     // A phone call that interrupts work.
@@ -225,7 +229,7 @@ function homeDay(date: string): RecordForm[] {
   } else {
     // Weekends and days off.
     let free = bfEnd + 10;
-    if (wd === 6 && !schoolHoliday(date)) { free = Math.max(free, 11 * 60); add({ name: 'Swimming lessons', start: [date, free, z], end: [date, free + 45, z], place: 'Leisure centre pool', people: fam(['Lily', 'Ben']) }); free += 50; }
+    if (wd === 6 && !schoolHoliday(date)) { free = Math.max(free, 11 * 60); add({ name: 'Taking the kids swimming', start: [date, free, z], end: [date, free + 45, z], place: 'Leisure centre pool', people: fam(['Lily', 'Ben']) }); free += 50; }
     if (wd === 6 || (mode === 'off' && r.chance(0.3))) {
       const g = Math.max(free, 11 * 60) + r.int(0, 15), gl = r.int(40, 70);
       free = g + gl + 5;
@@ -270,8 +274,8 @@ function homeDay(date: string): RecordForm[] {
   const dinnerEnd = dinnerAt + dinnerLen;
   let ev = Math.max(dinnerEnd + 5, 19 * 60 + 20);
   if (!nightOut) {
-    if (kidsAtSchool && wd <= 4 && r.chance(0.5) && ev < 19 * 60 + 40) { add({ name: 'Homework', start: [date, ev, z], end: [date, ev + 20, z], place: 'Home', people: fam([r.pick(['Lily', 'Ben'])]) }); ev += 25; }
-    if (kidsAtSchool || wd === 0) { ev = Math.max(ev, 19 * 60 + 45); add({ name: 'Bedtime', start: [date, ev, z], end: [date, ev + 25, z], place: 'Home', people: fam(['Ben']) }); ev += 30; }
+    if (kidsAtSchool && wd <= 4 && r.chance(0.5) && ev < 19 * 60 + 40) { add({ name: 'Helping with homework', start: [date, ev, z], end: [date, ev + 20, z], place: 'Home', people: fam([r.pick(['Lily', 'Ben'])]) }); ev += 25; }
+    if (kidsAtSchool || wd === 0) { ev = Math.max(ev, 19 * 60 + 45); add({ name: 'Putting the kids to bed', start: [date, ev, z], end: [date, ev + 25, z], place: 'Home', people: fam(['Ben']) }); ev += 30; }
     if (!friendsOver) { add({ name: 'Washing up', start: [date, ev, z], end: [date, ev + 15, z], place: 'Home' }); ev += 20; }
     if (wd === 2) { add({ name: 'Bins out', start: [date, ev, z], end: [date, ev + 5, z], place: 'Home' }); ev += 10; }
   }

@@ -55,7 +55,8 @@ export const ACTIVITIES: Record<string, string[]> = {
   Work: ['Work', 'Weekend work', 'Work dinner'],
   Transport: ['Journey'],
   Exercise: ['Run', 'Gym', 'Swim'],
-  Family: ['School run', 'Bedtime', 'Family outing', 'Swimming lessons', 'Homework'],
+  // Alex's own part in the children's day (Hyoje 13 Dec: not the children's activity itself).
+  Family: ['Putting the kids to bed', 'Helping with homework', 'Taking the kids swimming', 'Family outing'],
   Chores: ['Cooking', 'Washing up', 'Laundry', 'Cleaning', 'Bins out', 'Groceries', 'Car wash', 'Boiler service', 'DIY'],
   Leisure: ['TV', 'Reading', 'Podcast', 'Cinema', 'Dinner with friends'],
   Contact: ['Video call', 'Phone call'],
@@ -67,13 +68,13 @@ export const activityCategory = new Map(Object.entries(ACTIVITIES).flatMap(([c, 
 // ── Reference lists ──────────────────────────────────────────────────────────
 
 export const REFERENCE: Record<string, string[]> = {
-  'activity.crossActivity': ['Normal', 'Holiday', 'Business trip', 'Christmas'],
+  'activity.crossActivity': ['Normal', 'Holiday', 'Business trip'],
   'activity.relationship': ['Alone', 'Together', 'Others'],
   nutrient_level: ['L', 'M', 'H'],
   'food.type': ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Drink'],
   'transport.purpose': ['Commute', 'Home', 'Errand', 'Leisure', 'Trip', 'School'],
   'transport.method': ['Walk', 'Cycle', 'Car', 'Train', 'Bus', 'Taxi', 'Flight', 'Underground'],
-  'transport.returnType': ['After work', 'After a meal out', 'After an errand', 'After a work dinner', 'After a night out', 'After a trip'],
+  'transport.returnType': ['After work', 'After a meal out', 'After an errand', 'After a work dinner', 'After a night out', 'After a trip', 'After the school run'],
   'people.method': ['In person', 'Video call', 'Phone', 'Others'],
   'people.category': ['Family', 'Friend', 'Colleague', 'Other'],
 };
