@@ -49,7 +49,9 @@ function ruleForm(name: string, place: string, extra: Partial<RecordForm> = {}) 
   return { ...rest, ...extra };
 }
 
-/** Repeat rules (the living doc's "A family calendar"). */
+/** Repeat rules (the living doc's "A family calendar"). All 'ask': the generated record is the
+ *  occurrence, and the writer marks the plan done (settlePlans), as a person would. An 'auto'
+ *  rule would make the app write a second record. */
 export function repeatRules(today: string) {
   const from = addDays(today, -400);
   return [
@@ -57,13 +59,13 @@ export function repeatRules(today: string) {
     { name: 'Taking the kids swimming', form: ruleForm('Taking the kids swimming', 'Leisure centre pool', { people: [{ method: 'In person', category: 'Family', target: 'Lily, Ben' }] } as any),
       startTime: '11:00', minutes: 45, iana: LONDON, freq: 'weekly', interval: 1, weekdays: [6], from, mode: 'ask' },
     { name: 'Rent', form: ruleForm('Payment', '', { activity: { name: 'Payment', title: 'Rent', additionalInfo: '', crossActivity: 'Normal', relationship: '' }, cost: { amountKRW: 1650, amountForeign: null, currency: '', categoryDetail: 'Rent', category: 'Home' } } as any),
-      allDay: true, iana: LONDON, freq: 'monthly', interval: 1, monthDay: 1, from, mode: 'auto' },
+      allDay: true, iana: LONDON, freq: 'monthly', interval: 1, monthDay: 1, from, mode: 'ask' },
     { name: 'Video call with Mum and Dad', form: ruleForm('Video call', 'Home', { people: [{ method: 'Video call', category: 'Family', target: 'Mum, Dad' }] } as any),
       startTime: '17:00', minutes: 40, iana: LONDON, freq: 'weekly', interval: 1, weekdays: [0], from, mode: 'ask' },
     { name: 'Boiler service', form: ruleForm('Boiler service', 'Home'), startTime: '10:00', minutes: 60, iana: LONDON, freq: 'yearly', interval: 1, monthDay: 14, from: `${today.slice(0, 4)}-09-14`, mode: 'ask' },
     ...[['Sam', '03-14'], ['Lily', '06-02'], ['Ben', '10-19']].map(([who, md]) => ({
       name: `${who}’s birthday`, form: ruleForm('Birthday', '', { activity: { name: 'Birthday', title: `${who}’s birthday`, additionalInfo: '', crossActivity: 'Normal', relationship: '' }, people: [{ method: 'In person', category: 'Family', target: who }] } as any),
-      allDay: true, iana: LONDON, freq: 'yearly', interval: 1, monthDay: Number(md.slice(3)), from: `2022-${md}`, mode: 'auto',
+      allDay: true, iana: LONDON, freq: 'yearly', interval: 1, monthDay: Number(md.slice(3)), from: `2022-${md}`, mode: 'ask',
     })),
   ];
 }

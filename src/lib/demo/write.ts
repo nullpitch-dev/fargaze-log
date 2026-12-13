@@ -21,6 +21,7 @@ import NameSettings from '@/models/NameSettings';
 import CalendarSettings from '@/models/CalendarSettings';
 import { LISTS } from '@/lib/admin/lists';
 import { buildRecord } from '@/lib/records/form';
+import { refresh } from '@/lib/entry/repeats';
 import { DEMO_NAMES, ZONES, activityCategory } from './cast';
 import { demoDay } from './day';
 import { DEMO_USER, demoMasterDocs } from './masters';
@@ -85,9 +86,10 @@ export const dayOfId = (id: string) => (id.startsWith('de')
 const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /** Rewrites these days: each day's range deleted, then its records inserted, in capped batches. */
-export async function writeDays(dates: string[], opts: { until?: Date; fresh?: boolean; log?: (s: string) => void } = {}) {
+export async function writeDays(dates: string[], opts: { until?: Date; fresh?: boolean; log?: (s: string) => void; onDay?: (date: string, docs: any[]) => Promise<unknown> } = {}) {
   assertDemo();
   let buf: any[] = [], written = 0;
+  const last: any[] = [];   // the last day's documents (settlePlans for today)
   const flush = async () => {
     if (!buf.length) return;
     const t0 = Date.now();
@@ -99,11 +101,33 @@ export async function writeDays(dates: string[], opts: { until?: Date; fresh?: b
   };
   for (const date of dates) {
     if (!opts.fresh) await Log.deleteMany({ userId: DEMO_USER, _id: dayRange(date) });   // fresh: all deleted already
-    buf.push(...dayDocs(date, opts.until));
+    const docs = dayDocs(date, opts.until);
+    last.splice(0, last.length, ...docs);
+    buf.push(...docs);
     if (buf.length >= BATCH) { await flush(); opts.log?.(`${date}: ${written} records`); }
   }
   await flush();
+  if (opts.onDay && dates.length === 1) await opts.onDay(dates[0], last);
   return written;
+}
+
+/** The rules' plans for this date that a generated record now covers: marked done and linked
+ *  to it, as a person ticking them off would (13 Dec: without this, the plan and the record
+ *  both showed, and the plan went overdue). Matched by activity name; plans only, records
+ *  untouched. */
+export async function settlePlans(date: string, docs: any[]) {
+  const open = await LogPlan.find({ userId: DEMO_USER, 'plan.state': 'open', 'plan.repeatId': { $ne: null }, 'plan.occurrence': date })
+    .select('activity.name plan').lean() as any[];
+  const now = new Date();
+  let n = 0;
+  for (const p of open) {
+    const rec = docs.find(d => d.activity?.name === p.activity?.name);
+    if (!rec) continue;
+    await LogPlan.updateOne({ _id: p._id, userId: DEMO_USER, 'plan.state': 'open' },
+      { $set: { 'plan.state': 'done', 'plan.recordId': rec._id, 'plan.doneBy': 'confirmed', 'plan.doneAt': now, updatedAt: now } });
+    n++;
+  }
+  return n;
 }
 
 // ── Lists, settings, rules, plans, stamps, presets (small: replaced whole) ───
@@ -210,5 +234,8 @@ export async function topUp(now = new Date()) {
     await writeDays(missed);
     await State().updateOne({ _id: 'demo' }, { $set: { builtUntil: missed[missed.length - 1] } });
   }
-  await writeDays([today], { until: now });
+  // The rules' plans for today first (the app's own fill, as the Now page would), so today's
+  // records settle them at once rather than at the next top-up.
+  await refresh(DEMO_USER, now.getTime());
+  await writeDays([today], { until: now, onDay: settlePlans });
 }
