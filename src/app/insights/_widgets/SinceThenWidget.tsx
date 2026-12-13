@@ -91,7 +91,7 @@ export function SinceThenWidget(_: WidgetProps) {
   };
 
   return (
-    <WidgetCard title="Since Then" floor={0} loading={loading} error={error}>
+    <WidgetCard title="Since Then" floor={1} loading={loading} error={error}>
       <div className="@container flex flex-col gap-3">
         <div className="grid grid-cols-2 @[34rem]:grid-cols-3 gap-2">
           {(cards ?? []).map(c => (

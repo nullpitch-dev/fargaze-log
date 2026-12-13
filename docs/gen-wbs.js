@@ -11,7 +11,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Service Concept & Work Breakdown Structure", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 3.48  |  5 December 2026", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 3.49  |  11 December 2026", size: 24 })], spacing: { after: 240 } }),
 );
 
 C(h1("Version History"));
@@ -64,6 +64,7 @@ C(table(["Version","Date","Headline"],[
   ["3.31","10 Nov 2026","#71 STEPS 1 AND 2 DONE (Design Doc v4.31 §15.7): the entry API (8 Nov) and the /entry pages (9–10 Nov), tested by Hyoje on test.log.fargaze.co — Home with Coming up / In progress / Done / Ongoing, New, Copy recent, Stamp, plans with Start now / Done as planned / Done now, drafts, the planned end, long-press menus, Calendar plans, npm run plans. Left in step 2: the Repeats page, Required / Shown on /admin/activity. Next: step 3, offline"],
   ["3.32","12 Nov 2026","PILOT GO-LIVE 10 NOV AND #71 STEP 3 (OFFLINE) DONE 11–12 NOV (Design Doc v4.32 §15.7.5–15.7.8): Hyoje enters real records with the app in production; offline is on in production from 12 Nov (the app opens offline; new entries, stamps and Today's buttons wait in an outbox and are sent in order). Step 4's trial is replaced by this real use. Also: Entry renamed Today; Calendar layering, a 3-day view, new looks for records / plans / records still going; Back closes pop-ups; pills and a picker sheet instead of drop-downs; Insights include today; Vercel moved to Dublin (speed); the HTTP 500s fixed. Repeats page moved to after cutover. Next: #72 export (it ends the double entry), then History / Future import and #74. Estimate for cutover by 1 Jan: about 90%"],
   ["3.33","14 Nov 2026","#72 EXPORT DONE (13 Nov) AND THE SHEET FROZEN (#74, 14 Nov) — Design Doc v4.33 §15.8. A separate FarGaze Export spreadsheet holds the whole history, one tab per year, in the year-tab layout (CJ record id, CK planned end); npm run export rewrites only the changed year tabs, nightly by a GitHub Action at 02:53 UTC, --all by hand; every row is read back through the migration’s reader (46,484 records exact). The Archive file’s 2026 tab is frozen as ~2026.11.13; Hyoje no longer repeats records in the sheet. The export file separates with • and ‖, so the app accepts commas, + and |. The sheet-repeating features are removed (Mark repeated, steps, counts); the change list stays as history with Undo. Also: Ended at start, = Start, Done by start time, Copy in the record pane, plans in Copy recent, + New ▾ on the Calendar, a one-row Food & drink, activities by the last 30 days, End follows Start (§15.7.10)"],
+  ["3.49","11 Dec 2026","Brought up to date with 6–11 Dec (Design Doc v4.49–v4.72): items 87–95 added (pane and all-day plans, form and Now page, cards follow renames and How Long, Now speed and chart loops, base currency and new rows on top, portions with pins, offline edits, the 11 Dec connection incident fix, the Since Then badge); 83 now 130 tests; 84 the demo design started (Design Doc §15.22). The Data Entry Plan document retired (Hyoje 11 Dec: go-live was weeks ago); Design Doc §15 is the record. Offline testing in the field is ongoing use, not an item (Hyoje)."],
   ["3.48","5 Dec 2026","86. Overlaps as layers and Time Use Split | Sum (Design Doc v4.48 §15.17): interrupt / share / in the background chosen per record, form questions, one-tap default, Today tags and End when paused, pane Split row, export CL / CM, npm run overlaps; Calendar return for record edits; 75 tests"],
   ["3.47","5 Dec 2026","“Favourite places” renamed “Place labels” on /admin; Place suggestions rank by use alone, labels no longer first (Design Doc v4.47)"],
   ["3.46","4 Dec 2026","Time Use Summary: the bar follows Category | Activity; activities in their own colours; 90% shown first (Design Doc v4.46 §15.12.2)"],
@@ -530,7 +531,7 @@ C(
 C(note("Logging convention agreed: for 퇴근길 식사, log office → restaurant and restaurant → 집 both with purpose 귀가 and put 퇴근길 식사 후 귀가 on the last leg. 식음 is for 회식 and 친목. A meal after a late meeting is 퇴근길 식사 or 업무회식 as appropriate, not 근무 후 귀가."));
 
 C(h2("Phase 5 — Data Entry (cutover done 14 Nov; improving while running)"));
-C(p("Plan: Design Doc §15 and the live Data Entry Plan document (https://claude.ai/code/artifact/1061a843-f14f-4b79-bef0-d34608dc3c1e). Target cutover on or before 1 Jan 2027."));
+C(p("Plan: Design Doc §15. (The Data Entry Plan document guided the work from 19 Oct to the go-live; retired 11 Dec 2026 — Hyoje.) Cutover done 14 Nov 2026."));
 C(
   bullet("\u2705 65. Nightly backups to Google Drive and a rehearsed restore into fargaze-log-test (22 Oct) — Design Doc §12.8"),
   bullet("\u2705 66. Read-only survey: master tabs and the sheet columns that use them; typed vs formula columns; which columns each activity uses (23 Oct) — Design Doc §15.4, §10.1.5; full re-migration §11.6"),
@@ -566,10 +567,19 @@ C(
   bullet("    81 known limits: Find & Replace and currency renames don’t move name settings; an alcohol rename doesn’t change repeat rules"),
   bullet("\u2705 82. Production fixes 2–3 Dec: End date jumping to tomorrow while a time was typed; a zone code wrong for its date (BST in December) — swapped in the form when only its partner fits, else a warning on save; duplicate stamps and lost stamp notes on a weak signal; the service worker timer that showed “On phone” after every End now"),
   bullet("\u2705 86. Overlaps as layers and Time Use Split | Sum (5 Dec, Design Doc §15.17): Sum counts every record whole, Split counts every minute once; each overlap chosen by Hyoje on the later record — interrupt, share or in the background — by which activity mattered more (older records: the 29 Nov rule). The form asks (its own start; records starting during it); one-tap starts interrupt with Share instead; Today tags paused / shared / background, End when paused; the detail pane’s Split row; export CL / CM; npm run overlaps for reviewing recent days. Dropped on the way: a Parallel activities list, an interruptions list, a length rule. Also: a record’s Edit from the Calendar returns to its view and date"),
-  bullet("\u2705 83. Permanent tests: npm test (node:test via tsx, no database), 48 tests in tests/; run before every build"),
+  bullet("\u2705 87. The pane and all-day plans (5–6 Dec, Design Doc §15.7, §15.17): the detail pane waits up to 0.8 s and is drawn whole (Repeats and Split rows in one answer); an all-day plan stays a plan until Done / Done now / Start now (all day OR sometime that day); form fixes (Return type only on 귀가 to 집, a cost with no amount in the home currency)"),
+  bullet("\u2705 88. Form and Now page (8 Dec, Design Doc §15.18): Today renamed Now; counts on Stamps, Coming up, In progress and Done; folds kept per device; the name Stamp stays; small + Add links on heading lines; inputs ~30 px; × clears long boxes; Food: Type pills on the left, Carbs / Fat / Spicy on the right, the Whole meal tick saved, a Portions column"),
+  bullet("\u2705 89. Cards follow renames, moves and merges, with undo (9 Dec); How Long (new widget, 9 Dec, §15.19): how long something usually takes, average and count per window; How Often and How Long windows before the item’s first day are n/a"),
+  bullet("\u2705 90. Now page speed (9 Dec): the overlap tags no longer scan every record (new index {userId, end.datetime}; home ~50–90 ms); line charts no longer loop beside long gaps"),
+  bullet("\u2705 91. Base currency as a setting (10 Dec, before the demo): default KRW, the demo GBP; new rows go on top (foods, drinks, alcohol, items, exercises, people groups)"),
+  bullet("\u2705 92. Whole meal portions with pins (10–11 Dec, §15.18.2): typing a % pins a food, the others share the rest keeping their ratios; a new food shares only the unpinned part; Even link. Hyoje 11 Dec: no issue felt — done; a change will be a new request"),
+  bullet("\u2705 93. Offline edits of what Now shows (11 Dec, §15.20): Now’s items open in /entry/edit with no or a weak signal; an edit waits in the outbox and is merged field by field (the phone wins). Field testing continues in daily use"),
+  bullet("\u2705 94. The 11 Dec connection incident (§15.21): Atlas over its limits after the offline-edit warm-ups (per-item requests sent all at once by an old service worker). Fixed the same day after a written review Hyoje approved: one offline pack per changed Now (6 database calls whatever the number of items), no per-item jobs for the service worker, attachDatabasePool (idle connections close in 5 s), [db] log lines, the Calendar catch-up once per user, and home no longer sent twice per Now. Deployed; Atlas stable. A second free cluster for test.log and the demo deferred (Hyoje: the demo isn’t critical yet)"),
+  bullet("\u2705 95. Since Then shows the Descriptive badge like the other widgets (was Facts; 11 Dec)"),
+  bullet("\u2705 83. Permanent tests: npm test (node:test via tsx, no database), 130 tests in tests/ (11 Dec); run before every build"),
   bullet("\u2B1C Wrapping up Phase 5 (Hyoje, 27 Nov): a restore rehearsal on fargaze-log-test (done 24 Nov, another queued 27 Nov); the widget improvements (done); three new kinds of widget (all done 28 Nov: Time Use, How Often, Since Then); the Korean names as settings (done 4 Dec); then the demo and marketing below"),
   bullet("\u2705 Before English demo data: the activity and category names the code looks for move into a per-user setting (agreed 25 Oct) — done as 81"),
-  bullet("\u2B1C 84. Demo site with English mock data: user id ‘demo’; sign-in through a list of allowed emails that Hyoje manages (decided 2 Dec); code that still names ‘hyoje’ (e.g. the data-check route) to go first"),
+  bullet("\u2B1C 84. Demo site with English mock data (design started 11 Dec, Design Doc §15.22): its own site and database; user id ‘demo’; visitors may change anything, rebuilt every night and topped up when opened; base currency GBP; English names through the name settings; sign-in through a list of allowed emails Hyoje manages (flow to be discussed after the mock data). Done before it: the ‘hyoje’ names in the routes (8 Dec), base currency (91)"),
   bullet("\u2B1C 85. Marketing material (after the demo)"),
   bullet("DESCOPED from MVP: old item 3, custom fields per user (single user); old item 5, push reminders — after cutover"),
 );
@@ -684,7 +694,7 @@ C(
 );
 C(spacer());
 
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze — Service Concept & WBS v3.48 — 5 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze — Service Concept & WBS v3.49 — 11 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 const doc = new Document({
   styles: {
@@ -710,6 +720,6 @@ const doc = new Document({
   sections: [{ properties: { page: PAGE }, children }],
 });
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-WBS-v3.48.docx", buffer);
-  console.log("Wrote FarGaze-WBS-v3.48.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-WBS-v3.49.docx", buffer);
+  console.log("Wrote FarGaze-WBS-v3.49.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
