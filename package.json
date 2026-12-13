@@ -9,6 +9,7 @@
     "lint": "eslint",
     "migrate": "tsx scripts/migrate.ts",
     "staging": "tsx scripts/migrate-staging.ts",
+    "demo:build": "tsx --tsconfig tsconfig.json scripts/demo-build.ts",
     "plans": "tsx scripts/upload-plans.ts",
     "export": "tsx scripts/export.ts",
     "gcal": "tsx scripts/gcal.ts",
