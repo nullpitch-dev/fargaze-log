@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.76  |  13 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.78  |  14 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,8 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.78","14 Dec 2026","FORM FIX (Hyoje, 14 Dec: a repeating 체중 plan showed BODY · REQUIRED, but once started, its Edit page had no Body card, and an added one said only BODY). The edit form used the activity’s field rules only for new entries and plans. Now an existing record gets them too whenever saving will insist on the required groups — still open (as loaded or as edited) or flagged as needing details, the server’s own test (records/edit.ts): the shown and required sections open by themselves and say “· required”. A finished record opens as it is. GET /api/records/<id> now also returns needsDetails. Checked on a rendered form (open 체중 → Body · required; finished → no Body)."],
+    ["4.77","14 Dec 2026","TIME USE FIX (Hyoje, 14 Dec: 수면 15h 28m on today’s Trend point, while its records gave 5h 34m). “Per day” divided by the part of the period that had passed — today at 08:38 = 0.36 of a day — so this morning’s sleep was stretched to a 24-hour day. The agreed rule (§15.12) is per CALENDAR day: a day still running now counts as one whole day, so today’s point shows what was recorded so far; a period’s per-day figures divide by the days it touches. 139 tests."],
     ["4.76","13 Dec 2026","Demo live at demo.fargaze.co (Hyoje, 13 Dec). Fix found on its first Now: a repeat plan (the Sunday video call) and the generated record for the same event would both show, the plan then overdue. Now the top-up runs the app’s repeat fill first, writes today, and settlePlans marks each of today’s rule plans that a generated record covers as done (linked to it, doneBy confirmed); all demo rules are ‘ask’ (an ‘auto’ rule would make the app write a second record). 138 tests."],
     ["4.75","13 Dec 2026","§15.22.7 STEP 3 BUILT — the writer: src/lib/demo/write.ts (assertDemo; dayDocs through buildRecord; writeDays in batches of 200 at ≤ 50 writes a second; writeSmall replaces the master lists, settings, repeat rules, one-off plans, stamps and presets; buildAll, nightly, topUp), src/lib/demo/extras.ts, scripts/demo-build.ts (npm run demo:build), /api/cron/demo (Vercel Cron 04:41 UTC; does nothing unless DEMO_SITE=1), the top-up in /api/entry/home (DEMO_SITE=1 only), auth.ts (the owner signs in as demo on the demo site). 137 tests; production build checked. Not run against a database yet."],
     ["4.74","13 Dec 2026","§15.22 after Hyoje’s review of the sample days: the children’s activities are named as Alex’s part in them (Putting the kids to bed, Helping with homework, Taking the kids swimming — as Hyoje’s own 공부 봐주기); the school run is two journeys, Home → School with the children and School → Home alone (return type After the school run), then work at home; no Christmas cross activity (Christmas at home is Normal, just off work). Now 26,306 records to 12 Dec 2026, 14.6 a day, 30.0 MB. Hyoje stays on the classic project with the handover (13 Dec)."],
@@ -2926,7 +2928,7 @@ C(
 );
 C(h3("15.12.3 Trend"));
 C(
-  bullet("The shared grain × count window (Day / Week / Month; 26 weeks by default), anchored at min(period end, today); the newest bucket stops at now. Each bucket is a Summary over its own dates — same rules and switches"),
+  bullet("The shared grain × count window (Day / Week / Month; 26 weeks by default), anchored at min(period end, today); the newest bucket stops at now. Each bucket is a Summary over its own dates — same rules and switches. Per day is per calendar day: a day still running counts as one whole day, so the newest Day point shows what was recorded so far (v4.77; it had been stretched to 24 h)"),
   bullet("A stacked AREA in hours per day (a full stack is 24 h, less with the switches off) — stacked bars first, changed the same day to match the other Trend views and read better over many buckets: the top 7 categories (or activities) of the window, Others, Unrecorded on top; the line is recorded hours per day (“Recorded”); the tooltip lists every band and the recorded %"),
   bullet("Others in detail (Hyoje chose of four): a tap on a point opens that bucket’s own Summary in a pop-up (no extra loading — the Trend data holds each bucket’s breakdown); ‹ › step between buckets; the content scrolls inside the pop-up. A per-day vs absolute switch was considered and dropped (the shape is the same)"),
 );
@@ -3508,7 +3510,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.76 — 13 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.78 — 14 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3545,6 +3547,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.76.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.76.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.78.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.78.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

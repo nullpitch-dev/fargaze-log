@@ -87,6 +87,9 @@ export function editView(doc: any, archiveUntil: Awaited<ReturnType<typeof getAr
     tab: yearTabFor(doc, archiveUntil),
     findRow: findRowText(doc),
     noSheet: appMade(doc),
+    // (14 Dec) The form shows the activity's required groups whenever saving will insist on
+    // them (an open record, one being ended, or one flagged as needing details — check below).
+    needsDetails: !!doc.needsDetails,
   };
 }
 

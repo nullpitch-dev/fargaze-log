@@ -46,7 +46,7 @@ import { DEFAULT_NAMES, type Names } from '@/lib/names/names';
 import { forgetDetails } from '@/app/_components/detailsCache';
 // ── Types ────────────────────────────────────────────────────────────────────
 
-interface Loaded { id: string; form: RecordForm; updatedAt: string; category: string | null; tab: string | null; findRow: string; noSheet?: boolean }
+interface Loaded { id: string; form: RecordForm; updatedAt: string; category: string | null; tab: string | null; findRow: string; noSheet?: boolean; needsDetails?: boolean }
 interface Check { problems: string[]; warnings: string[]; tab: string; findRow: string; moveTo: string | null; lines: Line[]; changes: Plain[]; kind?: 'record' | 'plan' }
 export type EditorMode = 'edit' | 'new' | 'plan';
 interface EntryOptions { groups: EntryGroup[]; activities: { name: string; category: string; groups?: { required?: string[]; shown?: string[] } }[]; labels: string[]; zones: ZoneRow[]; /** 3 Dec; absent in rules kept on the phone before then */ names?: Names }
@@ -961,7 +961,13 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const patch = <K extends keyof RecordForm>(k: K, p: Partial<RecordForm[K]>) => setForm(prev => (prev ? { ...prev, [k]: { ...(prev[k] as object), ...p } } : prev));
   // A 이동 record always has its journey: shown, and no Remove (Hyoje, 7 Nov).
   const journeyNeeded = lookups.actCat.get(f.activity.name.trim()) === names.transportCategory;
-  const rules = entryMode && entryOpts ? rulesFor(f.activity.name.trim(), entryOpts.activities) : null;
+  // The activity's field rules (shown / required). A new entry or a plan always; an existing
+  // record (14 Dec, Hyoje: a started 체중 lost its Body card) when saving will insist on the
+  // required groups — still open (as loaded or as now), or flagged as needing details — the
+  // same test as the server's (records/edit.ts). A finished record opens as it is.
+  const isOpenForm = (x: RecordForm | undefined) => !!(x?.start.hour?.trim() && !x?.end.hour?.trim());
+  const rulesApply = entryMode || isOpenForm(rec.form) || isOpenForm(f) || !!rec.needsDetails;
+  const rules = rulesApply && entryOpts ? rulesFor(f.activity.name.trim(), entryOpts.activities) : null;
   const ruleSections = new Set((rules?.shown ?? []).map(k => GROUP_SECTION[k]).filter(Boolean));
   const requiredSections = new Set((rules?.required ?? []).map(k => GROUP_SECTION[k]).filter(Boolean));
   const req = (k: string) => (requiredSections.has(k as any) ? ' · required' : '');

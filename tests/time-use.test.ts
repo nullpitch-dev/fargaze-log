@@ -142,3 +142,15 @@ test('Sum: each record told its whole time and its Split share (records pop-up, 
   assert.equal(sum.get(0), 120 * 60_000);
   assert.equal(split.get(0), 60 * 60_000);
 });
+
+test('per day is per CALENDAR day: a day still running counts as one (14 Dec)', () => {
+  // 08:38 on the current day: last night's sleep to 05:34, then breakfast.
+  const r = computeTimeUse([rec('수면', day(-2), day(5, 34)), rec('아침', day(7), day(7, 30))], day(0), day(8, 38));
+  assert.equal(r.days, 1);
+  // So today's per-day figures are what was recorded so far, not stretched to 24 h.
+  assert.equal(Math.round(r.recordedSeconds / r.days / 60), 5 * 60 + 34 + 30);
+  // Whole days stay whole; a period ending mid-day counts that day.
+  assert.equal(computeTimeUse([], day(0), day(24)).days, 1);
+  assert.equal(computeTimeUse([], day(0), day(24 * 3)).days, 3);
+  assert.equal(computeTimeUse([], day(0), day(24 * 2 + 1)).days, 3);
+});

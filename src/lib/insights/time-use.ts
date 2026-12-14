@@ -287,8 +287,11 @@ export function computeTimeUse(
     sleepSeconds: slept / 1000,
     workSeconds: worked / 1000,
     // Per day stays per CALENDAR day, so a day's figures add up to the day's
-    // hours without sleep.
-    days: periodSeconds / 86_400,
+    // hours without sleep. A day still running counts as one whole day (14 Dec fix):
+    // dividing by the part that had passed (0.36 of a day at 08:38) stretched this
+    // morning's 5h 34m of sleep to "15h 28m per day". Today's point is what was
+    // recorded so far. Periods start at midnight, so this is the number of days touched.
+    days: Math.ceil(periodSeconds / 86_400 - 1e-9),
     records: mode === 'sum' ? sumUsed.size : used.size,
     mode,
     sumSeconds: categories.reduce((t, c) => t + c.seconds, 0),
