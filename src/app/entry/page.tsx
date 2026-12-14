@@ -26,7 +26,12 @@ import { newEntryId } from '@/lib/entry/forms';
 import { packAfterNow, packFound } from '@/lib/offline/save-pack';
 
 interface Point { date: string; hour: string; timezone: string }
+interface HerePt { date: string; hour: string; own: string }
 interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
+  /** (14 Dec) The points as the viewer's clock shows them (home.ts herePoint); `own` = the
+   *  record's own time and zone when they differ ("18:00 KST"). Absent on items made on the
+   *  phone (the device's zone is the viewer's). */
+  here?: { start: HerePt | null; end: HerePt | null; plannedEnd: HerePt | null };
   /** changed on the phone, not sent yet (offline slice 3) */ local?: boolean;
   /** pressed with a signal, being sent now (22 Nov) */ sending?: boolean;
   /** (11 Dec) an edit made on the phone, not sent yet: shown as edited, still opens */ edited?: boolean;
@@ -87,20 +92,38 @@ function dayLabel(date: string, today: string): string {
   if (diff === -1) return 'Yesterday';
   return `${WD[t.getUTCDay()]} ${d} ${MO[m - 1]}${y !== ty ? ` ${y}` : ''}`;
 }
+/** (14 Dec) An item's points where the viewer is (as the Calendar shows them), else its own. */
+const hereOf = (it: Item) => ({
+  start: it.here?.start ?? { ...it.start, own: '' },
+  end: it.here?.end ?? { ...it.end, own: '' },
+  plannedEnd: it.here?.plannedEnd ?? (it.plannedEnd ? { date: it.plannedEnd.date, hour: it.plannedEnd.hour, own: '' } : null),
+});
+/** The day an item starts on where the viewer is. */
+const startDay = (it: Item) => hereOf(it).start.date;
 function when(it: Item, today: string, withDay = true, planned = true): string {
-  const s = it.start.hour ? it.start.hour : 'All day';
+  const h = hereOf(it);
+  const st = h.start;
+  const s = st.hour ? st.hour : 'All day';
   // A plan has only a planned end (10 Nov): Coming up shows it as its end.
-  const end = !it.end.date && !it.end.hour && planned && it.plannedEnd ? { ...it.plannedEnd, timezone: '' } : it.end;
-  const moment = end.hour === it.start.hour && (!end.date || end.date === it.start.date);
-  const e = end.hour && !moment ? `–${end.date && end.date !== it.start.date ? `${dayLabel(end.date, today)} ` : ''}${end.hour}` : '';
-  return `${withDay ? `${dayLabel(it.start.date, today)} · ` : ''}${s}${e}`;
+  const end = !h.end.date && !h.end.hour && planned && h.plannedEnd ? h.plannedEnd : h.end;
+  const moment = end.hour === st.hour && (!end.date || end.date === st.date);
+  const e = end.hour && !moment ? `–${end.date && end.date !== st.date ? `${dayLabel(end.date, today)} ` : ''}${end.hour}` : '';
+  // Its own time and zone when that zone's clock differs: "9:00 (18:00 KST)".
+  // "(1:30–2:00 KST)": the zone once when both ends share it.
+  const zoneOf = (x: string) => x.split(' ')[1] ?? '';
+  const ownEnd = end.hour && !moment && end.own ? end.own : '';
+  const ownStart = ownEnd && zoneOf(ownEnd) === zoneOf(st.own) ? st.own.split(' ')[0] : st.own;
+  const own = st.own ? ` (${ownStart}${ownEnd ? `–${ownEnd}` : ''})` : '';
+  return `${withDay ? `${dayLabel(st.date, today)} · ` : ''}${s}${e}${own}`;
 }
 /** " · until 12:00" for something still going with a planned end (the day when it isn't the start's). */
-const until = (it: Item, today: string) =>
-  // (v4.50) Nothing to say when the planned end is only the start's own day.
-  it.plannedEnd && (it.plannedEnd.hour || (it.plannedEnd.date && it.plannedEnd.date !== it.start.date))
-    ? ` · until ${it.plannedEnd.date && it.plannedEnd.date !== it.start.date ? `${dayLabel(it.plannedEnd.date, today)}${it.plannedEnd.hour ? ' ' : ''}` : ''}${it.plannedEnd.hour}`
+const until = (it: Item, today: string) => {
+  // (v4.50) Nothing to say when the planned end is only the start's own day. (14 Dec) Where the viewer is.
+  const h = hereOf(it), pe = h.plannedEnd, sd = h.start.date;
+  return pe && (pe.hour || (pe.date && pe.date !== sd))
+    ? ` · until ${pe.date && pe.date !== sd ? `${dayLabel(pe.date, today)}${pe.hour ? ' ' : ''}` : ''}${pe.hour}${pe.own ? ` (${pe.own})` : ''}`
     : '';
+};
 const name = (it: Item) => (it.title ? `${it.activity} · ${it.title}` : it.activity);
 
 async function call(url: string, method: string, body?: unknown): Promise<{ ok: boolean; b: any }> {
@@ -137,12 +160,19 @@ function withOutbox(h: Home, ob: OutboxItem[], sending: Set<string> = new Set())
     const finished = m.op === 'done'
       ? (plan.plannedEnd && (plan.plannedEnd.date || plan.plannedEnd.hour) ? { ...plan.plannedEnd, timezone: plan.plannedEnd.timezone ?? '' } : start)
       : m.op === 'nowDone' ? start : NO_POINT;
-    const rec: Item = { ...plan, id: m.recordId, start, end: finished, updatedAt: '', started: true, local: true, sending: sending.has(a.id) };
+    // (14 Dec) The plan's points where the viewer is still hold for "on time" and Done; a time
+    // taken now on the phone is already the viewer's clock.
+    const ph = plan.here;
+    const here = ph && (m.op === 'onTime' || m.op === 'done')
+      ? { start: ph.start, end: m.op === 'done' ? (ph.plannedEnd ?? ph.start) : null, plannedEnd: ph.plannedEnd }
+      : undefined;
+    const rec: Item = { ...plan, here, id: m.recordId, start, end: finished, updatedAt: '', started: true, local: true, sending: sending.has(a.id) };
     if (m.op === 'nowDone' || m.op === 'done') done = [rec, ...done]; else inProgress = [rec, ...inProgress];
   }
-  // Done by start time, newest first (13 Nov), the phone's rows included.
-  const k = (p: Point) => `${p.date} ${(p.hour || '0:00').padStart(5, '0')}`;
-  done.sort((a, b) => k(b.start).localeCompare(k(a.start)));
+  // Done by start time, newest first (13 Nov), the phone's rows included — by the viewer's
+  // clock (14 Dec), which puts every zone on one scale.
+  const k = (p: { date: string; hour: string }) => `${p.date} ${(p.hour || '0:00').padStart(5, '0')}`;
+  done.sort((a, b) => k(hereOf(b).start).localeCompare(k(hereOf(a).start)));
   return { ...h, comingUp, inProgress, done, ongoing };
 }
 
@@ -157,7 +187,8 @@ function withEdits(h: Home, ob: OutboxItem[]): Home {
     const x = edits.get(`${plan ? 'p' : 'r'}${it.id}`);
     if (!x) return it;
     const f = x.body.form;
-    return { ...it, activity: f.activity?.name ?? it.activity, title: f.activity?.title ?? it.title, start: pt(f.start), end: pt(f.end),
+    // The edit's own times (the viewer's view of them comes with the next Now from the server).
+    return { ...it, here: undefined, activity: f.activity?.name ?? it.activity, title: f.activity?.title ?? it.title, start: pt(f.start), end: pt(f.end),
       place: f.location?.activity ?? it.place, plannedEnd: f.plannedEnd ? pt(f.plannedEnd) : it.plannedEnd, seconds: null, edited: true };
   };
   const comingUp = h.comingUp.map(it => patch(it, true));
@@ -695,7 +726,7 @@ function EntryHome() {
   const unfinishedRow = (it: Item) => row(it,
     <Link href={editHref(it.id)} prefetch={false} className={`${small} select-none !border-amber-500 !text-amber-700 dark:!border-amber-400 dark:!text-amber-300`}>Fill in</Link>,
     editHref(it.id),
-    `ended ${when({ ...it, start: it.end }, today, true, false).replace(/^(Today|Yesterday|Tomorrow)/, m => m.toLowerCase())} · needs details`);
+    `ended ${when({ ...it, start: it.end, here: it.here ? { start: it.here.end, end: null, plannedEnd: null } : undefined }, today, true, false).replace(/^(Today|Yesterday|Tomorrow)/, m => m.toLowerCase())} · needs details`);
 
   return (
     <div className="flex flex-1 w-full min-w-0">
@@ -850,7 +881,7 @@ function EntryHome() {
           {view.done.length > 0
             ? <ul className={card}>{view.done.map(it => row(it,
                 it.seconds ? <span className="shrink-0 pt-0.5 text-xs tabular-nums text-stone-500 dark:text-zinc-400">{formatDuration(it.seconds)}</span> : null,
-                () => openPane(it.id), when(it, today, it.start.date !== today)))}</ul>
+                () => openPane(it.id), when(it, today, startDay(it) !== today)))}</ul>
             : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing finished yet today.</p>}
         </Fold>
 

@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.78  |  14 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.79  |  14 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.79","14 Dec 2026","NOW SHOWN AS THE CALENDAR DOES (Hyoje, 14 Dec, from 카드값 인출 at 18:00 KST = 09:00 GMT shown as “18:00” and sorted above 10:23). Times are the viewer’s clock, with the record’s own time and zone beside them when that zone’s clock differs: “9:00 (18:00 KST)”, “16:30–17:00 (1:30–2:00 KST)”. Every list is ordered by the real moment. Done today, In progress and Ongoing take their day where the viewer is (this replaces v4.45’s “still use the record’s own dates”): Done at 02:00 KST on the 15th is in Done on the 14th in London (Hyoje). All-day records keep their own date; the record pane and the form keep the record’s own time and zone; stamps (made on the device) are unchanged. 143 tests; Now rendered with KST and GMT items."],
     ["4.78","14 Dec 2026","FORM FIX (Hyoje, 14 Dec: a repeating 체중 plan showed BODY · REQUIRED, but once started, its Edit page had no Body card, and an added one said only BODY). The edit form used the activity’s field rules only for new entries and plans. Now an existing record gets them too whenever saving will insist on the required groups — still open (as loaded or as edited) or flagged as needing details, the server’s own test (records/edit.ts): the shown and required sections open by themselves and say “· required”. A finished record opens as it is. GET /api/records/<id> now also returns needsDetails. Checked on a rendered form (open 체중 → Body · required; finished → no Body)."],
     ["4.77","14 Dec 2026","TIME USE FIX (Hyoje, 14 Dec: 수면 15h 28m on today’s Trend point, while its records gave 5h 34m). “Per day” divided by the part of the period that had passed — today at 08:38 = 0.36 of a day — so this morning’s sleep was stretched to a 24-hour day. The agreed rule (§15.12) is per CALENDAR day: a day still running now counts as one whole day, so today’s point shows what was recorded so far; a period’s per-day figures divide by the days it touches. 139 tests."],
     ["4.76","13 Dec 2026","Demo live at demo.fargaze.co (Hyoje, 13 Dec). Fix found on its first Now: a repeat plan (the Sunday video call) and the generated record for the same event would both show, the plan then overdue. Now the top-up runs the app’s repeat fill first, writes today, and settlePlans marks each of today’s rule plans that a generated record covers as done (linked to it, doneBy confirmed); all demo rules are ‘ask’ (an ‘auto’ rule would make the app write a second record). 138 tests."],
@@ -3060,7 +3061,7 @@ C(h3("15.16.7 Repeats and Coming up across time zones (4 Dec, v4.45)"));
 C(
   bullet("A REPEAT LIVES IN ITS OWN ZONE: the rule keeps the IANA zone of the start’s zone row (ruleBody: KST → Asia/Seoul; a row with no IANA name falls back to the device’s zone). Its dates are days in that zone; “the Friday before / the Monday after” looks at that day’s weekday there; each plan gets that zone’s code for its date and time (occurrenceForm, zoneCodeFor). Example, Hyoje’s bill “매월 5일 (주말이면 다음 월요일) 06:00 KST”: Sat 5 Dec 2026 → Mon 7 Dec 06:00 KST (Sun 6 Dec 21:00 GMT); 5 Jan, 5 Feb, 5 Mar 2027 are weekdays and stay"),
   bullet("THE FIRST PLAN (fixed): a plan made to repeat (New form or a plan’s form; also “This and following”) becomes the rule’s first occurrence only when its date is one of the rule’s dates. Otherwise it is removed and the fill makes the first real one (before: the 5 Dec plan was kept and 7 Dec was made too). createRule / splitRule, occurrences(rule, from)[0] === from"),
-  bullet("COMING UP (fixed): “today’s plans” = plans whose moment falls on today where the viewer is (time.ts dayHere(point, iana) in home.ts), not on the plan’s own date — 06:00 KST on 5 Dec is in Coming up on 4 Dec in London from 00:00. All-day plans use their own date. Done today, In progress and Ongoing still use the record’s own dates"),
+  bullet("COMING UP (fixed): “today’s plans” = plans whose moment falls on today where the viewer is (time.ts dayHere(point, iana) in home.ts), not on the plan’s own date — 06:00 KST on 5 Dec is in Coming up on 4 Dec in London from 00:00. All-day plans use their own date. (v4.79) Done today, In progress and Ongoing take their day where the viewer is too; Now’s times are the viewer’s clock with the record’s own time and zone beside them when they differ (“9:00 (18:00 KST)”), and every list is ordered by the real moment — the Calendar’s way (Hyoje, 14 Dec)"),
 );
 C(h3("15.16.8 Tests"));
 C(
@@ -3510,7 +3511,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.78 — 14 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.79 — 14 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3547,6 +3548,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.78.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.78.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.79.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.79.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

@@ -18,16 +18,31 @@ import LogPlan from '../../models/LogPlan';
 import { refresh } from './repeats';
 import { listPresets } from './presets';
 import { listStamps } from './stamps';
-import { addDays, dayHere, instantOf, localNow } from './time';
+import { addDays, dayHere, instantOf, localNow, offsetAt } from './time';
 import { standingOf, type Standing } from './overlaps';
 
 import { loadNames } from '@/lib/names/names-db';
 const COMING_DAYS = 7;
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d ? new Date(d as any).toISOString() : '');
 
-/** The short form the lists show; the full entry opens on a tap. */
-function item(d: any, extra: Record<string, unknown> = {}) {
+/** (14 Dec, Hyoje: "Now should be shown the same way the Calendar does") A saved point as
+ *  the viewer's clock shows it: date and time where the viewer is, and `own` = its own time
+ *  and zone when that zone's clock differs ("18:00 KST" for 09:00 in London). A point with
+ *  no time (all day) keeps its own date. */
+export function herePoint(p: any, iana: string): { date: string; hour: string; own: string } | null {
+  if (!p?.year) return null;
+  const t = p.hour ? instantOf(p) : null;
+  if (t == null) return { date: dateOf(p), hour: '', own: '' };
+  const l = localNow(iana, t);
+  const differs = typeof p.timezoneOffset === 'number' && Math.abs(p.timezoneOffset - offsetAt(iana, t)) > 1e-9;
+  return { date: l.date, hour: l.hour, own: differs ? `${p.hour}${p.timezone ? ` ${p.timezone}` : ''}` : '' };
+}
+
+/** The short form the lists show; the full entry opens on a tap. Its own points stay as
+ *  saved (the buttons write with them); `here` is what the lists show (with iana). */
+function item(d: any, extra: Record<string, unknown> = {}, iana?: string) {
   return {
+    ...(iana ? { here: { start: herePoint(d.start, iana), end: herePoint(d.end, iana), plannedEnd: herePoint(d.plannedEnd, iana) }, at: instantOf(d.start) } : {}),
     id: String(d._id),
     activity: d.activity?.name ?? '',
     category: d.activity?.category ?? '',
@@ -46,6 +61,8 @@ const dateOf = (p: any) => (p?.year && p?.month && p?.day ? `${p.year}-${pad(p.m
 
 /** 'YYYY-MM-DD HH:mm' for ordering; an all-day point sorts at the start of its day. */
 const key = (p: { date: string; hour: string }) => `${p.date} ${(p.hour || '0:00').padStart(5, '0')}`;
+/** Newest first by the real moment (14 Dec: by own wall clock, 18:00 KST sat above 10:23 GMT). */
+const newestFirst = (a: any, b: any) => ((b.at ?? 0) - (a.at ?? 0)) || key(b.start).localeCompare(key(a.start));
 const isOpenRec = (r: any) => !r?.end?.year || (!!r?.start?.hour && !r?.end?.hour);
 
 export async function home(userId: string, iana = 'Europe/London', now = Date.now()) {
@@ -70,7 +87,12 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     // Open: no end at all, or a start time without an end time (as the form says).
     Log.find({ userId, 'start.year': { $ne: null }, $or: [{ 'end.year': null }, { 'start.hour': { $nin: [null, ''] }, 'end.hour': { $in: [null, ''] } }] })
       .sort({ 'start.datetime': -1 }).limit(200).lean(),
-    Log.find({ userId, 'end.year': y, 'end.month': m, 'end.day': d }).sort({ 'end.datetime': 1 }).lean(),
+    // Ended today WHERE THE VIEWER IS (14 Dec): a day either side of today in naive local
+    // times covers every zone; the filter below keeps those whose end falls on today here.
+    Log.find({ userId, $or: [
+      { 'end.datetime': { $gte: new Date(Date.parse(addDays(today, -1) + 'T00:00:00Z')), $lte: new Date(Date.parse(addDays(today, 1) + 'T23:59:59Z')) } },
+      { 'end.year': y, 'end.month': m, 'end.day': d },
+    ] }).sort({ 'end.datetime': 1 }).lean(),
     Log.find({ userId, 'start.datetime': { $ne: null } }).sort({ 'start.datetime': -1 }).limit(300)
       .select('activity start end plannedEnd location duration updatedAt').lean(),
     openPlans(userId),
@@ -84,8 +106,8 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
   // London, so it is in Coming up on the 4th there. An all-day plan keeps its own date.
   const comingUp = plans
     .filter(p => dateOf(p.start) && dayHere(p.start, iana) <= today)
-    .map(p => item(p, { repeat: !!p.plan?.repeatId, repeatId: p.plan?.repeatId ? String(p.plan.repeatId) : null, occurrence: p.plan?.occurrence ?? null, started: (instantOf(p.start) ?? 0) <= now }))
-    .sort((a, b) => key(b.start).localeCompare(key(a.start)));
+    .map(p => item(p, { repeat: !!p.plan?.repeatId, repeatId: p.plan?.repeatId ? String(p.plan.repeatId) : null, occurrence: p.plan?.occurrence ?? null, started: (instantOf(p.start) ?? 0) <= now }, iana))
+    .sort(newestFirst);
 
   // Planned ends of records started from a plan.
   const openIds = (open as any[]).map(r => r._id);
@@ -95,23 +117,26 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     : [];
   lap.push(`planned ends ${Date.now() - tP}`);
   const plannedEnd = new Map(fromPlans.map(p => [String(p.plan.recordId), p.end?.hour ? { date: dateOf(p.end), hour: p.end.hour, timezone: p.end.timezone ?? '' } : null]));
+  const plannedHere = new Map(fromPlans.map(p => [String(p.plan.recordId), p.end?.hour ? herePoint(p.end, iana) : null]));
 
   const inProgress: any[] = [], ongoing: any[] = [];
+  // The day where the viewer is (14 Dec; all-day records keep their own date).
   for (const r of open as any[]) {
-    const day = dateOf(r.start);
+    const day = dayHere(r.start, iana);
     // Its own planned end (10 Nov); one started from a plan before then: the plan's end.
     // (v4.50) An all-day record with no End is not "going" today or ahead: on its day it is
     // done (made before v4.50, from an all-day plan); a past one stays in Ongoing (periods).
     if (!String(r.start?.hour ?? '').trim() && day >= today) continue;
-    const it = item(r, r.plannedEnd?.year ? {} : { plannedEnd: plannedEnd.get(String(r._id)) ?? null });
+    const it: any = item(r, r.plannedEnd?.year ? {} : { plannedEnd: plannedEnd.get(String(r._id)) ?? null }, iana);
+    if (!r.plannedEnd?.year && it.here) it.here.plannedEnd = plannedHere.get(String(r._id)) ?? null;
     if (day === today || (day === yesterday && r.activity?.name === SLEEP)) inProgress.push(it);
     else if (day < today) ongoing.push(it);
     else inProgress.push(it);           // started later today (a time set ahead by hand)
   }
   for (const r of unfinished as any[]) {
     if ((open as any[]).some(o => String(o._id) === String(r._id))) continue;
-    const day = dateOf(r.start);
-    const it = item(r, { needsDetails: true });
+    const day = dayHere(r.start, iana);
+    const it = item(r, { needsDetails: true }, iana);
     if (day < today && !(day === yesterday && r.activity?.name === SLEEP)) ongoing.push(it); else inProgress.push(it);
   }
   // §15.17 (5 Dec): paused under an interruption, or sharing the time with others.
@@ -120,13 +145,13 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
   lap.push(`overlaps ${Date.now() - t2}`);
   for (const x of [...inProgress, ...ongoing]) if (standing[x.id]) x.standing = standing[x.id];
   // Newest first in every list (Hyoje, 9 Nov): the older, the lower.
-  inProgress.sort((a, b) => key(b.start).localeCompare(key(a.start)));
-  ongoing.sort((a, b) => key(b.start).localeCompare(key(a.start)));
+  inProgress.sort(newestFirst);
+  ongoing.sort(newestFirst);
 
   // Done: ended today, whenever they started; newest START first, like the other lists
   // (Hyoje, 13 Nov; it was by end time).
-  const done = (ended as any[]).filter(r => !isOpenRec(r) && !r.needsDetails).map(r => item(r))
-    .sort((a, b) => key(b.start).localeCompare(key(a.start)));
+  const done = (ended as any[]).filter(r => !isOpenRec(r) && !r.needsDetails && dayHere(r.end, iana) === today).map(r => item(r, {}, iana))
+    .sort(newestFirst);
 
   // Copy recent: open plans first (soonest first, 13 Nov), then the latest record of each
   // activity + title + place, newest first.
