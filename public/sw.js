@@ -224,3 +224,25 @@ self.addEventListener('message', event => {
     }
   })());
 });
+
+// Plan notifications (Design §15.23, 14 Dec 2026). The server sends { title, body, tag, url };
+// a tap opens Now (an open window of the app is brought forward instead of a new one).
+self.addEventListener('push', event => {
+  let m = {};
+  try { m = event.data ? event.data.json() : {}; } catch { m = { body: event.data ? event.data.text() : '' }; }
+  event.waitUntil(self.registration.showNotification(m.title || 'FarGaze Log', {
+    body: m.body || '', tag: m.tag || undefined, renotify: !!m.tag,
+    icon: '/icons/icon-192.png', data: { url: m.url || '/entry' },
+  }));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/entry', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const here = wins.find(w => new URL(w.url).pathname.startsWith('/entry')) || wins[0];
+    if (here) { try { await here.navigate(url); } catch { /* another origin state */ } return here.focus(); }
+    return self.clients.openWindow(url);
+  })());
+});

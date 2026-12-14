@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.79  |  14 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.80  |  14 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.80","14 Dec 2026","PLAN NOTIFICATIONS (new §15.23, Hyoje 14 Dec: approved and built). Per plan, a 🔔 chip beside Google Calendar with two ticks — At the start, 10 minutes before — Off by default (no Sleep notifications unless ticked); a repeat carries it to its plans. Near-future only: each ticked plan holds plan.alertAt, and a per-minute Vercel Cron reads only plans whose alertAt has come (a partial index; one read a minute, finding nothing most minutes). Each sent once (keyed by the start, so a moved plan notifies again); never late (a reminder after the start, or a start alert 15+ min late, is dropped). Per device: /admin/notifications, “Notify me on this device”, with Send a test. log only (VAPID keys); test.log and the demo answer at once. 150 tests; production build checked."],
     ["4.79","14 Dec 2026","NOW SHOWN AS THE CALENDAR DOES (Hyoje, 14 Dec, from 카드값 인출 at 18:00 KST = 09:00 GMT shown as “18:00” and sorted above 10:23). Times are the viewer’s clock, with the record’s own time and zone beside them when that zone’s clock differs: “9:00 (18:00 KST)”, “16:30–17:00 (1:30–2:00 KST)”. Every list is ordered by the real moment. Done today, In progress and Ongoing take their day where the viewer is (this replaces v4.45’s “still use the record’s own dates”): Done at 02:00 KST on the 15th is in Done on the 14th in London (Hyoje). All-day records keep their own date; the record pane and the form keep the record’s own time and zone; stamps (made on the device) are unchanged. 143 tests; Now rendered with KST and GMT items."],
     ["4.78","14 Dec 2026","FORM FIX (Hyoje, 14 Dec: a repeating 체중 plan showed BODY · REQUIRED, but once started, its Edit page had no Body card, and an added one said only BODY). The edit form used the activity’s field rules only for new entries and plans. Now an existing record gets them too whenever saving will insist on the required groups — still open (as loaded or as edited) or flagged as needing details, the server’s own test (records/edit.ts): the shown and required sections open by themselves and say “· required”. A finished record opens as it is. GET /api/records/<id> now also returns needsDetails. Checked on a rendered form (open 체중 → Body · required; finished → no Body)."],
     ["4.77","14 Dec 2026","TIME USE FIX (Hyoje, 14 Dec: 수면 15h 28m on today’s Trend point, while its records gave 5h 34m). “Per day” divided by the part of the period that had passed — today at 08:38 = 0.36 of a day — so this morning’s sleep was stretched to a 24-hour day. The agreed rule (§15.12) is per CALENDAR day: a day still running now counts as one whole day, so today’s point shows what was recorded so far; a period’s per-day figures divide by the days it touches. 139 tests."],
@@ -3279,6 +3280,27 @@ C(bullet("Hooks in shared code, all behind DEMO_SITE=1: /api/entry/home calls to
 C(bullet("Tests (tests/demo-write.test.ts, fake models): assertDemo refuses without DEMO_SITE, on fargaze-log and on fargaze-log-test; today cut at noon has nothing later and at most two open records; every day’s records sit in its _id range and give the day back; writes in batches ≤ ~200 with no per-day deletes on a fresh build; the small lists pass buildRecord (8 rules, 5 plans, 2 stamps). Not tested here (no database): nightly against real data, the top-up claim, the first build’s timing."));
 C(bullet("Hyoje’s steps: (1) push; (2) .env.demo with MONGODB_URI ending /fargaze-log-demo, then npm run demo:build (~9 min, a quiet hour); (3) a third Vercel project (same repo) with MONGODB_URI (demo database), DEMO_SITE=1, CRON_SECRET, AUTH_SECRET, GOOGLE_CLIENT_ID / SECRET, GOOGLE_OWNER_EMAIL, no Google Calendar settings; domain demo.fargaze.co (YesNIC CNAME) and its sign-in redirect added in Google Cloud; (4) sign in, open Now (the repeat fill makes the plans), check Insights."));
 
+C(h2("15.23 Plan notifications (v4.80; approved and built 14 Dec)"));
+C(p("Hyoje, 14 Dec: a push notification when a plan comes — at its start and a reminder 10 minutes earlier, both set per plan, no Sleep notifications, and the form kept as tidy as possible. Decisions: Off by default on every plan; the control on the Repeat / Google Calendar row; the server looks only at near-future alerts."));
+C(h3("15.23.1 The form"));
+C(bullet("A small chip beside the Google Calendar tick: “🔔 Off”, “🔔 Start”, “🔔 10 min” or “🔔 Start · 10 min”. A tap opens two ticks, At the start and 10 minutes before. No new row or section."));
+C(bullet("Shown only for a plan with a time of day (a start still to come); not on records, not on all-day plans. Off unless ticked, so Sleep and anything else left Off never notifies."));
+C(bullet("Stored on the plan (plan.notify: '' | 'start' | 'before' | 'both'), never on a record. In the form it is RecordForm.notify; a form without it (from before, or the outbox) keeps the plan’s own. A repeat carries it in its form to every plan it makes; to change it for a repeat, edit with This and following."));
+C(h3("15.23.2 What is sent"));
+C(bullet("Title: the plan’s name (title, else activity). Body: “In 10 min · 07:00” (the real minutes if the plan was made later than that) or “Now · 07:00”. A tap opens Now (an open app window is brought forward)."));
+C(bullet("Each once. plan.sent holds before@<start ms> / start@<start ms>; a plan moved to a new time has a new start, so it notifies again for that time."));
+C(bullet("Never late: a reminder once the start has passed is dropped, and a start alert more than 15 minutes late is skipped. Push services hold a message 15 minutes at most (TTL)."));
+C(h3("15.23.3 Load (the §15.21 questions)"));
+C(bullet("Near-future only: each ticked plan holds plan.alertAt, the moment its next notification is due; null once nothing is left, and set to null when the plan is done or deleted. A partial index holds only plans with a date there."));
+C(bullet("Vercel Cron every minute (Pro: once a minute) → GET /api/cron/notify: one indexed read “plan.alertAt ≤ now” (at most 50), which finds nothing most minutes — about 1,440 reads a day against Atlas’s 100 operations a second. Per alert: one conditional update (the claim: alertAt and sent move on; updatedAt, the plan’s version, untouched), one read of the devices, one push per device. Saving a plan sets alertAt in the write it already makes: no extra request."));
+C(bullet("Connections: the route opens the database as every route does; the 5-second idle close (§15.21) releases it. Two overlapping runs cannot both send: the claim is conditional on alertAt."));
+C(bullet("Where: only where VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY are set (log.fargaze.co). test.log and the demo answer at once without touching the database (vercel.json serves every project)."));
+C(h3("15.23.4 Devices"));
+C(bullet("/admin/notifications (linked under Settings on /admin): Notify me on this device — the browser asks for permission, the service worker’s push subscription is saved in push_subscription (userId, endpoint, keys, device); Off removes it. Send a test sends to this device only. A device the push service says is gone (404 / 410) is removed."));
+C(bullet("The service worker (public/sw.js) shows the notification on push and opens Now on a tap. Needs the service worker, so it works where offline support runs (log, test.log)."));
+C(h3("15.23.5 Built (14 Dec)"));
+C(bullet("src/lib/notify/alerts.ts (pure: values, alertAt, what is due, the words), src/lib/notify/send.ts (web-push; the check), src/models/PushSubscription.ts, LogPlan plan.notify / alertAt / sent + partial index, save.ts notifyFields (create, adjust, outbox merge, restore; done and delete clear alertAt), repeats.ts fillRule, /api/cron/notify, /api/push (GET key, POST, DELETE), /api/push/test, /admin/notifications, the chip in RecordEditor, vercel.json (* * * * *). Package web-push. tests/notify.test.ts (7 tests)."));
+C(bullet("Setup (Hyoje): VAPID keys made once with npx web-push generate-vapid-keys; VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY (Sensitive) on the log project only; redeploy; turn it on on each device."));
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3511,7 +3533,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.79 — 14 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.80 — 14 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3548,6 +3570,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.79.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.79.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.80.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.80.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

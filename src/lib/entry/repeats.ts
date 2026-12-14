@@ -15,7 +15,7 @@ import RepeatRule from '../../models/RepeatRule';
 import TimezoneMaster from '../../models/TimezoneMaster';
 import { loadFormContext } from '../records/edit';
 import { buildRecord, normaliseHour, type RecordForm } from '../records/form';
-import { adjustPlan, deletePlan, mergeForm, settleOne } from './save';
+import { adjustPlan, deletePlan, mergeForm, notifyFields, settleOne } from './save';
 import { isLunarDay, lunarOf } from './lunar';
 import { addDays, addMinutes, daysBetween, instantOf, localNow, weekdayOfDate, zoneCodeFor, type ZoneRow } from './time';
 
@@ -200,10 +200,12 @@ export async function fillRule(userId: string, rule: any, now = Date.now()): Pro
   const docs: any[] = [];
   let problem: string | null = null;
   for (const date of dates) {
-    const built = buildRecord(occurrenceForm(rule, date, zones), null, ctx);
+    const occ = occurrenceForm(rule, date, zones);
+    const built = buildRecord(occ, null, ctx);
     if (built.problems.length) { problem = built.problems[0]; continue; }
     const t = new Date(now);
-    docs.push({ ...built.doc, userId, origin: 'app', createdAt: t, updatedAt: t, plan: { state: 'open', repeatId: rule._id, occurrence: date } });
+    // The repeat's 🔔 (§15.23) is part of its form, so every plan it makes carries it.
+    docs.push({ ...built.doc, userId, origin: 'app', createdAt: t, updatedAt: t, plan: { state: 'open', repeatId: rule._id, occurrence: date, ...notifyFields((occ as any).notify, built.doc, null, now) } });
   }
   let made = 0;
   if (docs.length) {

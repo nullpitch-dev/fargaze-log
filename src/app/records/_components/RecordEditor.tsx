@@ -39,6 +39,7 @@ import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
 import { addMinutes, localNow, zoneCodeFor, zoneFits, type ZoneRow } from '@/lib/entry/time';
 import { RESETTABLE, resetSection, type ResettableSection } from '@/lib/entry/forms';
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
+import { cleanNotify, notifyLabel, notifyOf, wants, type NotifyKey } from '@/lib/notify/alerts';
 import { mergeEdit } from '@/lib/records/mergeEdit';
 import { dropOutbox, editKey, fetchWithin, readWithin, getOutbox, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
 
@@ -1415,7 +1416,11 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
                 </div>
               : <RepeatField value={repeat} onChange={setRepeat} date={f.start.date} disabled={saving} />)}
             {/* Google Calendar (§15.9, Hyoje 26 Nov): sent to the chosen calendar — Family for now. */}
-            <div className="pt-1"><CalendarTick value={f.calendar ?? ''} onChange={v => set('calendar', v)} disabled={saving} /></div>
+            <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <CalendarTick value={f.calendar ?? ''} onChange={v => set('calendar', v)} disabled={saving} />
+              {/* Notifications (§15.23, Hyoje 14 Dec): per plan, Off unless ticked; only a plan with a time. */}
+              {planning && !!f.start.hour && <NotifyChip value={cleanNotify(f.notify)} onChange={v => set('notify', v)} disabled={saving} />}
+            </div>
             </div>
             {/* Overlaps (5 Dec, §15.17): what ran at its start, and what started during it. */}
             {!planning && (
@@ -1751,6 +1756,39 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           <button onClick={() => save()} disabled={!canSave} className={primary}>{saving ? 'Saving…' : (entryMode && current?.kind === 'plan') || (!entryMode && planning) ? 'Save plan' : 'Save'}</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Notifications (§15.23): a small chip ("🔔 Off" … "🔔 Start · 10 min") opening two ticks. */
+function NotifyChip({ value, onChange, disabled }: { value: NotifyKey; onChange: (v: NotifyKey) => void; disabled?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+  const on = value !== '';
+  const tick = (k: 'start' | 'before', v: boolean) =>
+    onChange(notifyOf(k === 'start' ? v : wants(value, 'start'), k === 'before' ? v : wants(value, 'before')));
+  return (
+    <div ref={box} className="relative">
+      <button type="button" data-testid="notify-chip" disabled={disabled} onClick={() => setOpen(o => !o)} aria-expanded={open}
+        className={`rounded-full border px-2 py-0.5 text-xs ${on ? 'border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300' : 'border-stone-300 dark:border-zinc-600 text-stone-500 dark:text-zinc-400'} disabled:opacity-50`}>
+        🔔 {notifyLabel(value)}
+      </button>
+      {open && (
+        <div className="absolute right-0 z-20 mt-1 flex flex-col gap-1.5 rounded border border-stone-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 p-2 shadow-md text-sm text-stone-700 dark:text-zinc-200 whitespace-nowrap">
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" className="accent-blue-600" checked={wants(value, 'start')} onChange={e => tick('start', e.target.checked)} /> At the start
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" className="accent-blue-600" checked={wants(value, 'before')} onChange={e => tick('before', e.target.checked)} /> 10 minutes before
+          </label>
+        </div>
+      )}
     </div>
   );
 }

@@ -25,10 +25,18 @@ LogPlanSchema.add({
     doneBy: { type: String, default: null },
     doneAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
+    /** Notifications (§15.23, 14 Dec): '' (Off) | 'start' | 'before' | 'both'. */
+    notify: { type: String, default: '' },
+    /** When the next one is due; null = none. Only ticked plans have one (the check's index). */
+    alertAt: { type: Date, default: null },
+    /** What was sent, keyed by the start it was for ('before@<ms>', 'start@<ms>'). */
+    sent: { type: [String], default: undefined },
   },
 } as any);
 LogPlanSchema.set('collection', 'log_plan');
 LogPlanSchema.index({ userId: 1, 'plan.state': 1, 'start.datetime': 1 });
+// The per-minute notification check (§15.23): only plans with an alert due hold a date here.
+LogPlanSchema.index({ 'plan.alertAt': 1 }, { partialFilterExpression: { 'plan.alertAt': { $type: 'date' } } });
 // One plan per occurrence of a rule, whatever its state.
 LogPlanSchema.index(
   { userId: 1, 'plan.repeatId': 1, 'plan.occurrence': 1 },

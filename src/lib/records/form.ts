@@ -59,6 +59,9 @@ export interface RecordForm {
   /** (5 Dec, §15.17) how this record met what was running at its start: 'interrupt' |
    *  'share', '' = not chosen (inferred). Optional: a form without it keeps the record's. */
   overlap?: string;
+  /** Plan notifications (§15.23, 14 Dec): '' | 'start' | 'before' | 'both'. Kept on the plan
+   *  (plan.notify), never on a record; optional: a form without it keeps the plan's. */
+  notify?: string;
 }
 
 /** What buildRecord needs from the master lists. */

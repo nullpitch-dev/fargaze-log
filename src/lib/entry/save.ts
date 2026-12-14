@@ -17,6 +17,7 @@
 // plus the activity's required field groups (groups.ts).
 
 import { mergeEdit, nothingChanged } from '@/lib/records/mergeEdit';
+import { cleanNotify, nextAlertAt, type NotifyKey } from '../notify/alerts';
 import { defaultOverlap } from './overlaps';
 import mongoose from 'mongoose';
 import Log from '../../models/Log';
@@ -106,6 +107,21 @@ export async function checkEntry(userId: string, form: RecordForm, opts: { base?
   return { doc, kind, problems: done.problems, warnings: done.warnings };
 }
 
+// ── Notifications (§15.23) ───────────────────────────────────────────────────
+
+/** A plan's notification fields from the form's value (undefined: a form from before the
+ *  chip, or the outbox's — the plan keeps its own). Only a start with a time of day has
+ *  alerts; the sent keys of an older start are dropped, so a moved plan notifies again. */
+export function notifyFields(formNotify: unknown, doc: any, prev: any | null, now = Date.now()) {
+  const notify: NotifyKey = formNotify === undefined ? cleanNotify(prev?.notify) : cleanNotify(formNotify);
+  const startMs = doc?.start?.datetime ? instantOf(doc.start) : null;
+  const sent = ((prev?.sent ?? []) as string[]).filter(k => startMs != null && k.endsWith(`@${startMs}`));
+  return { notify, sent, alertAt: nextAlertAt(notify, startMs, sent, now) };
+}
+
+/** A plan's form as the editor opens it: the record's fields + the plan's 🔔. */
+const planForm = (p: any) => ({ ...fromRecord(p), notify: cleanNotify(p?.plan?.notify) });
+
 // ── New ──────────────────────────────────────────────────────────────────────
 
 /** The form's check as you type. `planId`: the plan being edited — it is not its own twin
@@ -137,7 +153,7 @@ export async function createEntry(userId: string, id: string | null | undefined,
   const now = new Date();
   const doc = { ...c.doc, _id, origin: 'app', createdAt: now, updatedAt: now };
   try {
-    if (c.kind === 'plan') await LogPlan.create([{ ...doc, plan: { state: 'open' } }]);
+    if (c.kind === 'plan') await LogPlan.create([{ ...doc, plan: { state: 'open', ...notifyFields((form as any).notify, c.doc, null) } }]);
     else await Log.create([doc]);
   } catch (e: any) {
     if (e?.code === 11000) return { ok: true as const, id: String(_id), kind: (await there()) ?? c.kind, already: true };
@@ -162,7 +178,7 @@ export async function getPlan(userId: string, id: string) {
 /** GET /api/entry/plans/<id>'s answer for a plan already read (also the offline pack, §15.21). */
 export function planView(p: any) {
   return {
-    ok: true as const, id: String(p._id), form: fromRecord(p), updatedAt: iso(p.updatedAt),
+    ok: true as const, id: String(p._id), form: planForm(p), updatedAt: iso(p.updatedAt),
     state: p.plan?.state ?? 'open', repeatId: p.plan?.repeatId ? String(p.plan.repeatId) : null,
     recordId: p.plan?.recordId ? String(p.plan.recordId) : null,
   };
@@ -182,7 +198,7 @@ async function happen(userId: string, plan: any, doc: any, doneBy: 'confirmed' |
   const run = async (s: mongoose.ClientSession) => {
     const res = await LogPlan.updateOne(
       { _id: plan._id, userId, 'plan.state': 'open', updatedAt: plan.updatedAt },
-      { $set: { 'plan.state': 'done', 'plan.recordId': recordId, 'plan.doneBy': doneBy, 'plan.doneAt': now } },
+      { $set: { 'plan.state': 'done', 'plan.recordId': recordId, 'plan.doneBy': doneBy, 'plan.doneAt': now, 'plan.alertAt': null } },
       { session: s },
     );
     if (!res.matchedCount) throw Object.assign(new Error('changed'), { conflict: true });
@@ -278,7 +294,7 @@ export async function adjustPlan(userId: string, id: string, form: RecordForm, u
     const { _id: _i, createdAt: _c, ...fields } = c.doc;
     const res = await LogPlan.replaceOne(
       { _id: p._id, userId, updatedAt: p.updatedAt },
-      { ...fields, _id: p._id, createdAt: p.createdAt, updatedAt: now, plan: { ...p.plan, edited: true } },
+      { ...fields, _id: p._id, createdAt: p.createdAt, updatedAt: now, plan: { ...p.plan, edited: true, ...notifyFields((form as any).notify, c.doc, p.plan, now.getTime()) } },
       { timestamps: false } as any,
     );
     if (!res.matchedCount) return fail(409, CHANGED);
@@ -305,7 +321,7 @@ export async function adjustQueuedPlan(userId: string, id: string, base: RecordF
   }
   if (p.plan?.state !== 'open') return fail(409, 'This plan was deleted.');
   if (nothingChanged(base as any, edited as any)) return { ok: true as const, kind: 'plan' as const, id: String(p._id), updatedAt: iso(p.updatedAt) };
-  return adjustPlan(userId, id, mergeEdit(fromRecord(p) as any, base as any, edited as any) as RecordForm, iso(p.updatedAt));
+  return adjustPlan(userId, id, mergeEdit(planForm(p) as any, base as any, edited as any) as RecordForm, iso(p.updatedAt));
 }
 
 export async function deletePlan(userId: string, id: string, updatedAt: string) {
@@ -314,7 +330,7 @@ export async function deletePlan(userId: string, id: string, updatedAt: string) 
   if (p.plan?.state !== 'open') return fail(409, p.plan?.state === 'done' ? 'This plan is already a record: delete the record instead.' : 'This plan was deleted already.');
   if (iso(p.updatedAt) !== updatedAt) return fail(409, CHANGED);
   const now = new Date();
-  const res = await LogPlan.updateOne({ _id: p._id, userId, updatedAt: p.updatedAt }, { $set: { 'plan.state': 'deleted', 'plan.deletedAt': now, updatedAt: now } }, { timestamps: false } as any);
+  const res = await LogPlan.updateOne({ _id: p._id, userId, updatedAt: p.updatedAt }, { $set: { 'plan.state': 'deleted', 'plan.deletedAt': now, 'plan.alertAt': null, updatedAt: now } }, { timestamps: false } as any);
   if (!res.matchedCount) return fail(409, CHANGED);
   return { ok: true as const, updatedAt: now.toISOString() };
 }
@@ -325,7 +341,8 @@ export async function restorePlan(userId: string, id: string) {
   if (!p) return fail(404, 'This plan no longer exists.');
   if (p.plan?.state !== 'deleted') return fail(409, 'This plan is not deleted.');
   const now = new Date();
-  await LogPlan.updateOne({ _id: p._id, userId }, { $set: { 'plan.state': 'open', 'plan.deletedAt': null, updatedAt: now } }, { timestamps: false } as any);
+  const alertAt = notifyFields(undefined, p, p.plan, now.getTime()).alertAt;
+  await LogPlan.updateOne({ _id: p._id, userId }, { $set: { 'plan.state': 'open', 'plan.deletedAt': null, 'plan.alertAt': alertAt, updatedAt: now } }, { timestamps: false } as any);
   return { ok: true as const, updatedAt: now.toISOString() };
 }
 

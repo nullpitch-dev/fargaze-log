@@ -3,6 +3,7 @@
   "regions": ["dub1"],
   "crons": [
     { "path": "/api/cron/gcal", "schedule": "17 3 * * *" },
-    { "path": "/api/cron/demo", "schedule": "41 4 * * *" }
+    { "path": "/api/cron/demo", "schedule": "41 4 * * *" },
+    { "path": "/api/cron/notify", "schedule": "* * * * *" }
   ]
 }

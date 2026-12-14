@@ -128,6 +128,11 @@ export default function AdminHome() {
             <Link href="/admin/names" className="text-stone-800 dark:text-zinc-100 hover:underline">Names</Link>
             <span className="text-stone-500 dark:text-zinc-400"> — which activity is sleep, which place is home, the fixed values …</span>
           </div>
+          {/* Plan notifications (14 Dec, §15.23): on or off for each device. */}
+          <div className="mt-2 border border-stone-200 dark:border-zinc-700 rounded-lg shadow-sm bg-white dark:bg-zinc-900 px-4 py-2 text-sm">
+            <Link href="/admin/notifications" className="text-stone-800 dark:text-zinc-100 hover:underline">Notifications</Link>
+            <span className="text-stone-500 dark:text-zinc-400"> — notify me on this device</span>
+          </div>
         </section>
       )}
     </div>
