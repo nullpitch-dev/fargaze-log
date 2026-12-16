@@ -26,3 +26,9 @@ export function useKeptSearchParams(): ReadonlyURLSearchParams {
   if (shown && held !== live) setHeld(live);
   return shown ? live : held;
 }
+
+/** The kept form's slot (§15.26): set by the shell around a form page; null elsewhere. */
+export const KeptDraftContext = createContext<string | null>(null);
+
+/** The url of the slot this form is kept in (null: not kept — a form shown some other way). */
+export const useKeptDraftUrl = () => useContext(KeptDraftContext);

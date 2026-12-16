@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.85  |  16 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.86  |  16 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.86","16 Dec 2026","A KEPT DRAFT (new §15.26, Hyoje 16 Dec). A form with unsaved changes left through the menu bar waits hidden instead of asking “Leave without saving?”; an amber strip under the bar (“✎ Unsaved: 식사 · Back to it · ×”) brings it back as left. One draft at a time: another form asks “Discard the unsaved …?” (No → back to the draft). Only while the app is open (Hyoje: just to check Calendar or Search). 159 tests; clicked through at 1000 and 344 px."],
     ["4.85","16 Dec 2026","Kept pages fix (Hyoje, 16 Dec): the Calendar’s day pop-up stayed on top of the edit form opened from its detail pane. Pop-ups drawn on the page body (createPortal: the day pop-up, the detail pane, Insights’ modals and the Spending and Insights drop-downs, the chart tooltip, the form’s pickers) escaped the hidden page’s box; keptPortal now draws them only while their page is on screen, and they come back with it."],
     ["4.84","16 Dec 2026","Small follow-ups (Hyoje, 16 Dec). Now’s Copy recent list closes and its search clears when Now is left — with kept pages (§15.24) it was still open, with the old search, after a copy (not intended: a side effect of keeping the page). §15.25 notes: planned trips do not count for the suggestion (Hyoje: a cancelled trip would mean undoing plans); a copy keeps the copied record’s time, so its suggestion is for that time until Now is tapped."],
     ["4.83","16 Dec 2026","CROSS ACTIVITY OF A NEW RECORD (new §15.25, Hyoje 16 Dec). To avoid saving 평시 while travelling: a running 여행(기간) / 출장(기간) gives 여행 / 출장; else the record before carries over; else 평시. Loose by Hyoje’s choice (업무 and 골프 have no exact rule). Filled until changed by hand, with a small “From 여행(기간)” / “As the record before” under the field; read with the overlap check the form already sends (no extra request). Now shows each item’s cross activity after its place. 158 tests; form and Now rendered at 344 and 1000 px."],
@@ -3349,6 +3350,18 @@ C(h3("15.25.4 Load (the §15.21 questions)"));
 C(bullet("No new request. Inside the overlap check: three small reads at once — the Cross activity list (reference_lists, indexed), periods by name among records that are long (duration index) or not ended (end index), and the 12 records before the start (start index). Home: one more field per item."));
 C(h3("15.25.5 Tests"));
 C(bullet("tests/cross.test.ts (4): only periods named after a cross activity count; all-day / timed / not-ended periods; the record before carries over and periods are skipped; nothing before → 평시, and a record is never its own suggestion. Rendered the new form (the suggestion selected, “From 여행(기간)”) and Now at 344 and 1000 px with mocked data."));
+C(h2("15.26 A kept draft — check something while a form waits (v4.86; built 16 Dec)"));
+C(p("Hyoje, 16 Dec: while filling in a form he goes to Calendar or Search to check something, and the menu asked “Leave without saving?” — he expected the form to stay, like the kept pages (§15.24). The purpose is only that: keeping the draft alive while he looks something up, not keeping it any longer (no draft saved on the phone; a reload or closing the app loses it, with the browser’s warning as before)."));
+C(h3("15.26.1 What it does"));
+C(bullet("A form (new, edit, a record, a plan) with unsaved changes, left through the menu bar: no question; it waits hidden, as left (fields, open sections, scroll). An amber strip under the menu bar: “✎ Unsaved: <activity, else title> · Back to it · ×”. Back to it returns to the form; × asks “Discard the unsaved …?”."));
+C(bullet("Any other way out (← Back, Cancel, another link) asks “Leave without saving?” as before. Saved, cancelled or with nothing unsaved, the form is let go as before."));
+C(bullet("One draft at a time: opening another form while one waits asks “Discard the unsaved …?” — Yes opens the new form, No goes back to the draft. The same form’s address (e.g. + New again while a new record waits) simply returns to it."));
+C(bullet("While hidden the form makes no requests and its clock for the Now button’s colour pauses."));
+C(h3("15.26.2 How (for the code)"));
+C(bullet("KeptPages.tsx FormSlot: the form routes (/entry/new, /entry/edit, /records/<id>, /entry/plan/<id>) are drawn by the shell in one slot (the same components) instead of Next’s children, keyed by the address; kept when left only while its draft is dirty. A different form’s address while the draft waits → the confirm (in an effect); No → router.replace back to the draft. Its scroll is noted as '#form' and put back only when returning to the waiting draft."));
+C(bullet("store.ts: isFormPath, formHref, draft { url, label, dirty } with draftIs / dropDraft. hooks.ts: KeptDraftContext (the slot’s address). RecordEditor reports changed + label, skips the question for menu-bar links when kept, lets the draft go on save, cancel or a confirmed leave. NavBar: the strip (inside the fixed top box, so --top-bar includes it). /entry/new and /entry/edit read the address with useKeptSearchParams."));
+C(h3("15.26.3 Load and tests"));
+C(bullet("No requests while it waits; none added. tests/kept.test.ts (+1: form pages, one draft, let go). Clicked through the production build at 1000 and 344 px: type → Calendar (no question, strip) → Search → Back to it (text kept) → another form: No → back to the draft, Yes → the other form; × discards."));
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3581,7 +3594,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.85 — 16 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.86 — 16 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3618,6 +3631,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.85.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.85.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.86.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.86.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

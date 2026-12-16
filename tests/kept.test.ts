@@ -50,3 +50,17 @@ test('a menu item goes back where its page was left; the current page → its pl
   assert.equal(menuHref('/calendar', '/calendar', s.get()), '/calendar');
   assert.equal(menuHref('/search', '/insights', s.get()), '/search');
 });
+
+test('a draft (§15.26): the form pages; one draft, let go on save / discard', async () => {
+  const { isFormPath, formHref } = await import('@/lib/kept/store');
+  assert.ok(isFormPath('/entry/new') && isFormPath('/entry/edit') && isFormPath('/records/abc') && isFormPath('/entry/plan/abc'));
+  assert.ok(!isFormPath('/records/changes') && !isFormPath('/records/replace') && !isFormPath('/entry') && !isFormPath('/calendar'));
+  assert.ok(formHref('/entry/edit?plan=1') && !formHref('/search?q=x') && !formHref(null));
+  const s = createKeptStore();
+  s.draftIs('/entry/new', true, '식사');
+  assert.deepEqual(s.get().draft, { url: '/entry/new', dirty: true, label: '식사' });
+  s.dropDraft('/records/other');                 // not this draft: kept
+  assert.ok(s.get().draft);
+  s.dropDraft('/entry/new');
+  assert.equal(s.get().draft, null);
+});

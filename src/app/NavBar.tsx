@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { keptStore, menuHref, type KeptPath } from '@/lib/kept/store';
+import { isFormPath, keptStore, menuHref, type KeptPath } from '@/lib/kept/store';
 
 interface Pin { slug: string; title: string }
 
@@ -75,7 +75,14 @@ export default function NavBar() {
         : 'text-stone-700 dark:text-zinc-200 hover:bg-stone-50 dark:hover:bg-zinc-800'
     }`;
 
+  // A form waiting with unsaved changes (§15.26): a strip under the bar to go back to it.
+  const draft = kept.draft?.dirty && !isFormPath(pathname) ? kept.draft : null;
+  const discard = () => {
+    if (draft && window.confirm(`Discard the unsaved ${draft.label}?`)) keptStore.dropDraft(draft.url);
+  };
+
   return (
+    <>
     <nav ref={barRef} className="border-b border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-6 py-3 flex items-center gap-8 max-[520px]:px-3 max-[520px]:gap-2.5 whitespace-nowrap shadow-sm dark:shadow-none">
       {/* Hidden on narrow screens (Fold 6 outer screen, ~344 px), so the bar fits and the page is not zoomed out */}
       <span className="text-sm font-semibold tracking-widest text-stone-400 dark:text-zinc-500 uppercase max-[520px]:hidden">
@@ -129,5 +136,13 @@ export default function NavBar() {
         )}
       </div>
     </nav>
+    {draft && (
+      <div className="border-b border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/60 px-6 max-[520px]:px-3 py-1.5 flex items-center gap-3 text-sm">
+        <span className="text-amber-900 dark:text-amber-200 truncate">✎ Unsaved: <span className="font-medium">{draft.label}</span></span>
+        <Link href={draft.url} scroll={false} data-kept-draft="1" className="ml-auto shrink-0 rounded border border-amber-300 dark:border-amber-800 px-2 py-0.5 text-amber-900 dark:text-amber-100 hover:bg-amber-100 dark:hover:bg-amber-900">Back to it</Link>
+        <button type="button" onClick={discard} aria-label="Discard the unsaved form" title="Discard" className="shrink-0 text-amber-700 dark:text-amber-300 hover:text-amber-900 dark:hover:text-amber-100 px-1">×</button>
+      </div>
+    )}
+    </>
   );
 }

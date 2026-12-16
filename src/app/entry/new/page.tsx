@@ -14,7 +14,7 @@
 // empty unless the preset or the copied record has one (Hyoje, 9 Nov).
 
 import { Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useKeptSearchParams } from '@/lib/kept/hooks';
 import { RecordEditor } from '@/app/records/_components/RecordEditor';
 import { blankForm, copyForm, newEntryId, presetForm } from '@/lib/entry/forms';
 import { localNow, zoneCodeFor } from '@/lib/entry/time';
@@ -23,7 +23,7 @@ import { getOutbox, type OutboxItem } from '@/lib/offline/outbox';
 
 import { DEFAULT_NAMES } from '@/lib/names/names';
 function NewEntry() {
-  const params = useSearchParams();
+  const params = useKeptSearchParams();
   const outboxId = params.get('outbox');
   const queued: OutboxItem | null = useMemo(() => (outboxId ? getOutbox(outboxId) : null), [outboxId]);
   const id = useMemo(() => queued?.id ?? newEntryId(), [queued]);

@@ -7,11 +7,11 @@
 // change in the outbox and the server merges it when it is sent.
 
 import { Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useKeptSearchParams } from '@/lib/kept/hooks';
 import { RecordEditor } from '@/app/records/_components/RecordEditor';
 
 function Edit() {
-  const params = useSearchParams();
+  const params = useKeptSearchParams();
   const plan = params.get('plan');
   const id = plan ?? params.get('id') ?? '';
   if (!id) return <p className="p-4 text-sm text-stone-500 dark:text-zinc-400">Nothing to edit.</p>;

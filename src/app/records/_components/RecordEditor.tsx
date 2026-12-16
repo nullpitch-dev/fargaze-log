@@ -39,6 +39,8 @@ import { rulesFor, type EntryGroup } from '@/lib/entry/groups';
 import { addMinutes, localNow, zoneCodeFor, zoneFits, type ZoneRow } from '@/lib/entry/time';
 import { RESETTABLE, resetSection, type ResettableSection } from '@/lib/entry/forms';
 import { CALENDARS, DEFAULT_CALENDAR, calendarLabel } from '@/lib/gcal/calendars';
+import { useKeptDraftUrl, useShown } from '@/lib/kept/hooks';
+import { keptStore } from '@/lib/kept/store';
 import { cleanNotify, notifyLabel, notifyOf, wants, type NotifyKey } from '@/lib/notify/alerts';
 import { mergeEdit } from '@/lib/records/mergeEdit';
 import { dropOutbox, editKey, fetchWithin, readWithin, getOutbox, isNoSignal, outboxOn, putOutbox, seemsOffline } from '@/lib/offline/outbox';
@@ -272,11 +274,13 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   // (was 20 s), so it turns red within seconds of the start minute passing.
   const colourNow = (mode === 'new' && !!copied) || mode === 'plan';
   const [clock, setClock] = useState(() => Date.now());
+  const onScreen = useShown();   // a kept draft (§15.26) hidden behind a menu page doesn't tick
   useEffect(() => {
-    if (!colourNow) return;
+    if (!colourNow || !onScreen) return;
+    setClock(Date.now());
     const t = setInterval(() => setClock(Date.now()), 5_000);
     return () => clearInterval(t);
-  }, [colourNow]);
+  }, [colourNow, onScreen]);
   const [laterOpen, setLaterOpen] = useState(false);
   // Planned end (Hyoje, 10 Nov): shown read-only ("Planned until 12:00 ✎ ×") until ✎.
   const [plannedOpen, setPlannedOpen] = useState(false);
@@ -510,7 +514,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   /** After a save: Home replaces the form in history, so Back doesn't reopen it (12 Nov). */
   // A pop-up still open (the This / All events question): close it through Back first, so the
   // page's own entry is the one replaced — else the form stays behind it (25 Nov).
-  const leaveTo = (href: string) => { leaving.current = true; closeModalThen(() => router.replace(href)); };
+  const leaveTo = (href: string) => { leaving.current = true; letDraftGo(); closeModalThen(() => router.replace(href)); };
   // Back skips a record already saved or deleted here (Hyoje, 24 Nov: edit, save, go to
   // Today, Back → the edit form again). The page's history entry is marked when it is
   // done; coming back to a marked entry steps back once more.
@@ -525,18 +529,31 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
     const b = new URLSearchParams(window.location.search).get('back');
     return b && b.startsWith('/') && !b.startsWith('//') ? b : null;
   };
+  // A kept draft (§15.26, Hyoje 16 Dec): with unsaved changes, the menu bar takes you away and the
+  // form waits (a chip in the bar brings it back); any other link asks, as before. While it
+  // waits, opening another form asks to discard it.
+  const draftUrl = useKeptDraftUrl();
+  const draftLabel = form?.activity.name.trim() || form?.activity.title.trim() || (mode === 'new' ? 'New record' : 'Record');
+  const letDraftGo = () => { if (draftUrl) keptStore.dropDraft(draftUrl); };
+  useEffect(() => {
+    if (draftUrl) keptStore.draftIs(draftUrl, changed && !leaving.current, draftLabel);
+  }, [draftUrl, changed, draftLabel]);
   useEffect(() => {
     if (!changed) return;
     const onUnload = (e: BeforeUnloadEvent) => { if (leaving.current) return; e.preventDefault(); e.returnValue = ''; };
     const onClick = (e: MouseEvent) => {
       const a = (e.target as HTMLElement)?.closest?.('a[href]') as HTMLAnchorElement | null;
       if (!a || a.target === '_blank' || a.getAttribute('href')?.startsWith('#')) return;
+      if (a.dataset.keptDraft) return;                                   // the chip: back to this form
+      if (!onScreen) return;   // waiting behind a menu page: another form asks in the shell (FormSlot)
+      if (draftUrl && a.closest('nav')) return;                          // the menu bar: kept
       if (!window.confirm('Leave without saving? Your changes will be lost.')) { e.preventDefault(); e.stopPropagation(); }
+      else letDraftGo();
     };
     window.addEventListener('beforeunload', onUnload);
     document.addEventListener('click', onClick, true);
     return () => { window.removeEventListener('beforeunload', onUnload); document.removeEventListener('click', onClick, true); };
-  }, [changed]);
+  }, [changed, onScreen, draftUrl, draftLabel]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Copy recent: a foreign amount is priced at the Exchange rates list's rate (Hyoje, 8 Nov).
   useEffect(() => {
@@ -598,6 +615,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
 
   const goBack = useCallback(() => {
     if (changed && !window.confirm('Leave without saving? Your changes will be lost.')) return;
+    letDraftGo();
     // Opened from the Calendar: Cancel goes back there too (13 Nov).
     // Replaced, as saving does (25 Nov, Hyoje: New › Cancel › Back showed the New form — Cancel
     // added Today on top of the form instead of in its place).

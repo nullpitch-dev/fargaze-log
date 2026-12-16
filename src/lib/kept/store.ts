@@ -32,15 +32,34 @@ export function changesData(method: string | undefined, url: string): boolean {
 
 type Listener = () => void;
 
+/** An unsaved form kept while you look something up (§15.26): where it is, what it is. */
+export interface KeptDraft { url: string; label: string; dirty: boolean }
+
+/** The form pages (new, edit, a record, a plan). */
+export function isFormPath(path: string): boolean {
+  return path === '/entry/new' || path === '/entry/edit'
+    || /^\/entry\/plan\/[^/]+$/.test(path)
+    || (/^\/records\/[^/]+$/.test(path) && path !== '/records/changes' && path !== '/records/replace');
+}
+
+/** Whether an href leads to a form page. */
+export function formHref(href: string | null | undefined): boolean {
+  if (!href) return false;
+  try { return isFormPath(new URL(href, 'http://x').pathname); } catch { return false; }
+}
+
 export interface KeptState {
+  /** The form being kept, if any (only while it has unsaved changes). */
+  draft: KeptDraft | null;
   lastUrl: Partial<Record<KeptPath, string>>;
-  scroll: Partial<Record<KeptPath, number>>;
+  /** Per kept page, and '#form' for the kept form. */
+  scroll: Partial<Record<string, number>>;
   stale: Partial<Record<KeptPath, boolean>>;
   rev: Partial<Record<KeptPath, number>>;
 }
 
 export function createKeptStore() {
-  let state: KeptState = { lastUrl: {}, scroll: {}, stale: {}, rev: {} };
+  let state: KeptState = { draft: null, lastUrl: {}, scroll: {}, stale: {}, rev: {} };
   const listeners = new Set<Listener>();
   const set = (next: KeptState) => { state = next; listeners.forEach(l => l()); };
   return {
@@ -50,7 +69,18 @@ export function createKeptStore() {
     leftAt(p: KeptPath, url: string) {
       if (state.lastUrl[p] !== url) set({ ...state, lastUrl: { ...state.lastUrl, [p]: url } });
     },
-    saveScroll(p: KeptPath, y: number) { state = { ...state, scroll: { ...state.scroll, [p]: y } }; },
+    /** The form at `url` reports itself (called often: changes only when something differs). */
+    draftIs(url: string, dirty: boolean, label: string) {
+      const d = state.draft;
+      if (d && d.url === url && d.dirty === dirty && d.label === label) return;
+      set({ ...state, draft: { url, dirty, label } });
+    },
+    /** The kept form is let go (saved, cancelled, discarded). */
+    dropDraft(url?: string) {
+      if (!state.draft || (url && state.draft.url !== url)) return;
+      set({ ...state, draft: null });
+    },
+    saveScroll(p: string, y: number) { state = { ...state, scroll: { ...state.scroll, [p]: y } }; },
     /** Data changed while `shown` was on screen (null: a page that isn't kept): the others go stale. */
     changed(shown: KeptPath | null) {
       const stale = { ...state.stale };
