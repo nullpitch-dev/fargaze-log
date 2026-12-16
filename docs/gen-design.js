@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.82  |  16 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.83  |  16 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.83","16 Dec 2026","CROSS ACTIVITY OF A NEW RECORD (new §15.25, Hyoje 16 Dec). To avoid saving 평시 while travelling: a running 여행(기간) / 출장(기간) gives 여행 / 출장; else the record before carries over; else 평시. Loose by Hyoje’s choice (업무 and 골프 have no exact rule). Filled until changed by hand, with a small “From 여행(기간)” / “As the record before” under the field; read with the overlap check the form already sends (no extra request). Now shows each item’s cross activity after its place. 158 tests; form and Now rendered at 344 and 1000 px."],
     ["4.82","16 Dec 2026","SMALL CHANGES (Hyoje, 16 Dec; §15.24.4). Spending’s filters: one line on a wide screen (the Fold’s inner screen), two on a narrow one (Period; then Activity type, Leave out items, Show); the label shortened to “Leave out items” (the full wording on hover). Calendar’s first view on a touch screen: Month when the screen is 640 px wide or more (the inner screen), 3 days when narrower (the outer screen); a computer keeps Month. Repeat fix: “This and following” on a plan saved after its start (so it became a record) left that date free in the new repeat, and the fill made it again — the done plan now counts as the new repeat’s first occurrence."],
     ["4.81","16 Dec 2026","KEPT PAGES (new §15.24, Hyoje 16 Dec: approved and built). The five menu pages behave like tabs: once visited they stay open, hidden behind the page on screen, and come back as they were left — filters, tabs, drill-downs, search, scroll — with no requests. After a save anywhere in the app each other kept page reloads its data once when next shown (its choices kept); Now reloads on every return. Menu items go back where each page was left (Calendar’s view and day); the page you are on → its plain address. Hidden pages: the address bar’s query held, keys and the Calendar’s minute tick paused. The menu stays at the top. 154 tests; production build checked and clicked through at 1000 and 344 px."],
     ["4.80","14 Dec 2026","PLAN NOTIFICATIONS (new §15.23, Hyoje 14 Dec: approved and built). Per plan, a 🔔 chip beside Google Calendar with two ticks — At the start, 10 minutes before — Off by default (no Sleep notifications unless ticked); a repeat carries it to its plans. Near-future only: each ticked plan holds plan.alertAt, and a per-minute Vercel Cron reads only plans whose alertAt has come (a partial index; one read a minute, finding nothing most minutes). Each sent once (keyed by the start, so a moved plan notifies again); never late (a reminder after the start, or a start alert 15+ min late, is dropped). Per device: /admin/notifications, “Notify me on this device”, with Send a test. log only (VAPID keys); test.log and the demo answer at once. 150 tests; production build checked."],
@@ -3326,6 +3327,22 @@ C(bullet("Now from another device (Hyoje’s question, 16 Dec): Now reloads ever
 C(bullet("Repeat fix (Hyoje, 16 Dec): the 11:30 drum lesson, edited at 11:35 (“count as done” unticked) with This and following, showed in In progress and again in Coming up. Saved after its start, the plan became a record (adjustPlan → happen, the plan done under the OLD repeat); splitRule adopted only a plan still open, so the new repeat had no occurrence on that date and fillRule made it again. Now, when the edited plan became a record and its date is the new repeat’s first date, the done plan is moved to the new repeat as that occurrence (repeatId + occurrence; the unique index then keeps the fill from making it). The duplicate already made is deleted by hand (This event only)."));
 C(h3("15.24.5 Tests"));
 C(bullet("Tests: tests/kept.test.ts (4). Clicked through the production build at 1000 and 344 px with mocked data, tapping the fixed menu: Insights → Calendar → Insights (0 requests, scroll back to 1500), Search text and result kept, a save → Insights reloads once, Now reloads each return, Back keeps the scroll, Calendar’s week of 2 Nov kept and its keys idle while hidden."));
+C(h2("15.25 Cross activity of a new record (v4.83; built 16 Dec)"));
+C(p("Hyoje, 16 Dec: the cross activity is usually 평시, but can be 여행, 출장, 골프 or 업무, and he sometimes saved 평시 while travelling. A perfect rule is impossible without hard-coding (업무: from leaving for work until arriving home — or until arriving at the restaurant when he goes out with friends; golf has no period record), so he chose a loose one: a running 여행(기간) / 출장(기간) gives 여행 / 출장; otherwise the previous one carries over. 평시 can still be saved during a trip. And Now shows the cross activity beside the place, to check by eye."));
+C(h3("15.25.1 The rule (src/lib/entry/cross.ts)"));
+C(bullet("1. A period record running at the new record’s start whose name, without the period suffix (the “(기간)” setting), is one of the Cross activity list’s values: 여행(기간) → 여행, 출장(기간) → 출장. No names in the code: the activities ending in the suffix are matched against the reference list. Running = started by then, and not ended yet or ended later (an all-day end lasts its whole day). The latest-started wins."));
+C(bullet("2. Otherwise the record just before (by the real moment, not a period record, not the record itself) gives its cross activity — 업무 carries on through the working day, 골프 through the golf day."));
+C(bullet("3. Otherwise the user’s default cross activity (평시)."));
+C(h3("15.25.2 The form"));
+C(bullet("A new record only (+ New, Copy recent, from a stamp, a new plan): the field is set to the suggestion and follows it as the start time changes, until the field is changed by hand — then it stays as chosen. A small grey line under the field says where it came from: “From 여행(기간)” or “As the record before”. Editing an existing record never changes it."));
+C(bullet("The suggestion comes with the overlap check the form already sends whenever the times change (POST /api/entry/overlaps/check → cross). For a plan the check is now sent too (nothing shown for overlaps). No signal: no suggestion, the form’s default stays."));
+C(bullet("Not changed: one-tap saves (Start now, Done, repeat plans, stamps) keep what they carry; Now shows it, so a wrong one can be spotted and fixed."));
+C(h3("15.25.3 Now"));
+C(bullet("Every item’s second line ends with its cross activity after the place: “Today · 21:00 · 집 · 평시”, “16:30–17:00 · 집 · 여행” (home.ts item cross)."));
+C(h3("15.25.4 Load (the §15.21 questions)"));
+C(bullet("No new request. Inside the overlap check: three small reads at once — the Cross activity list (reference_lists, indexed), periods by name among records that are long (duration index) or not ended (end index), and the 12 records before the start (start index). Home: one more field per item."));
+C(h3("15.25.5 Tests"));
+C(bullet("tests/cross.test.ts (4): only periods named after a cross activity count; all-day / timed / not-ended periods; the record before carries over and periods are skipped; nothing before → 평시, and a record is never its own suggestion. Rendered the new form (the suggestion selected, “From 여행(기간)”) and Now at 344 and 1000 px with mocked data."));
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3558,7 +3575,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.82 — 16 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.83 — 16 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3595,6 +3612,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.82.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.82.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.83.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.83.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

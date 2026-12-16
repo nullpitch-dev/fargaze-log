@@ -50,6 +50,7 @@ function item(d: any, extra: Record<string, unknown> = {}, iana?: string) {
     start: { date: dateOf(d.start), hour: d.start?.hour ?? '', timezone: d.start?.timezone ?? '' },
     end: { date: dateOf(d.end), hour: d.end?.hour ?? '', timezone: d.end?.timezone ?? '' },
     place: d.location?.activity ?? '',
+    cross: d.activity?.crossActivity ?? '',   // (§15.25) shown beside the place, to check at a glance
     seconds: typeof d.duration?.totalSeconds === 'number' ? d.duration.totalSeconds : null,
     plannedEnd: d.plannedEnd?.year ? { date: dateOf(d.plannedEnd), hour: d.plannedEnd.hour ?? '', timezone: d.plannedEnd.timezone ?? '' } : null,
     updatedAt: iso(d.updatedAt),

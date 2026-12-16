@@ -17,6 +17,8 @@ export type OverlapChoice = 'interrupt' | 'share' | 'background';
 interface Who { id: string; name: string; title: string }
 export interface OverlapInfo {
   applies: boolean;
+  /** (§15.25, 16 Dec) the cross activity a new record starts with, read with the same request */
+  cross?: { value: string; from: 'period' | 'previous' | 'default'; period?: string } | null;
   atStart: { top: Who[]; inferred: OverlapChoice | null };
   during: { id: string; name: string; title: string; date: string; hour: string; timezone: string; top: Who[]; stored: OverlapChoice | null; inferred: OverlapChoice }[];
 }
@@ -70,7 +72,7 @@ function Pair({ value, suggested, options, onChange, disabled }: {
   );
 }
 
-export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, info, onInfo, onEndAt, disabled }: {
+export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, info, onInfo, onEndAt, disabled, quiet }: {
   form: RecordForm;
   selfId?: string;
   /** the form's own choice ('' = not chosen: the suggestion shows, lighter) */
@@ -84,6 +86,8 @@ export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, 
   /** "End when paused": a record still going, interrupted — End = that interruption's start */
   onEndAt?: (p: { date: string; hour: string; timezone: string }) => void;
   disabled?: boolean;
+  /** a plan: asked (for the cross activity) but nothing shown — plans have no overlaps */
+  quiet?: boolean;
 }) {
   const [offline, setOffline] = useState(false);
   const key = overlapKey(form);
@@ -101,6 +105,7 @@ export function OverlapBlock({ form, selfId, value, onChange, others, onOthers, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, selfId]);
 
+  if (quiet) return null;
   if (offline) return <p className="text-xs text-stone-400 dark:text-zinc-500">Overlaps: no signal — checked once saved (the usual rule until you change it).</p>;
   if (!info?.applies || (!info.atStart.top.length && !info.during.length)) return null;
 

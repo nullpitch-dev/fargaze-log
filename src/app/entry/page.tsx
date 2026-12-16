@@ -28,7 +28,7 @@ import { packAfterNow, packFound } from '@/lib/offline/save-pack';
 
 interface Point { date: string; hour: string; timezone: string }
 interface HerePt { date: string; hour: string; own: string }
-interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
+interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: string; category: string; title: string; start: Point; end: Point; place: string; cross?: string; updatedAt: string; seconds?: number | null; repeat?: boolean; repeatId?: string | null; occurrence?: string | null; started?: boolean; plannedEnd?: { date: string; hour: string; timezone?: string } | null;
   /** (14 Dec) The points as the viewer's clock shows them (home.ts herePoint); `own` = the
    *  record's own time and zone when they differ ("18:00 KST"). Absent on items made on the
    *  phone (the device's zone is the viewer's). */
@@ -190,7 +190,7 @@ function withEdits(h: Home, ob: OutboxItem[]): Home {
     const f = x.body.form;
     // The edit's own times (the viewer's view of them comes with the next Now from the server).
     return { ...it, here: undefined, activity: f.activity?.name ?? it.activity, title: f.activity?.title ?? it.title, start: pt(f.start), end: pt(f.end),
-      place: f.location?.activity ?? it.place, plannedEnd: f.plannedEnd ? pt(f.plannedEnd) : it.plannedEnd, seconds: null, edited: true };
+      place: f.location?.activity ?? it.place, cross: f.activity?.crossActivity ?? it.cross, plannedEnd: f.plannedEnd ? pt(f.plannedEnd) : it.plannedEnd, seconds: null, edited: true };
   };
   const comingUp = h.comingUp.map(it => patch(it, true));
   const running = [...h.inProgress, ...h.ongoing].map(it => patch(it, false));
@@ -723,7 +723,7 @@ function EntryHome() {
           : href
           ? <Link href={href} prefetch={false} {...copyMenu(it, plan)} className="block text-sm text-stone-800 dark:text-zinc-100 hover:underline truncate select-none">{name(it)}</Link>
           : <span className="block text-sm text-stone-800 dark:text-zinc-100 truncate">{name(it)}</span>}
-        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : it.standing.state === 'shared' ? `Sharing the time with ${it.standing.with.join(', ')}` : `In the background${it.standing.behind.length ? ` behind ${it.standing.behind.join(', ')}` : ''}: takes no time`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}{!it.local && it.edited && <span className={onPhone}>On phone</span>}</span>
+        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : it.standing.state === 'shared' ? `Sharing the time with ${it.standing.with.join(', ')}` : `In the background${it.standing.behind.length ? ` behind ${it.standing.behind.join(', ')}` : ''}: takes no time`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.cross ? ` · ${it.cross}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}{!it.local && it.edited && <span className={onPhone}>On phone</span>}</span>
       </div>
       {right}
     </li>

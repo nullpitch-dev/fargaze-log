@@ -317,6 +317,15 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   const [saveError, setSaveError] = useState<{ text: string; problems?: string[]; conflict?: boolean } | null>(null);
   // Overlaps (5 Dec, §15.17): the questions for this span, and the answers for records in (b).
   const [overlapInfo, setOverlapInfo] = useState<OverlapInfo | null>(null);
+  // Cross activity of a new record (§15.25, Hyoje 16 Dec): a running 여행(기간) / 출장(기간), else
+  // the record before's — taken from the overlap check's answer until the field is changed by hand.
+  const [crossTouched, setCrossTouched] = useState(false);
+  const crossSuggested = overlapInfo?.cross ?? null;
+  useEffect(() => {
+    const v = crossSuggested?.value;
+    if (mode !== 'new' || crossTouched || !v) return;
+    setForm(prev => (prev && prev.activity.crossActivity !== v ? { ...prev, activity: { ...prev.activity, crossActivity: v } } : prev));
+  }, [mode, crossTouched, crossSuggested?.value]);
   const [overlapOthers, setOverlapOthers] = useState<Record<string, OverlapChoice>>({});
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState(false);
@@ -958,6 +967,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
   }
 
   const f = form;
+  // Where the cross activity came from (§15.25), while it is still the suggestion.
+  const crossHint = mode === 'new' && !crossTouched && crossSuggested && f && f.activity.crossActivity === crossSuggested.value
+    ? crossSuggested.from === 'period' ? `From ${crossSuggested.period}` : crossSuggested.from === 'previous' ? 'As the record before' : ''
+    : '';
   const set = <K extends keyof RecordForm>(k: K, v: RecordForm[K]) => setForm(prev => (prev ? { ...prev, [k]: v } : prev));
   const patch = <K extends keyof RecordForm>(k: K, p: Partial<RecordForm[K]>) => setForm(prev => (prev ? { ...prev, [k]: { ...(prev[k] as object), ...p } } : prev));
   // A 이동 record always has its journey: shown, and no Remove (Hyoje, 7 Nov).
@@ -1382,7 +1395,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             </div>
             {(infoOpen || f.activity.additionalInfo.trim()) && <Field label="Additional info"><Text value={f.activity.additionalInfo} onChange={v => patch('activity', { additionalInfo: v })} clearable /></Field>}
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Cross activity" group><Choice value={f.activity.crossActivity} onChange={v => patch('activity', { crossActivity: v })} options={ref('activity.crossActivity')} cols={2} /></Field>
+              <Field label="Cross activity" group>
+                <Choice value={f.activity.crossActivity} onChange={v => { setCrossTouched(true); patch('activity', { crossActivity: v }); }} options={ref('activity.crossActivity')} cols={2} />
+                {crossHint && <span className="text-[11px] text-stone-400 dark:text-zinc-500">{crossHint}</span>}
+              </Field>
               <Field label="Relationship">
                 <div aria-readonly data-testid="relationship" className={`${shownCls} text-stone-600 dark:text-zinc-300`}>{relationshipOf(f.people, names)}</div>
               </Field>
@@ -1423,11 +1439,10 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
             </div>
             </div>
             {/* Overlaps (5 Dec, §15.17): what ran at its start, and what started during it. */}
-            {!planning && (
-              <OverlapBlock form={f} selfId={id} value={f.overlap ?? ''} onChange={v => set('overlap', v)}
-                others={overlapOthers} onOthers={setOverlapOthers} info={overlapInfo} onInfo={setOverlapInfo} disabled={saving}
-                onEndAt={p => set('end', p)} />
-            )}
+            {/* Always asked: a plan too, for its cross activity (§15.25) — shown only for a record. */}
+            <OverlapBlock form={f} selfId={id} value={f.overlap ?? ''} onChange={v => set('overlap', v)}
+              others={overlapOthers} onOthers={setOverlapOthers} info={overlapInfo} onInfo={setOverlapInfo} disabled={saving}
+              onEndAt={p => set('end', p)} quiet={planning} />
 
           </Section>
 
