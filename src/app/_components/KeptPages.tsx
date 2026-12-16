@@ -55,6 +55,19 @@ function FormSlot({ pathname }: { pathname: string }) {
   const [slot, setSlot] = useState<Slot | null>(url ? { key: 1, url, path: pathname } : null);
   const wasOnForm = useRef<string | null>(url ? pathname : null);
   const router = useRouter();
+  // Back / Forward onto a form that isn't the waiting draft — one already saved, cancelled,
+  // discarded or left unchanged (Hyoje, 16 Dec: “new New / Edit forms appear when I go back”):
+  // stepped over, so Back only ever brings back the draft.
+  // (The page is already drawn when popstate arrives — measured 16 Dec — so the check runs there.)
+  useEffect(() => {
+    const on = () => {
+      const here = window.location.pathname + window.location.search;
+      const d = keptStore.get().draft;
+      if (isFormPath(window.location.pathname) && !(d?.dirty && d.url === here) && window.history.length > 1) window.history.back();
+    };
+    window.addEventListener('popstate', on);
+    return () => window.removeEventListener('popstate', on);
+  }, []);
   const waiting = !!(slot && draft && draft.url === slot.url && draft.dirty);
   // Another form while a draft waits: asked first (below); until then the draft stays.
   const asking = !!(url && slot && slot.url !== url && waiting && !(wasOnForm.current === pathname && slot.path === pathname));
