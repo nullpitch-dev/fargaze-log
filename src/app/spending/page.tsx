@@ -6,7 +6,7 @@ import { useBaseCurrency } from '@/app/_components/useBaseCurrency';
 const formatInUnit = (code: string, n: number) => inUnit(n, code);
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { formatDuration as sharedDuration } from '@/lib/format/duration';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 import { arrayMove } from '@dnd-kit/sortable';
 
 import { weekdayEn } from '@/app/_components/LogDetailPanel';
@@ -161,7 +161,7 @@ function MultiSelectDropdown({
           </span>
           <span className="text-stone-400 dark:text-zinc-500">▾</span>
         </button>
-        {open && typeof document !== 'undefined' && createPortal(
+        {open && typeof document !== 'undefined' && keptPortal(
           <div
             className="fixed z-[9999] bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-600 rounded-lg shadow-xl min-w-[180px] py-1"
             style={(() => {
@@ -249,7 +249,7 @@ function CategoryExclusionDropdown({
       >
         ▼{hiddenCount > 0 ? ` ${hiddenCount}` : ''}
       </button>
-      {open && typeof document !== 'undefined' && createPortal(
+      {open && typeof document !== 'undefined' && keptPortal(
         <div
           className="fixed z-[9999] bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-600 rounded-lg shadow-xl min-w-[200px] py-1 max-h-72 overflow-y-auto"
           style={(() => {
@@ -532,7 +532,7 @@ function CostCategoryRow({
             >
               ▼{hiddenCount > 0 ? ` ${hiddenCount}` : ''}
             </button>
-            {filterOpen && typeof document !== 'undefined' && createPortal(
+            {filterOpen && typeof document !== 'undefined' && keptPortal(
               <div
                 className="fixed z-[9999] bg-white dark:bg-zinc-800 border border-stone-200 dark:border-zinc-600 rounded-lg shadow-xl min-w-[180px] py-1 max-h-64 overflow-y-auto"
                 onMouseDown={e => e.stopPropagation()}

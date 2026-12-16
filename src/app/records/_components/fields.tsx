@@ -5,7 +5,7 @@
 // text through (the server says when it isn't a number), chips, and item lists.
 
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 import { useBackToClose } from '@/app/_components/useBackToClose';
 
 // About 30 px tall (Hyoje, 8 Dec: the boxes were taller than the pills beside them; was py-1.5).
@@ -229,7 +229,7 @@ function PickerSheet({ value, options, empty, missing, onPick, onClose }: {
     ? red ? 'border-red-400 bg-red-50 text-red-800 dark:border-red-500 dark:bg-red-950 dark:text-red-200' : 'border-stone-700 bg-stone-800 text-white dark:border-zinc-300 dark:bg-zinc-200 dark:text-zinc-900'
     : 'border-stone-300 text-stone-700 dark:border-zinc-600 dark:text-zinc-200 hover:bg-stone-50 dark:hover:bg-zinc-800'}`;
   if (typeof document === 'undefined') return null;
-  return createPortal(
+  return keptPortal(
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/40" onClick={() => dismiss()}>
       <div onClick={e => e.stopPropagation()}
         className="w-full sm:max-w-md max-h-[70dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 shadow-xl">

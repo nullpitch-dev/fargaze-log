@@ -13,7 +13,7 @@
 // the Monday after (25 Nov: salary, phone bill).
 
 import React, { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 import { useBackToClose } from '@/app/_components/useBackToClose';
 import { inputCls } from './fields';
 import { lunarOf, lunarText } from '@/lib/entry/lunar';
@@ -170,7 +170,7 @@ function RepeatSheet({ value, date, onPick, onClose }: { value: Schedule | null;
     pick(s);
   };
   if (typeof document === 'undefined') return null;
-  return createPortal(
+  return keptPortal(
     <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/40" onClick={() => dismiss()}>
       <div onClick={e => e.stopPropagation()}
         className="w-full sm:max-w-md max-h-[85dvh] flex flex-col rounded-t-2xl sm:rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 shadow-xl">
@@ -281,7 +281,7 @@ export function ScopeDialog({ title, withOne, onPick, onClose }: {
   const dismiss = useBackToClose(onClose);
   const [scope, setScope] = useState<'one' | 'following' | 'all'>(withOne ? 'one' : 'following');
   if (typeof document === 'undefined') return null;
-  return createPortal(
+  return keptPortal(
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/40 p-4" onClick={() => dismiss()}>
       <div onClick={e => e.stopPropagation()} role="dialog" aria-label={title}
         className="w-full max-w-xs rounded-2xl bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 shadow-xl p-5 flex flex-col gap-3 text-sm text-stone-700 dark:text-zinc-200">

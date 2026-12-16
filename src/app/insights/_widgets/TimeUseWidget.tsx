@@ -24,7 +24,7 @@
 // 일상 업무, meals by cross activity) live in src/lib/insights/time-use.ts.
 
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 import { DetailPanel, type LogEntry } from '@/app/_components/LogDetailPanel';
 import type { GlobalFilter } from '../_lib/types';
 import { WidgetCard, ViewToggle } from '../_components/WidgetCard';
@@ -344,7 +344,7 @@ function RecordsModal({ line, filter, withSleep, withWork, mode, onClose }: {
             </p>
           </div>
         )}
-      {pane && typeof document !== 'undefined' && createPortal(<DetailPanel entry={pane} onClose={() => setPane(null)} />, document.body)}
+      {pane && typeof document !== 'undefined' && keptPortal(<DetailPanel entry={pane} onClose={() => setPane(null)} />, document.body)}
     </ModalShell>
   );
 }

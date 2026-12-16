@@ -9,7 +9,7 @@
 // luminance. No SVG. Shared by Diet (companions) and Interactions.
 
 import React, { useState } from 'react';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 import { chartColors, rankFlowColors } from '../../_lib/chart-colors';
 import { formatBucketLabels } from './css-chart-components';
 
@@ -150,7 +150,7 @@ export function CssRankFlowChart({
         ))}
       </div>
 
-      {tip && !blurNames && typeof document !== 'undefined' && createPortal(
+      {tip && !blurNames && typeof document !== 'undefined' && keptPortal(
         <div
           style={{
             position: 'fixed',

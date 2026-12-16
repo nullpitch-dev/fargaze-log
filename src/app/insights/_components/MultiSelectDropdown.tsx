@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 
 // ── MultiSelectDropdown ───────────────────────────────────────────────────────
 // Generic multi-select dropdown with Select all / Deselect all.
@@ -90,7 +90,7 @@ export function MultiSelectDropdown({
   }
 
   const panel = open && box && typeof document !== 'undefined'
-    ? createPortal(
+    ? keptPortal(
         <div ref={panelRef}
           style={{ position: 'fixed', left: box.left, top: box.top, bottom: box.bottom,
             maxHeight: box.maxH, minWidth: box.minW }}

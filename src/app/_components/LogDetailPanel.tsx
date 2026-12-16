@@ -15,7 +15,7 @@ import { splitText } from '@/lib/entry/splitText';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 import { useBackToClose } from './useBackToClose';
 import { DETAILS_WAIT, cachedDetails, detailsCache, type Details } from './detailsCache';
 
@@ -228,7 +228,7 @@ export function DetailPanel({ entry, onClose }: { entry: LogEntry; onClose: () =
 
   if (typeof document === 'undefined') return null;
   if (!details && !waited) return null;   // waiting for the details: drawn at once
-  return createPortal(
+  return keptPortal(
     <div className="fixed inset-0 z-[60] flex justify-end" onClick={() => dismiss()}>
       <div
         className="relative w-full max-w-md bg-white dark:bg-zinc-900 border-l border-stone-200 dark:border-zinc-700 overflow-y-auto shadow-2xl"

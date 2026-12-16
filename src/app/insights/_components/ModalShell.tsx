@@ -10,7 +10,7 @@
 // wanting an existing control is a signal to extract it, not to copy it.
 
 import React from 'react';
-import { createPortal } from 'react-dom';
+import { keptPortal } from '@/app/_components/keptPortal';
 import { useBackToClose } from '@/app/_components/useBackToClose';
 
 export function ModalShell({ title, onClose, children, actions }: {
@@ -23,7 +23,7 @@ export function ModalShell({ title, onClose, children, actions }: {
   // Back closes it (Hyoje, 12 Nov). Callers that close it and move on use closeModalThen.
   const dismiss = useBackToClose(onClose);
   if (typeof document === 'undefined') return null;
-  return createPortal(
+  return keptPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40" onClick={() => dismiss()}>
       <div className="w-full max-w-lg bg-white dark:bg-zinc-900 border border-stone-200 dark:border-zinc-700 rounded-xl shadow-xl p-4 flex flex-col gap-3"
         onClick={e => e.stopPropagation()}>

@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.84  |  16 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.85  |  16 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.85","16 Dec 2026","Kept pages fix (Hyoje, 16 Dec): the Calendar’s day pop-up stayed on top of the edit form opened from its detail pane. Pop-ups drawn on the page body (createPortal: the day pop-up, the detail pane, Insights’ modals and the Spending and Insights drop-downs, the chart tooltip, the form’s pickers) escaped the hidden page’s box; keptPortal now draws them only while their page is on screen, and they come back with it."],
     ["4.84","16 Dec 2026","Small follow-ups (Hyoje, 16 Dec). Now’s Copy recent list closes and its search clears when Now is left — with kept pages (§15.24) it was still open, with the old search, after a copy (not intended: a side effect of keeping the page). §15.25 notes: planned trips do not count for the suggestion (Hyoje: a cancelled trip would mean undoing plans); a copy keeps the copied record’s time, so its suggestion is for that time until Now is tapped."],
     ["4.83","16 Dec 2026","CROSS ACTIVITY OF A NEW RECORD (new §15.25, Hyoje 16 Dec). To avoid saving 평시 while travelling: a running 여행(기간) / 출장(기간) gives 여행 / 출장; else the record before carries over; else 평시. Loose by Hyoje’s choice (업무 and 골프 have no exact rule). Filled until changed by hand, with a small “From 여행(기간)” / “As the record before” under the field; read with the overlap check the form already sends (no extra request). Now shows each item’s cross activity after its place. 158 tests; form and Now rendered at 344 and 1000 px."],
     ["4.82","16 Dec 2026","SMALL CHANGES (Hyoje, 16 Dec; §15.24.4). Spending’s filters: one line on a wide screen (the Fold’s inner screen), two on a narrow one (Period; then Activity type, Leave out items, Show); the label shortened to “Leave out items” (the full wording on hover). Calendar’s first view on a touch screen: Month when the screen is 640 px wide or more (the inner screen), 3 days when narrower (the outer screen); a computer keeps Month. Repeat fix: “This and following” on a plan saved after its start (so it became a record) left that date free in the new repeat, and the fill made it again — the done plan now counts as the new repeat’s first occurrence."],
@@ -3327,6 +3328,7 @@ C(bullet("Calendar’s first view (when the address names none): a touch screen 
 C(bullet("Now from another device (Hyoje’s question, 16 Dec): Now reloads every time it comes back on screen, so a plan started on the PC shows when the phone returns to Now. The other kept pages reload only after a save on the same device; for a change made elsewhere, change their view or reload the page."));
 C(bullet("Repeat fix (Hyoje, 16 Dec): the 11:30 drum lesson, edited at 11:35 (“count as done” unticked) with This and following, showed in In progress and again in Coming up. Saved after its start, the plan became a record (adjustPlan → happen, the plan done under the OLD repeat); splitRule adopted only a plan still open, so the new repeat had no occurrence on that date and fillRule made it again. Now, when the edited plan became a record and its date is the new repeat’s first date, the done plan is moved to the new repeat as that occurrence (repeatId + occurrence; the unique index then keeps the fill from making it). The duplicate already made is deleted by hand (This event only)."));
 C(bullet("Now’s Copy recent list (v4.84, Hyoje 16 Dec): closed and its search cleared when Now is left. Kept pages had left it open, with the old search, after a copy — a side effect, not intended. Other open lists and menus on the kept pages stay as they were left."));
+C(bullet("Pop-ups of a hidden page (v4.85, Hyoje 16 Dec: the Calendar’s day pop-up stayed on top of the edit form opened from its detail pane). A pop-up drawn on the page body (createPortal) is outside its page’s box, so hiding the page didn’t hide it. src/app/_components/keptPortal.tsx: keptPortal(node, target) draws it only while its page is on screen (useShown); every createPortal in the app now goes through it. Coming back to the page shows the pop-up again, as it was left. Checked in the production build: day pop-up open → Search → gone; → Calendar → back."));
 C(h3("15.24.5 Tests"));
 C(bullet("Tests: tests/kept.test.ts (4). Clicked through the production build at 1000 and 344 px with mocked data, tapping the fixed menu: Insights → Calendar → Insights (0 requests, scroll back to 1500), Search text and result kept, a save → Insights reloads once, Now reloads each return, Back keeps the scroll, Calendar’s week of 2 Nov kept and its keys idle while hidden."));
 C(h2("15.25 Cross activity of a new record (v4.83; built 16 Dec)"));
@@ -3579,7 +3581,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.84 — 16 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.85 — 16 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3616,6 +3618,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.84.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.84.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.85.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.85.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
