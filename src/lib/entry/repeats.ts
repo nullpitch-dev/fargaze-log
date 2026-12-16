@@ -435,9 +435,16 @@ export async function splitRule(userId: string, id: string, body: any) {
   const [r] = await RepeatRule.create([{ userId, ...v.rule }]);
   const rule = (r as any).toObject();
   // As for a new repeat (4 Dec): kept as the first occurrence only on one of the rule's dates.
+  const firstIsHere = occurrences(rule, v.rule.from)[0] === v.rule.from;
   if (a.kind === 'plan') {
-    if (occurrences(rule, v.rule.from)[0] === v.rule.from) await adopt(userId, planId, rule._id, v.rule.from);
+    if (firstIsHere) await adopt(userId, planId, rule._id, v.rule.from);
     else await LogPlan.deleteOne({ _id: planId, userId, 'plan.state': 'open' });
+  } else if (firstIsHere) {
+    // Saved after its start, the plan became a record (done by it). It still counts as the new
+    // repeat's first occurrence, so the fill doesn't make that date again — Hyoje, 16 Dec: the
+    // 11:30 drum lesson, edited at 11:35 with "This and following", showed in In progress AND
+    // again in Coming up.
+    await LogPlan.updateOne({ _id: planId, userId }, { $set: { 'plan.repeatId': rule._id, 'plan.occurrence': v.rule.from } }, { timestamps: false } as any);
   }
   const filled = await fillRule(userId, rule);
   return { ok: true as const, rule: view(rule), made: filled.made, problem: filled.problem, kind: a.kind, id: a.id };
