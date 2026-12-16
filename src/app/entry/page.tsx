@@ -17,7 +17,8 @@ import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { SideCalendar } from './_components/SideCalendar';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useKeptRev, useKeptSearchParams, useShown } from '@/lib/kept/hooks';
 import { localNow, zoneCodeFor, type ZoneRow } from '@/lib/entry/time';
 import { DetailPanel, formatDuration, type LogEntry } from '@/app/_components/LogDetailPanel';
 import { ActionSheet, useLongPress, type SheetAction } from './_components/LongPress';
@@ -227,7 +228,11 @@ const NO_SIGNAL = 'No signal: this needs one — Start, End, + New, Copy and Sta
 
 function EntryHome() {
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useKeptSearchParams();   // held while hidden (kept pages, §15.24)
+  const shown = useShown();
+  const rev = useKeptRev();
+  const shownRef = useRef(shown);
+  useEffect(() => { shownRef.current = shown; }, [shown]);
   const [data, setData] = useState<Home | null>(null);
   const [zones, setZones] = useState<ZoneRow[] | null>(null);
   // (§15.21) Read inside load through a ref: with zones in load's dependencies, the zones
@@ -331,13 +336,15 @@ function EntryHome() {
   }, [iana]);
   useEffect(() => { loadRef.current = load; }, [load]);
   useEffect(() => { load(); }, [load]);
+  // Kept pages (§15.24): Now reloads every time it comes back on screen.
+  useEffect(() => { if (rev) load(); }, [rev]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Sent from the outbox: Home again, and a word on how it went.
   useEffect(() => {
     const on = (e: Event) => {
       const d = (e as CustomEvent).detail as { sent: number; refused: number };
       setToast({ text: [d.sent ? `${d.sent} sent` : '', d.refused ? `${d.refused} not saved — see Waiting to send` : ''].filter(Boolean).join(' · ') });
-      load();
+      if (shownRef.current) load();   // hidden: it reloads when it comes back
     };
     window.addEventListener('fg-outbox-sent', on);
     return () => window.removeEventListener('fg-outbox-sent', on);

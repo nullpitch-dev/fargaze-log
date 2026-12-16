@@ -17,6 +17,7 @@ import { localToday } from '../_components/charts/CalendarHeatmap';
 import type { WidgetProps } from '../_lib/types';
 import { itemLabel, itemPath } from '@/lib/insights/how-often';
 import { sameSince, type SinceCard, type SinceFrom, type SinceItem } from '@/lib/insights/since-then';
+import { useKeptRev } from '@/lib/kept/hooks';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayText = (iso: string) => {
@@ -78,7 +79,8 @@ export function SinceThenWidget(_: WidgetProps) {
       .then(d => { setItems(d.items ?? []); setCards(d.cards ?? []); setError(null); setLoading(false); })
       .catch(() => { setError('Failed to load data.'); setLoading(false); });
   }, []);
-  useEffect(() => { load(); }, [load]);
+  const rev = useKeptRev();   // kept pages (§15.24): reload after a save elsewhere
+  useEffect(() => { load(); }, [load, rev]);
 
   const save = (next: SinceItem[]) => {
     setItems(next);

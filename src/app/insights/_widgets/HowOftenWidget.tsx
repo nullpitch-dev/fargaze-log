@@ -17,6 +17,7 @@ import { closeModalThen } from '@/app/_components/useBackToClose';
 import { localToday } from '../_components/charts/CalendarHeatmap';
 import type { WidgetProps } from '../_lib/types';
 import { countText } from '@/lib/insights/how-long';
+import { useKeptRev } from '@/lib/kept/hooks';
 import {
   itemLabel, itemPath, sameItem,
   type HowOftenCard, type HowOftenItem, type WindowStat,
@@ -138,7 +139,8 @@ export function HowOftenWidget(_: WidgetProps) {
       .then(d => { setItems(d.items ?? []); setCards(d.cards ?? []); setError(null); setLoading(false); })
       .catch(() => { setError('Failed to load data.'); setLoading(false); });
   }, []);
-  useEffect(() => { load(); }, [load]);
+  const rev = useKeptRev();   // kept pages (§15.24): reload after a save elsewhere
+  useEffect(() => { load(); }, [load, rev]);
 
   const save = (next: HowOftenItem[]) => {
     setItems(next);

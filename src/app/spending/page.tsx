@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import { arrayMove } from '@dnd-kit/sortable';
 
 import { weekdayEn } from '@/app/_components/LogDetailPanel';
+import { useKeptRev } from '@/lib/kept/hooks';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface CostRow {
@@ -390,6 +391,7 @@ function RecordModal({ entry, onClose }: { entry: Transaction; onClose: () => vo
 // ── Drill-Down Sidebar ────────────────────────────────────────────────────────
 
 function DrillDownSidebar({ drill, onClose }: { drill: DrillDownState; onClose: () => void }) {
+  const rev = useKeptRev();   // kept pages (§15.24): reload after a save elsewhere
   const base = useBaseCurrency();   // (10 Dec) amounts in the base currency
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
@@ -416,7 +418,7 @@ function DrillDownSidebar({ drill, onClose }: { drill: DrillDownState; onClose: 
         setTransactions(results);
         setLoading(false);
       });
-  }, [drill]);
+  }, [drill, rev]);
 
   return (
     <>
@@ -761,6 +763,10 @@ export default function CostPage() {
     setData(json);
     setLoading(false);
   }
+
+  // Kept pages (§15.24): back after a save elsewhere → the table again with the current inputs.
+  const rev = useKeptRev();
+  useEffect(() => { if (rev && data) handleFetch(); }, [rev]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── 조회 button handler ────────────────────────────────────────────────────
   function handleFetch() {

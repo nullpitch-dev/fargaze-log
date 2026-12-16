@@ -24,6 +24,7 @@ import { SinceThenWidget } from './_widgets/SinceThenWidget';
 import { HowLongWidget } from './_widgets/HowLongWidget';
 
 import { NamesProvider } from './_lib/names';
+import { useKeptRev } from '@/lib/kept/hooks';
 // ── Widget registry ───────────────────────────────────────────────────────────
 
 interface WidgetConfig {
@@ -150,6 +151,10 @@ export default function InsightsPage() {
   // null until localStorage has been read, so folded groups never mount
   // their widgets (and never fetch) on the first render.
   const [folded, setFolded] = useState<Set<string> | null>(null);
+  // Kept pages (§15.24): back after a save → the same filter as a new object, so every widget
+  // reloads its data and keeps its own tabs and choices.
+  const rev = useKeptRev();
+  useEffect(() => { if (rev) setAppliedFilter(f => ({ ...f })); }, [rev]);
 
   useEffect(() => {
     let ids: string[] = [];

@@ -1,12 +1,15 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { keptStore, menuHref, type KeptPath } from '@/lib/kept/store';
 
 interface Pin { slug: string; title: string }
 
 export default function NavBar() {
   const pathname = usePathname();
+  const kept = useSyncExternalStore(keptStore.subscribe, keptStore.get, keptStore.get);
+  const go = (p: KeptPath) => menuHref(p, pathname, kept);
 
   function navClass(path: string) {
     const isActive = pathname.startsWith(path);
@@ -16,6 +19,19 @@ export default function NavBar() {
         : 'text-stone-500 dark:text-zinc-400 hover:text-stone-900 dark:hover:text-zinc-100'
     }`;
   }
+
+  // The bar stays at the top (16 Dec): its height (with the offline banner above it) as
+  // --top-bar, for what else sticks to the top of the page and for scrolling things into view.
+  const barRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const box = barRef.current?.parentElement;
+    if (!box) return;
+    const set = () => document.documentElement.style.setProperty('--top-bar', `${box.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, []);
 
   // ── Gear menu: All master lists + the lists pinned on /admin (#67) ─────────
   // openOn = the page the menu was opened on; moving to another page closes it.
@@ -60,18 +76,20 @@ export default function NavBar() {
     }`;
 
   return (
-    <nav className="border-b border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-6 py-3 flex items-center gap-8 max-[520px]:px-3 max-[520px]:gap-2.5 whitespace-nowrap shadow-sm dark:shadow-none">
+    <nav ref={barRef} className="border-b border-stone-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 px-6 py-3 flex items-center gap-8 max-[520px]:px-3 max-[520px]:gap-2.5 whitespace-nowrap shadow-sm dark:shadow-none">
       {/* Hidden on narrow screens (Fold 6 outer screen, ~344 px), so the bar fits and the page is not zoomed out */}
       <span className="text-sm font-semibold tracking-widest text-stone-400 dark:text-zinc-500 uppercase max-[520px]:hidden">
         FarGaze
       </span>
       {/* Today (#71; "Entry" until 12 Nov — Hyoje: the page is about today, entry is a small
           part of it): a word on every screen, first, as the app's main page. */}
-      <Link href="/entry" className={navClass('/entry')}>Now</Link>
-			<Link href="/calendar" className={navClass('/calendar')}>Calendar</Link>
-      <Link href="/insights" className={navClass('/insights')}>Insights</Link>
-      <Link href="/search" className={navClass('/search')}>Search</Link>
-      <Link href="/spending" className={navClass('/spending')}>Spending</Link>
+      {/* Kept pages (§15.24, 16 Dec): each item goes back to where its page was left; the
+          page you're on → its plain address. Scroll is put back by the shell, not Next. */}
+      <Link href={go('/entry')} scroll={false} className={navClass('/entry')}>Now</Link>
+      <Link href={go('/calendar')} scroll={false} className={navClass('/calendar')}>Calendar</Link>
+      <Link href={go('/insights')} scroll={false} className={navClass('/insights')}>Insights</Link>
+      <Link href={go('/search')} scroll={false} className={navClass('/search')}>Search</Link>
+      <Link href={go('/spending')} scroll={false} className={navClass('/spending')}>Spending</Link>
       <div ref={menuRef} className="relative ml-auto flex items-center">
         <button
           type="button"

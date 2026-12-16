@@ -20,6 +20,7 @@ import { formatDuration } from '@/lib/format/duration';
 import type { WidgetProps } from '../_lib/types';
 import { itemLabel, itemPath, sameItem, type HowOftenItem } from '@/lib/insights/how-often';
 import { countText, shortLength, type HowLongCard, type LengthWindow } from '@/lib/insights/how-long';
+import { useKeptRev } from '@/lib/kept/hooks';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dayText = (iso: string) => {
@@ -128,7 +129,8 @@ export function HowLongWidget(_: WidgetProps) {
       .then(d => { setItems(d.items ?? []); setCards(d.cards ?? []); setError(null); setLoading(false); })
       .catch(() => { setError('Failed to load data.'); setLoading(false); });
   }, []);
-  useEffect(() => { load(); }, [load]);
+  const rev = useKeptRev();   // kept pages (§15.24): reload after a save elsewhere
+  useEffect(() => { load(); }, [load, rev]);
 
   const save = (next: HowOftenItem[]) => {
     setItems(next);

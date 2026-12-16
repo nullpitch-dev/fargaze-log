@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { DetailPanel, type LogEntry, formatDate, formatDuration } from '@/app/_components/LogDetailPanel';
 import { formatMoney } from '@/lib/format/money';
 import { useBaseCurrency } from '@/app/_components/useBaseCurrency';
+import { useKeptRev } from '@/lib/kept/hooks';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -120,6 +121,17 @@ export default function SearchPage() {
   const [error, setError] = useState<string | null>(null);
 	const [selectedEntry, setSelectedEntry] = useState<LogEntry | null>(null);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>(null);
+  // Kept pages (§15.24): back after a save elsewhere → the last search again, the same way
+  // (sort and the open record stay).
+  const lastSearch = useRef<string | null>(null);
+  const rev = useKeptRev();
+  useEffect(() => {
+    if (!rev || lastSearch.current == null) return;
+    fetch(`/api/search?${lastSearch.current}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => { if (d) setResponse(d); })
+      .catch(() => {});
+  }, [rev]);
 
   function addCondition() {
     setConditions(prev => [...prev, { id: conditionIdCounter++, field: 'activity.title', value: '' }]);
@@ -155,6 +167,7 @@ export default function SearchPage() {
         params.set('conditions', activeConditions.map(c => `${c.field}:${c.value.trim()}`).join('|'));
       }
 
+      lastSearch.current = params.toString();
       const res = await fetch(`/api/search?${params.toString()}`);
       if (!res.ok) {
         const data = await res.json();

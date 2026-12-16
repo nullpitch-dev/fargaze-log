@@ -92,7 +92,7 @@ export function SideCalendar({ reloadKey, onOpen, onClose, overlay }: {
   return (
     <aside className={overlay
       ? 'fixed inset-0 z-50 flex flex-col bg-stone-50 dark:bg-zinc-950 px-3 pt-3'
-      : 'sticky top-0 self-start w-[360px] shrink-0 flex flex-col border-l border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-950 px-3 pt-3'}
+      : 'sticky top-[var(--top-bar,0px)] self-start w-[360px] shrink-0 flex flex-col border-l border-stone-200 dark:border-zinc-700 bg-stone-50 dark:bg-zinc-950 px-3 pt-3'}
       aria-label="Calendar">
       <div className="relative flex items-center gap-1 mb-2">
         <button className={arrow} onClick={() => setDate(d => addDays(d, -1))} aria-label="Previous day">‹</button>

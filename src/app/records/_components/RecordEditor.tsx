@@ -1741,7 +1741,7 @@ export function RecordEditor({ id, mode = 'edit', initial, presetId, copied, sta
           )}
         </div>
 
-        <div className="lg:sticky lg:top-4">{checkPanel}</div>
+        <div className="lg:sticky lg:top-[calc(var(--top-bar,0px)+1rem)]">{checkPanel}</div>
       </div>
 
       {/* Save bar */}

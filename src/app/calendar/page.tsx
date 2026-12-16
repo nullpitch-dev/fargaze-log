@@ -25,7 +25,8 @@
 // and ← returns to the view it came from.
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useKeptRev, useKeptSearchParams, useShown } from '@/lib/kept/hooks';
 import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { zonedDate, addDays } from '@/lib/calendar/calendar';
 import { useIsDark } from '@/app/insights/_lib/hooks';
@@ -104,7 +105,9 @@ export default function CalendarPage() {
 
 function CalendarInner() {
   const router = useRouter();
-  const params = useSearchParams();
+  const params = useKeptSearchParams();   // held while hidden (kept pages, §15.24)
+  const onScreen = useShown();
+  const rev = useKeptRev();
   const isDark = useIsDark();
 
   // ── Display zone: this device's, switchable — and remembered (Hyoje, 29 Nov) in the
@@ -174,7 +177,7 @@ function CalendarInner() {
   // Escape leaves the results (unless a pop-up or the detail pane is open — they close first).
   const overlayOpen = useRef(false);
   useEffect(() => {
-    if (view !== 'search') return;
+    if (view !== 'search' || !onScreen) return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (e.key !== 'Escape' || overlayOpen.current || t?.closest('form')) return;
@@ -182,7 +185,7 @@ function CalendarInner() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, go, cursor, prevView]);
+  }, [view, go, cursor, prevView, onScreen]);
 
   // ── Width → compact layout ──
   const rootRef = useRef<HTMLDivElement>(null);
@@ -289,7 +292,7 @@ function CalendarInner() {
       .catch(e => { if (e.name !== 'AbortError') setError(String(e)); })
       .finally(() => { if (!ctl.signal.aborted) setLoading(false); });
     return () => ctl.abort();
-  }, [view, range.from, range.to, tz]);
+  }, [view, range.from, range.to, tz, rev]);
 
   // ── Year view: per-day counts, filtered on the server the page's way ──
   const [dayCounts, setDayCounts] = useState<Record<string, number>>({});
@@ -311,7 +314,7 @@ function CalendarInner() {
       .catch(e => { if (e.name !== 'AbortError') setError(String(e)); })
       .finally(() => { if (!ctl.signal.aborted) setLoading(false); });
     return () => ctl.abort();
-  }, [view, range.from, range.to, tz, filters.hides, filters.hiddenCrossActivities, filters.hiddenNames, filters.hiddenRows]);
+  }, [view, range.from, range.to, tz, filters.hides, filters.hiddenCrossActivities, filters.hiddenNames, filters.hiddenRows, rev]);
 
 
   // ── Layout ──
@@ -351,7 +354,7 @@ function CalendarInner() {
       .catch(e => { if (e.name !== 'AbortError') setSearchError(String(e)); })
       .finally(() => { if (!ctl.signal.aborted) setSearching(false); });
     return () => ctl.abort();
-  }, [view, search, tz, filters.hides, filters.hiddenCrossActivities, filters.hiddenNames]);
+  }, [view, search, tz, filters.hides, filters.hiddenCrossActivities, filters.hiddenNames, rev]);
 
   // ── Record detail (the Search pane) ──
   const [record, setRecord] = useState<LogEntry | null>(null);
@@ -400,7 +403,7 @@ function CalendarInner() {
     if (next < range.from || next > range.to) setCursor(next);
   }, [openDay, range.from, range.to, setCursor]);
   useEffect(() => {
-    if (!openDay || record) return;
+    if (!openDay || record || !onScreen) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft') stepDay(-1);
       else if (e.key === 'ArrowRight') stepDay(1);
@@ -408,7 +411,7 @@ function CalendarInner() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [openDay, record, stepDay]);
+  }, [openDay, record, stepDay, onScreen]);
 
   // ── Navigation ──
   const shift = (n: number) => {

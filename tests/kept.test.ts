@@ -1,0 +1,52 @@
+// 16 Dec (Design §15.24, Hyoje): the menu pages behave like tabs — kept once visited, back
+// where they were left, reloaded only after a save (Now: every return).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { changesData, createKeptStore, keptOf, menuHref } from '@/lib/kept/store';
+
+test('only the five menu pages are kept; their sub-pages are not', () => {
+  assert.equal(keptOf('/insights'), '/insights');
+  assert.equal(keptOf('/entry'), '/entry');
+  assert.equal(keptOf('/entry/new'), null);
+  assert.equal(keptOf('/records/abc'), null);
+  assert.equal(keptOf('/admin'), null);
+});
+
+test('a write is a change; reads, checks, previews and the offline pack are not', () => {
+  assert.equal(changesData('GET', '/api/calendar?from=1'), false);
+  assert.equal(changesData('POST', '/api/entry/records'), true);
+  assert.equal(changesData('PATCH', '/api/records/abc'), true);
+  assert.equal(changesData('DELETE', '/api/entry/plans/abc'), true);
+  assert.equal(changesData('PUT', '/api/insights/how-often'), true);
+  assert.equal(changesData('POST', '/api/entry/offline'), false);
+  assert.equal(changesData('POST', '/api/entry/check'), false);
+  assert.equal(changesData('POST', '/api/entry/overlaps/check'), false);
+  assert.equal(changesData('POST', '/api/records/abc/preview'), false);
+  assert.equal(changesData('POST', '/api/records/replace/preview'), false);
+  assert.equal(changesData('POST', '/api/admin/lists/places/missing'), false);
+  assert.equal(changesData('POST', '/api/push'), false);
+  assert.equal(changesData('POST', 'https://log.fargaze.co/api/entry/stamps'), true);
+  assert.equal(changesData('POST', 'https://maps.googleapis.com/x'), false);
+});
+
+test('back to a page: no reload unless something was saved since; Now always', () => {
+  const s = createKeptStore();
+  assert.equal(s.shownAgain('/insights'), false);          // nothing saved: as left, no requests
+  assert.equal(s.shownAgain('/entry'), true);              // Now: every return
+  s.changed('/calendar');                                  // saved on Calendar
+  assert.equal(s.shownAgain('/calendar'), false);          // Calendar showed it already
+  assert.equal(s.shownAgain('/insights'), true);           // the others reload once
+  assert.equal(s.shownAgain('/insights'), false);
+  s.changed(null);                                         // saved on a form (not a kept page)
+  assert.equal(s.shownAgain('/calendar'), true);
+  assert.equal(s.get().rev['/insights'], 1);
+  assert.equal(s.get().rev['/calendar'], 1);
+});
+
+test('a menu item goes back where its page was left; the current page → its plain address', () => {
+  const s = createKeptStore();
+  s.leftAt('/calendar', '/calendar?view=week&date=2026-12-01');
+  assert.equal(menuHref('/calendar', '/insights', s.get()), '/calendar?view=week&date=2026-12-01');
+  assert.equal(menuHref('/calendar', '/calendar', s.get()), '/calendar');
+  assert.equal(menuHref('/search', '/insights', s.get()), '/search');
+});

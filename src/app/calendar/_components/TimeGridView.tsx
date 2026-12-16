@@ -21,6 +21,7 @@ import { layoutWeek, labelOf, isBar, isoWeek } from '../_lib/month-layout';
 import { layoutDay, nowMinutes, stepFor, type Piece } from '../_lib/time-layout';
 import { colorFor, textOn, lookOf, isOverdue, tintOf, inkOf, OVERDUE } from '../_lib/calendar-colors';
 import { Bar, ReadingRow, nowColOf } from './MonthView';
+import { useShown } from '@/lib/kept/hooks';
 
 const STRIP_LANES = 3;
 const BOTTOM_GAP = 16;
@@ -84,10 +85,13 @@ export function TimeGridView({
 
   // ── Now, refreshed every minute ──
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const onScreen = useShown();   // a hidden kept page (§15.24) doesn't tick
   useEffect(() => {
+    if (!onScreen) return;
+    setNowMs(Date.now());
     const id = setInterval(() => setNowMs(Date.now()), 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [onScreen]);
 
   // ── Layout ──
   const strip = useMemo(
