@@ -139,10 +139,11 @@ function CalendarInner() {
       router.replace(`/calendar?${q}`, { scroll: false });
     } else go(d, view);
   }, [go, view, router]);
-  // On a touch screen (the phone, either screen) the Calendar opens in 3 days (Hyoje,
-  // 22 Nov); a computer keeps Month. Only when the address names no view.
+  // On a narrow touch screen (the Fold's outer screen) the Calendar opens in 3 days (Hyoje,
+  // 22 Nov); a computer and a wide touch screen (the inner screen — Hyoje, 16 Dec: he kept
+  // switching to Month there) keep Month. Only when the address names no view.
   useEffect(() => {
-    if (urlView || !window.matchMedia?.('(pointer: coarse)').matches) return;
+    if (urlView || !window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth >= COMPACT_BELOW) return;
     const q = new URLSearchParams(window.location.search);
     q.set('view', '3day');
     router.replace(`/calendar?${q}`, { scroll: false });

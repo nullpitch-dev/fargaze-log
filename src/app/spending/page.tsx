@@ -900,10 +900,12 @@ export default function CostPage() {
     <div className="flex flex-col flex-1 px-4 py-6">
 
       {/* ── Filter area ───────────────────────────────────────────────────── */}
-      <div className="mb-6 flex flex-wrap gap-4 items-end">
+      {/* One line on a wide screen (the Fold's inner screen included), two on a narrow one:
+          Period, then the rest with Show at the end (Hyoje, 16 Dec). */}
+      <div className="mb-6 flex flex-wrap sm:flex-nowrap gap-x-3 gap-y-3 items-end">
 
         {/* Date range */}
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 shrink-0">
           <label className="text-xs text-stone-500 dark:text-zinc-400">Period</label>
           <div className="flex gap-2 items-center">
             <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
@@ -914,6 +916,7 @@ export default function CostPage() {
           </div>
         </div>
 
+        <div className="flex items-end gap-2 min-w-0 basis-full sm:basis-auto sm:flex-1">
         {/* Cross-activity filter */}
         {crossActivityOptions.length > 0 && (
           <MultiSelectDropdown
@@ -925,14 +928,15 @@ export default function CostPage() {
         )}
 
         {/* Exclude purchase items */}
-        <div className="flex flex-col gap-1">
-          <label className="text-xs text-stone-500 dark:text-zinc-400">Leave out purchase items (comma-separated)</label>
+        <div className="flex flex-col gap-1 min-w-0 flex-1 sm:max-w-56">
+          <label className="text-xs text-stone-500 dark:text-zinc-400 truncate" title="Leave out purchase items (comma-separated)">Leave out items</label>
           <input
             type="text"
             value={excludePurchaseInput}
             onChange={e => setExcludePurchaseInput(e.target.value)}
             placeholder="e.g. E350, Sofa"
-            className="bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-3 py-2 text-stone-900 dark:text-zinc-50 placeholder-stone-400 text-xs focus:outline-none focus:border-stone-400 w-56 shadow-sm"
+            title="Purchase items to leave out, comma-separated"
+            className="bg-white dark:bg-zinc-900 border border-stone-300 dark:border-zinc-600 rounded px-3 py-2 text-stone-900 dark:text-zinc-50 placeholder-stone-400 text-xs focus:outline-none focus:border-stone-400 w-full min-w-0 shadow-sm"
           />
         </div>
 
@@ -940,10 +944,11 @@ export default function CostPage() {
         <button
           onClick={handleFetch}
           disabled={loading}
-          className="px-4 py-2 bg-stone-800 dark:bg-zinc-700 text-white rounded text-xs font-medium hover:bg-stone-900 dark:hover:bg-zinc-600 transition-colors disabled:opacity-40"
+          className="shrink-0 px-4 py-2 bg-stone-800 dark:bg-zinc-700 text-white rounded text-xs font-medium hover:bg-stone-900 dark:hover:bg-zinc-600 transition-colors disabled:opacity-40"
         >
           {loading ? 'Loading…' : 'Show'}
         </button>
+        </div>
       </div>
 
       {/* ── Table ─────────────────────────────────────────────────────────── */}
