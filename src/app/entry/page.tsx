@@ -350,6 +350,10 @@ function EntryHome() {
     return () => window.removeEventListener('fg-outbox-sent', on);
   }, [load]);
 
+  // Kept pages (§15.24): the Copy recent list is a one-off pick — closed and its search
+  // cleared when Now is left (Hyoje, 16 Dec: after a copy it was still open on return).
+  useEffect(() => { if (!shown) { setCopyOpen(false); setCopyQ(''); } }, [shown]);
+
   // Copy recent: typing searches every record (all years), not only the latest.
   useEffect(() => {
     const q = copyQ.trim();
