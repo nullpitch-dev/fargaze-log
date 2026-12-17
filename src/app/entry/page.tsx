@@ -368,9 +368,13 @@ function EntryHome() {
   }, [copyQ]);
 
   // A toast for what the form just did (?saved=record|plan&id=…, ?deleted=<plan id>).
+  // Shown once per address (Hyoje, 17 Dec: with kept pages, coming back to Now showed it again).
+  const toastDone = useRef('');
   useEffect(() => {
     const saved = params.get('saved'), id = params.get('id'), deleted = params.get('deleted'), queued = params.get('queued');
     if (!saved && !deleted && !queued) return;
+    if (toastDone.current === params.toString()) return;
+    toastDone.current = params.toString();
     if (queued) {
       setToast({ text: 'Saved on the phone — it is sent once there is a signal' });
     } else if (deleted && params.get('from') === 'repeat') {

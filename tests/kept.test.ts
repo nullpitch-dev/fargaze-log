@@ -64,3 +64,13 @@ test('a draft (§15.26): the form pages; one draft, let go on save / discard', a
   s.dropDraft('/entry/new');
   assert.equal(s.get().draft, null);
 });
+
+test('one-off notes (?saved=…) are never part of where a page was left', async () => {
+  const { withoutOneOff } = await import('@/lib/kept/store');
+  assert.equal(withoutOneOff('/entry?saved=record&id=abc'), '/entry');
+  assert.equal(withoutOneOff('/entry?deleted=p1&from=repeat'), '/entry');
+  assert.equal(withoutOneOff('/calendar?view=week&date=2026-12-01'), '/calendar?view=week&date=2026-12-01');
+  const s = createKeptStore();
+  s.leftAt('/entry', '/entry?saved=record&id=abc');
+  assert.equal(menuHref('/entry', '/calendar', s.get()), '/entry');
+});

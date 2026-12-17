@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.87  |  16 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.88  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.88","17 Dec 2026","Kept pages fix (Hyoje, 17 Dec): the “Saved · Undo” toast came back every time Now was revisited. Now’s address after a save (?saved=…&id=…) was remembered as where Now was left, so its menu item went back to it. One-off notes (saved, id, deleted, queued, from, why) are no longer part of where a page was left, and Now shows the toast once per address."],
     ["4.87","16 Dec 2026","Kept draft follow-up (Hyoje, 16 Dec: new New / Edit forms appeared when going Back). Back / Forward onto a form that isn’t the waiting draft — saved, cancelled, discarded or left unchanged — steps over it; Back only ever brings back the draft."],
     ["4.86","16 Dec 2026","A KEPT DRAFT (new §15.26, Hyoje 16 Dec). A form with unsaved changes left through the menu bar waits hidden instead of asking “Leave without saving?”; an amber strip under the bar (“✎ Unsaved: 식사 · Back to it · ×”) brings it back as left. One draft at a time: another form asks “Discard the unsaved …?” (No → back to the draft). Only while the app is open (Hyoje: just to check Calendar or Search). 159 tests; clicked through at 1000 and 344 px."],
     ["4.85","16 Dec 2026","Kept pages fix (Hyoje, 16 Dec): the Calendar’s day pop-up stayed on top of the edit form opened from its detail pane. Pop-ups drawn on the page body (createPortal: the day pop-up, the detail pane, Insights’ modals and the Spending and Insights drop-downs, the chart tooltip, the form’s pickers) escaped the hidden page’s box; keptPortal now draws them only while their page is on screen, and they come back with it."],
@@ -3331,6 +3332,7 @@ C(bullet("Now from another device (Hyoje’s question, 16 Dec): Now reloads ever
 C(bullet("Repeat fix (Hyoje, 16 Dec): the 11:30 drum lesson, edited at 11:35 (“count as done” unticked) with This and following, showed in In progress and again in Coming up. Saved after its start, the plan became a record (adjustPlan → happen, the plan done under the OLD repeat); splitRule adopted only a plan still open, so the new repeat had no occurrence on that date and fillRule made it again. Now, when the edited plan became a record and its date is the new repeat’s first date, the done plan is moved to the new repeat as that occurrence (repeatId + occurrence; the unique index then keeps the fill from making it). The duplicate already made is deleted by hand (This event only)."));
 C(bullet("Now’s Copy recent list (v4.84, Hyoje 16 Dec): closed and its search cleared when Now is left. Kept pages had left it open, with the old search, after a copy — a side effect, not intended. Other open lists and menus on the kept pages stay as they were left."));
 C(bullet("Pop-ups of a hidden page (v4.85, Hyoje 16 Dec: the Calendar’s day pop-up stayed on top of the edit form opened from its detail pane). A pop-up drawn on the page body (createPortal) is outside its page’s box, so hiding the page didn’t hide it. src/app/_components/keptPortal.tsx: keptPortal(node, target) draws it only while its page is on screen (useShown); every createPortal in the app now goes through it. Coming back to the page shows the pop-up again, as it was left. Checked in the production build: day pop-up open → Search → gone; → Calendar → back."));
+C(bullet("One-off notes (v4.88, Hyoje 17 Dec: the “Saved · Undo” toast popped up every time he came back to Now). The form sends Now its toast in the address (?saved=record&id=…); Now tidies the address with history.replaceState (not the router: offline, #71 step 3), which Next’s own address state doesn’t see, so the kept store remembered /entry?saved=… as where Now was left and the menu went back there. store.ts withoutOneOff drops saved, id, deleted, queued, from and why from where a page was left; Now’s toast effect also runs once per address. Checked: after a save → Calendar → Now → Search → Now: no toast."));
 C(h3("15.24.5 Tests"));
 C(bullet("Tests: tests/kept.test.ts (4). Clicked through the production build at 1000 and 344 px with mocked data, tapping the fixed menu: Insights → Calendar → Insights (0 requests, scroll back to 1500), Search text and result kept, a save → Insights reloads once, Now reloads each return, Back keeps the scroll, Calendar’s week of 2 Nov kept and its keys idle while hidden."));
 C(h2("15.25 Cross activity of a new record (v4.83; built 16 Dec)"));
@@ -3596,7 +3598,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.87 — 16 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.88 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3633,6 +3635,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.87.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.87.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.88.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.88.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

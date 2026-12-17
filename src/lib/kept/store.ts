@@ -30,6 +30,20 @@ export function changesData(method: string | undefined, url: string): boolean {
   return !/\/(offline|check|preview|missing)$/.test(path);
 }
 
+/** Query keys that carry a one-off message for the page (Now's “Saved · Undo” toast): never
+ *  part of where a page was left, or coming back would show it again (Hyoje, 17 Dec). */
+export const ONE_OFF_KEYS = ['saved', 'id', 'deleted', 'queued', 'from', 'why'];
+
+export function withoutOneOff(url: string): string {
+  const i = url.indexOf('?');
+  if (i < 0) return url;
+  const q = new URLSearchParams(url.slice(i + 1));
+  if (![...q.keys()].some(k => ONE_OFF_KEYS.includes(k))) return url;
+  for (const k of ONE_OFF_KEYS) q.delete(k);
+  const rest = q.toString();
+  return url.slice(0, i) + (rest ? `?${rest}` : '');
+}
+
 type Listener = () => void;
 
 /** An unsaved form kept while you look something up (§15.26): where it is, what it is. */
@@ -65,8 +79,9 @@ export function createKeptStore() {
   return {
     get: () => state,
     subscribe(l: Listener) { listeners.add(l); return () => { listeners.delete(l); }; },
-    /** The page at `url` is the one shown. */
+    /** The page at `url` is the one shown (one-off notes like ?saved= are not kept: see oneOff). */
     leftAt(p: KeptPath, url: string) {
+      url = withoutOneOff(url);
       if (state.lastUrl[p] !== url) set({ ...state, lastUrl: { ...state.lastUrl, [p]: url } });
     },
     /** The form at `url` reports itself (called often: changes only when something differs). */
