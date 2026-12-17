@@ -26,7 +26,7 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useKeptRev, useKeptSearchParams, useShown } from '@/lib/kept/hooks';
+import { useKeptRev, useKeptSearchParams, useShown, useWhenHidden } from '@/lib/kept/hooks';
 import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { zonedDate, addDays } from '@/lib/calendar/calendar';
 import { useIsDark } from '@/app/insights/_lib/hooks';
@@ -210,6 +210,7 @@ function CalendarInner() {
     return !o;
   });
   const [pickerOpen, setPickerOpen] = useState(false);
+  useWhenHidden(() => setPickerOpen(false));   // kept pages: the day / month picker closes when Calendar is left
 
   // ── Options and saved settings ──
   const [categories, setCategories] = useState<{ name: string; count: number }[]>([]);

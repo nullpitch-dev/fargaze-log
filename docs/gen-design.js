@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.88  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.89  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.89","17 Dec 2026","SWEEP AND EFFICIENCY REVIEW (new §15.27, Hyoje 17 Dec). Kept pages: hidden pages no longer measure or follow scrolling (the hidden Calendar re-drew on every change of the page’s size elsewhere; hidden Insights followed every scroll), and re-measure when shown (a resize or fold while hidden left them wrong); one-off menus and pickers close when their page is left. Server: three indexes — by activity (How Often / Since Then / How Long cards, Sleep, Bowel, the cross activity’s periods each looked through every record of all years) and by food / drink item (the form’s ingredients fill). New standing rule: a change that alters an app-wide assumption lists it and sweeps the code for what relies on it before delivery."],
     ["4.88","17 Dec 2026","Kept pages fix (Hyoje, 17 Dec): the “Saved · Undo” toast came back every time Now was revisited. Now’s address after a save (?saved=…&id=…) was remembered as where Now was left, so its menu item went back to it. One-off notes (saved, id, deleted, queued, from, why) are no longer part of where a page was left, and Now shows the toast once per address."],
     ["4.87","16 Dec 2026","Kept draft follow-up (Hyoje, 16 Dec: new New / Edit forms appeared when going Back). Back / Forward onto a form that isn’t the waiting draft — saved, cancelled, discarded or left unchanged — steps over it; Back only ever brings back the draft."],
     ["4.86","16 Dec 2026","A KEPT DRAFT (new §15.26, Hyoje 16 Dec). A form with unsaved changes left through the menu bar waits hidden instead of asking “Leave without saving?”; an amber strip under the bar (“✎ Unsaved: 식사 · Back to it · ×”) brings it back as left. One draft at a time: another form asks “Discard the unsaved …?” (No → back to the draft). Only while the app is open (Hyoje: just to check Calendar or Search). 159 tests; clicked through at 1000 and 344 px."],
@@ -3366,6 +3367,22 @@ C(bullet("KeptPages.tsx FormSlot: the form routes (/entry/new, /entry/edit, /rec
 C(bullet("store.ts: isFormPath, formHref, draft { url, label, dirty } with draftIs / dropDraft. hooks.ts: KeptDraftContext (the slot’s address). RecordEditor reports changed + label, skips the question for menu-bar links when kept, lets the draft go on save, cancel or a confirmed leave. NavBar: the strip (inside the fixed top box, so --top-bar includes it). /entry/new and /entry/edit read the address with useKeptSearchParams."));
 C(h3("15.26.3 Load and tests"));
 C(bullet("No requests while it waits; none added. tests/kept.test.ts (+1: form pages, one draft, let go). Clicked through the production build at 1000 and 344 px: type → Calendar (no question, strip) → Search → Back to it (text kept) → another form: No → back to the draft, Yes → the other form; × discards."));
+C(h2("15.27 Sweep and efficiency review (v4.89; 17 Dec)"));
+C(p("Hyoje, 17 Dec: the bugs found after the kept pages (pop-ups, the Copy recent list, the toast, old forms on Back) all came from one broken assumption — “a page left is thrown away”. He asked for a sweep of everything that relies on it, and a review of inefficient code after many patches. Standing rule from now on: a change that alters an app-wide assumption names it, and the code is searched for what relies on it before delivery."));
+C(h3("15.27.1 Sweep: code that assumed a left page is thrown away"));
+C(bullet("Checked in the five kept pages and the kept form: global listeners (34), timers (2 intervals, 7 one-shot), pop-ups on the page body, one-off open state, the address read once, browser-history entries."));
+C(bullet("Fixed — measuring while hidden: Month, Week / Day (TimeGridView, incl. the side calendar), Schedule and Calendar search results watched the whole page’s size (ResizeObserver on body) and re-drew the hidden Calendar on every change elsewhere (Insights loading its widgets); a resize or a fold / unfold while hidden left them measured at zero. They now measure only while shown, and again when shown (useShown in the effect). Insights’ quick nav followed every scroll on every page: now only while shown."));
+C(bullet("Fixed — one-off menus left open: Calendar’s Copy recent menu and day / month picker, the search box’s suggestions, Insights’ filter drop-downs and Spending’s three drop-downs close when their page is left (useWhenHidden), like Now’s Copy recent list. Pop-ups (the day pop-up, the detail pane, Insights’ modals) stay as left (§15.24.4)."));
+C(bullet("Already fine: Calendar’s keys and now-line tick, Now’s outbox reload, the form’s clock (paused); timeouts are one-shot debounces; the address is held while hidden (useKeptSearchParams). Not changed (as before the kept pages): a pop-up’s Back entry stays in the history when its page is left with it open — one extra Back."));
+C(h3("15.27.2 Efficiency: server"));
+C(bullet("Database calls inside loops: only in admin renames, Google Calendar sync and the push check — bounded by the few items changed; left as they are."));
+C(bullet("Fixed — no index for “by activity”: How Often, Since Then and How Long ran one query per card matching category + name with no index, so each looked through every record of the user, all years; with kept pages they also run after a save. Sleep and Bowel, and the cross activity’s period lookup (§15.25), match by name too. New index on log: { userId, activity.name, activity.category, start.datetime −1 }."));
+C(bullet("Fixed — the ingredients fill (“latest record with this food”) walked back through records until one had the item, all the way for a rare one. New partial indexes { userId, food.foods.item, start.datetime −1 } and the same for drinks."));
+C(bullet("Proven vs estimated: that these queries had no fitting index is read from the schema (the indexes are listed in Log.ts); the time each took is not measured (Atlas’s free tier has no profiler). Mongoose builds the three indexes on the app’s next start (seconds for this size)."));
+C(h3("15.27.3 Efficiency: browser"));
+C(bullet("The hidden-page work above was the main waste found. Not changed: the form fetches missing ingredients one item at a time (a few requests for a copied meal — kept sequential to avoid bursts, §15.21)."));
+C(h3("15.27.4 Tests"));
+C(bullet("160 tests; production build; every click-through re-run (kept pages, the draft, Back over forms, the toast, the pop-up, Calendar’s week) plus: Copy recent menu open → Search → resize to 700 px → Calendar: menu closed, month grid measured for 700 px."));
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3598,7 +3615,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.88 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.89 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3635,6 +3652,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.88.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.88.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.89.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.89.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

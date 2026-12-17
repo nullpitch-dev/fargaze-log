@@ -10,6 +10,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { FIELD_OPTIONS } from '@/lib/calendar/search';
+import { useWhenHidden } from '@/lib/kept/hooks';
 
 export interface SearchSpec {
   q: string;
@@ -34,6 +35,7 @@ export function SearchBox({ value, onSubmit, autoFocus = false, wide = true }: {
 }) {
   const [draft, setDraft] = useState<SearchSpec>(value);
   const [open, setOpen] = useState(false);
+  useWhenHidden(() => setOpen(false));   // kept pages: closed when the page is left
   // Follow the address (back button, a new search) — keyed by content, not identity.
   const valueKey = JSON.stringify(value);
   // eslint-disable-next-line react-hooks/exhaustive-deps

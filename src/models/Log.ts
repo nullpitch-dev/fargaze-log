@@ -320,6 +320,16 @@ LogSchema.index({ userId: 1, updatedAt: 1 });
 LogSchema.index({ userId: 1, needsDetails: 1 }, { partialFilterExpression: { needsDetails: true } });
 LogSchema.index({ userId: 1, 'sync.eventId': 1 }, { partialFilterExpression: { 'sync.eventId': { $type: 'string' } } });
 
+// Efficiency review (17 Dec, Design §15.27): queries by activity looked through every record of
+// the user, all years — each How Often / Since Then / How Long card on every Insights load (and
+// again after a save, kept pages), plus Sleep, Bowel and the cross activity's period lookup.
+// Name first (equality), then category, then start (ranges and newest-first).
+LogSchema.index({ userId: 1, 'activity.name': 1, 'activity.category': 1, 'start.datetime': -1 });
+// The form's ingredients fill: "the latest record with this food / drink" walked back through
+// records until one had it — all the way for a rare item. Only records with food are indexed.
+LogSchema.index({ userId: 1, 'food.foods.item': 1, 'start.datetime': -1 }, { partialFilterExpression: { 'food.foods.item': { $exists: true } } });
+LogSchema.index({ userId: 1, 'food.drinks.item': 1, 'start.datetime': -1 }, { partialFilterExpression: { 'food.drinks.item': { $exists: true } } });
+
 // The entry app's plans (log_plan, #71) are records of the same shape.
 // log_plan's schema starts as a copy of this one (LogPlan.ts). The copy is made here, before
 // the model is compiled or used: Mongoose 9 can't clone a schema with document arrays once

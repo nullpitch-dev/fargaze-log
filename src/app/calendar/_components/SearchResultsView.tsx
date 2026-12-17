@@ -11,6 +11,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { DayList } from './MonthView';
+import { useShown } from '@/lib/kept/hooks';
 
 const BOTTOM_GAP = 16;
 
@@ -44,9 +45,10 @@ export function SearchResultsView({ events, total, totalIsMinimum, plans = [], p
 
   const boxRef = useRef<HTMLDivElement>(null);
   const [avail, setAvail] = useState(0);
+  const onScreen = useShown();   // kept pages: no measuring while hidden; measured again when shown
   useEffect(() => {
     const el = boxRef.current;
-    if (!el) return;
+    if (!el || !onScreen) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
       setAvail(Math.floor(window.innerHeight - (r.top + window.scrollY) - BOTTOM_GAP));
@@ -56,7 +58,7 @@ export function SearchResultsView({ events, total, totalIsMinimum, plans = [], p
     ro.observe(document.body);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
+  }, [onScreen]);
   useEffect(() => { if (boxRef.current) boxRef.current.scrollTop = 0; }, [events, plans]);
 
   const planText = planTotal ? ` · ${planTotal.toLocaleString()} ${planTotal === 1 ? 'plan' : 'plans'}${planTotal > plans.length ? ` (the first ${plans.length} shown)` : ''}` : '';

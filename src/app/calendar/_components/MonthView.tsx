@@ -18,6 +18,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { type Placed, type ReadingCell, labelOf, layoutWeek, isoWeek } from '../_lib/month-layout';
+import { useShown } from '@/lib/kept/hooks';
 import {
   colorFor, textOn, lookOf, isOverdue, tintOf, inkOf, OVERDUE,
   READING_TINT_LIGHT, READING_TINT_DARK, READING_INK_LIGHT, READING_INK_DARK,
@@ -65,9 +66,10 @@ export function MonthView({
   const boxRef = useRef<HTMLDivElement>(null);
   const [boxW, setBoxW] = useState(0);
   const [avail, setAvail] = useState(0);   // px from the grid's top to the window's foot
+  const onScreen = useShown();   // kept pages: no measuring while hidden; measured again when shown
   useEffect(() => {
     const el = boxRef.current;
-    if (!el) return;
+    if (!el || !onScreen) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
       setBoxW(r.width);
@@ -79,7 +81,7 @@ export function MonthView({
     ro.observe(el); ro.observe(document.body);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
+  }, [onScreen]);
   const weekCol = compact ? WEEK_COL.compact : WEEK_COL.wide;
   const cellW = (boxW - weekCol) / 7;
   const showTime = !compact && cellW >= TIME_MIN_CELL;

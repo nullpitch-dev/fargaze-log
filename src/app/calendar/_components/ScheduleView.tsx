@@ -16,6 +16,7 @@ import type { CalendarEvent } from '@/lib/calendar/calendar';
 import { addDays } from '@/lib/calendar/calendar';
 import { touches, readingProgress } from '../_lib/month-layout';
 import { DayList } from './MonthView';
+import { useShown } from '@/lib/kept/hooks';
 
 const BOTTOM_GAP = 16;
 
@@ -48,9 +49,10 @@ export function ScheduleView({ from, to, cursor, jump, today, events, reading, s
   // ── Full height ──
   const boxRef = useRef<HTMLDivElement>(null);
   const [avail, setAvail] = useState(0);
+  const onScreen = useShown();   // kept pages: no measuring while hidden; measured again when shown
   useEffect(() => {
     const el = boxRef.current;
-    if (!el) return;
+    if (!el || !onScreen) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
       setAvail(Math.floor(window.innerHeight - (r.top + window.scrollY) - BOTTOM_GAP));
@@ -60,7 +62,7 @@ export function ScheduleView({ from, to, cursor, jump, today, events, reading, s
     ro.observe(document.body);
     window.addEventListener('resize', measure);
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); };
-  }, []);
+  }, [onScreen]);
 
   // ── Scroll to the chosen day ──
   // Re-run when rows arrive too: the chosen day's row exists before the data does.

@@ -3,7 +3,7 @@
 // Kept pages (§15.24): what a page asks of the shell. Outside the shell (a page rendered on
 // its own, a test) every page counts as shown, with rev 0 — the old behaviour.
 
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useSearchParams, type ReadonlyURLSearchParams } from 'next/navigation';
 
 export interface KeptPage { shown: boolean; rev: number }
@@ -32,3 +32,12 @@ export const KeptDraftContext = createContext<string | null>(null);
 
 /** The url of the slot this form is kept in (null: not kept — a form shown some other way). */
 export const useKeptDraftUrl = () => useContext(KeptDraftContext);
+
+/** Runs `fn` when this page is hidden (kept pages): a one-off menu or picker closes when you
+ *  leave its page, like Now's Copy recent list (sweep, Hyoje 17 Dec). */
+export function useWhenHidden(fn: () => void) {
+  const shown = useShown();
+  const ref = useRef(fn);
+  useEffect(() => { ref.current = fn; });
+  useEffect(() => { if (!shown) ref.current(); }, [shown]);
+}

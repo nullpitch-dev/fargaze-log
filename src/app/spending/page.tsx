@@ -10,7 +10,7 @@ import { keptPortal } from '@/app/_components/keptPortal';
 import { arrayMove } from '@dnd-kit/sortable';
 
 import { weekdayEn } from '@/app/_components/LogDetailPanel';
-import { useKeptRev } from '@/lib/kept/hooks';
+import { useKeptRev, useWhenHidden } from '@/lib/kept/hooks';
 // ── Types ─────────────────────────────────────────────────────────────────────
 
 interface CostRow {
@@ -121,6 +121,7 @@ function MultiSelectDropdown({
   onChange: (next: string[]) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useWhenHidden(() => setOpen(false));   // kept pages: closed when Spending is left
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -224,6 +225,7 @@ function CategoryExclusionDropdown({
   onToggle: (cat: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  useWhenHidden(() => setOpen(false));   // kept pages: closed when Spending is left
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -497,6 +499,7 @@ function CostCategoryRow({
 }) {
   const base = useBaseCurrency();   // (10 Dec) amounts in the base currency
   const [filterOpen, setFilterOpen] = useState(false);
+  useWhenHidden(() => setFilterOpen(false));
   const filterRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

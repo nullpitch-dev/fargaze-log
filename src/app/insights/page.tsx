@@ -24,7 +24,7 @@ import { SinceThenWidget } from './_widgets/SinceThenWidget';
 import { HowLongWidget } from './_widgets/HowLongWidget';
 
 import { NamesProvider } from './_lib/names';
-import { useKeptRev } from '@/lib/kept/hooks';
+import { useKeptRev, useShown } from '@/lib/kept/hooks';
 // ── Widget registry ───────────────────────────────────────────────────────────
 
 interface WidgetConfig {
@@ -264,7 +264,9 @@ export default function InsightsPage() {
 function QuickNav({ folded, onFold }: { folded: Set<string> | null; onFold: (id: string) => void }) {
   const [shown, setShown] = useState(false);
   const [current, setCurrent] = useState<string | null>(null);
+  const onScreen = useShown();   // kept pages: hidden Insights doesn't follow other pages' scrolling
   useEffect(() => {
+    if (!onScreen) return;
     const look = () => {
       setShown(window.scrollY > 400);
       const line = Math.max(0, document.querySelector('header, nav')?.getBoundingClientRect().bottom ?? 0) + 12;
@@ -278,7 +280,7 @@ function QuickNav({ folded, onFold }: { folded: Set<string> | null; onFold: (id:
     window.addEventListener('scroll', look, { passive: true });
     window.addEventListener('resize', look);
     return () => { window.removeEventListener('scroll', look); window.removeEventListener('resize', look); };
-  }, []);
+  }, [onScreen]);
   if (!shown) return null;
   const canFold = !!current && !(folded?.has(current) ?? false);
   const fold = () => {

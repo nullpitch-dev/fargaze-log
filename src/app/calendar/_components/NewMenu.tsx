@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useWhenHidden } from '@/lib/kept/hooks';
 
 interface Row { id: string; activity: string; title: string; place: string; plan?: boolean; start: { date: string; hour: string } }
 
@@ -16,6 +17,7 @@ const label = (r: Row) => [r.activity, r.title].filter(Boolean).join(' · ');
 export function NewMenu({ compact }: { compact: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  useWhenHidden(() => setOpen(false));   // kept pages: closed when Calendar is left
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null);
   const box = useRef<HTMLDivElement>(null);

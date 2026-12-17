@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { keptPortal } from '@/app/_components/keptPortal';
+import { useWhenHidden } from '@/lib/kept/hooks';
 
 // ── MultiSelectDropdown ───────────────────────────────────────────────────────
 // Generic multi-select dropdown with Select all / Deselect all.
@@ -30,6 +31,7 @@ export function MultiSelectDropdown({
   onClose?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  useWhenHidden(() => setOpen(false));   // kept pages: closed when Insights is left
   const [box, setBox] = useState<{ left: number; top?: number; bottom?: number; maxH: number; minW: number } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);

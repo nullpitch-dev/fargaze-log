@@ -61,9 +61,10 @@ export function TimeGridView({
   // ── Full height ──
   const boxRef = useRef<HTMLDivElement>(null);
   const [avail, setAvail] = useState(0);
+  const measureOn = useShown();   // kept pages: no measuring while hidden; measured again when shown
   useEffect(() => {
     const el = boxRef.current;
-    if (!el) return;
+    if (!el || !measureOn) return;
     const measure = () => {
       const r = el.getBoundingClientRect();
       setAvail(Math.floor(window.innerHeight - (pinned ? r.top : r.top + window.scrollY) - BOTTOM_GAP));
@@ -81,7 +82,7 @@ export function TimeGridView({
       if (pinned) window.removeEventListener('scroll', onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [pinned]);
+  }, [pinned, measureOn]);
 
   // ── Now, refreshed every minute ──
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -122,7 +123,7 @@ export function TimeGridView({
   const [shown, setShown] = useState<{ top: number; h: number }>({ top: 0, h: 0 });
   useEffect(() => {
     const el = scrollRef.current;
-    if (!el) return;
+    if (!el || !measureOn) return;
     let raf = 0;
     const read = () => { raf = 0; setShown({ top: el.scrollTop, h: el.clientHeight }); };
     const on = () => { if (!raf) raf = requestAnimationFrame(read); };
@@ -130,7 +131,7 @@ export function TimeGridView({
     el.addEventListener('scroll', on, { passive: true });
     window.addEventListener('resize', on);
     return () => { el.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf); };
-  }, []);
+  }, [measureOn]);
   const toPx = (min: number) => (min / 60) * m.hourH;
   const hidden = days.map(ps => {
     if (!shown.h) return { above: [] as number[], below: [] as number[] };
