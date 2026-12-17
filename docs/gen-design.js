@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.89  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.90  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.90","17 Dec 2026","Form fix and Now colours (Hyoje, 17 Dec). The first pick in any drop-down of an untouched form jumped to Now with the Unsaved strip: the drop-down closes through Back, and the v4.87 rule (step over old forms) took that for arriving on an old form (§15.26.1). Now shows the cross activity in a soft colour — 골프 green, 업무 amber, 여행 and 출장 blue, 평시 and any other plain; which ones is set in Names (§15.25.3)."],
     ["4.89","17 Dec 2026","SWEEP AND EFFICIENCY REVIEW (new §15.27, Hyoje 17 Dec). Kept pages: hidden pages no longer measure or follow scrolling (the hidden Calendar re-drew on every change of the page’s size elsewhere; hidden Insights followed every scroll), and re-measure when shown (a resize or fold while hidden left them wrong); one-off menus and pickers close when their page is left. Server: three indexes — by activity (How Often / Since Then / How Long cards, Sleep, Bowel, the cross activity’s periods each looked through every record of all years) and by food / drink item (the form’s ingredients fill). New standing rule: a change that alters an app-wide assumption lists it and sweeps the code for what relies on it before delivery."],
     ["4.88","17 Dec 2026","Kept pages fix (Hyoje, 17 Dec): the “Saved · Undo” toast came back every time Now was revisited. Now’s address after a save (?saved=…&id=…) was remembered as where Now was left, so its menu item went back to it. One-off notes (saved, id, deleted, queued, from, why) are no longer part of where a page was left, and Now shows the toast once per address."],
     ["4.87","16 Dec 2026","Kept draft follow-up (Hyoje, 16 Dec: new New / Edit forms appeared when going Back). Back / Forward onto a form that isn’t the waiting draft — saved, cancelled, discarded or left unchanged — steps over it; Back only ever brings back the draft."],
@@ -3350,6 +3351,7 @@ C(bullet("The suggestion comes with the overlap check the form already sends whe
 C(bullet("Not changed: one-tap saves (Start now, Done, repeat plans, stamps) keep what they carry; Now shows it, so a wrong one can be spotted and fixed."));
 C(h3("15.25.3 Now"));
 C(bullet("Every item’s second line ends with its cross activity after the place: “Today · 21:00 · 집 · 평시”, “16:30–17:00 · 집 · 여행” (home.ts item cross)."));
+C(bullet("Colours (v4.90, Hyoje 17 Dec: to spot a wrong one at a glance, without standing out too much): the cross activity sits on a soft tint — green 골프, amber 업무, blue 여행 and 출장; 평시 and any value in no list stay plain grey. Light theme: a pale tint with dark text; dark theme: a deep tint with light text. Which values get which colour is three lists in Names (/admin/names, Fixed values: Cross activities in green / amber / blue), so a rename or merge moves them and the demo has its own (Holiday, Business trip: blue). home.ts sends them with Now (crossColours; the names were already read there: no extra request or read); a Now saved on the phone before this shows them plain."));
 C(h3("15.25.4 Load (the §15.21 questions)"));
 C(bullet("No new request. Inside the overlap check: three small reads at once — the Cross activity list (reference_lists, indexed), periods by name among records that are long (duration index) or not ended (end index), and the 12 records before the start (start index). Home: one more field per item."));
 C(h3("15.25.5 Tests"));
@@ -3362,11 +3364,13 @@ C(bullet("Any other way out (← Back, Cancel, another link) asks “Leave witho
 C(bullet("One draft at a time: opening another form while one waits asks “Discard the unsaved …?” — Yes opens the new form, No goes back to the draft. The same form’s address (e.g. + New again while a new record waits) simply returns to it."));
 C(bullet("While hidden the form makes no requests and its clock for the Now button’s colour pauses."));
 C(bullet("Back / Forward (v4.87, Hyoje 16 Dec: “new New / Edit forms appear when I go back”): arriving on a form’s address that isn’t the waiting draft — one saved, cancelled, discarded or left unchanged — steps back once more, so the history’s old form entries are passed over. Back onto the waiting draft shows it. (The page is already drawn when popstate arrives — measured — so FormSlot checks in its popstate listener.) Checked: untouched + New → Search → Back → Calendar; draft → Search → Back → the draft; discarded → Back → Calendar."));
+C(bullet("Fixed (v4.90, Hyoje 17 Dec: changing the cross activity jumped to Now with the Unsaved strip). The form’s drop-downs, the repeat picker and its questions close through Back (Back closes a pop-up, 12 Nov), at the form’s own address. The rule above took any Back landing on a form with nothing unsaved for an arrival and stepped back once more; the pick landed just after, so the form became a waiting draft behind Now. It happened on the first pick (or Cancel) of any drop-down on a form still untouched; with something already changed it did not. Assumption broken: “a Back that lands on a form means you arrived there”. Now only a Back that changed the address counts (store.ts stepsOver; FormSlot compares when the address changed with the time of the Back event, as Next may or may not have drawn the page by then)."));
 C(h3("15.26.2 How (for the code)"));
 C(bullet("KeptPages.tsx FormSlot: the form routes (/entry/new, /entry/edit, /records/<id>, /entry/plan/<id>) are drawn by the shell in one slot (the same components) instead of Next’s children, keyed by the address; kept when left only while its draft is dirty. A different form’s address while the draft waits → the confirm (in an effect); No → router.replace back to the draft. Its scroll is noted as '#form' and put back only when returning to the waiting draft."));
 C(bullet("store.ts: isFormPath, formHref, draft { url, label, dirty } with draftIs / dropDraft. hooks.ts: KeptDraftContext (the slot’s address). RecordEditor reports changed + label, skips the question for menu-bar links when kept, lets the draft go on save, cancel or a confirmed leave. NavBar: the strip (inside the fixed top box, so --top-bar includes it). /entry/new and /entry/edit read the address with useKeptSearchParams."));
 C(h3("15.26.3 Load and tests"));
 C(bullet("No requests while it waits; none added. tests/kept.test.ts (+1: form pages, one draft, let go). Clicked through the production build at 1000 and 344 px: type → Calendar (no question, strip) → Search → Back to it (text kept) → another form: No → back to the draft, Yes → the other form; × discards."));
+C(bullet("v4.90: tests/kept.test.ts (+1: stepsOver). The bug reproduced on the old production build on all four form addresses (new, edit, edit from the Calendar, a record), then the same clicks on the new build at 1000 and 344 px: first pick, Cancel, Back closing the list, draft → Search → Back, untouched form → Search → Back → Now, two old forms in a row, save after a pick. Mocked data; not tried on the phone itself."));
 C(h2("15.27 Sweep and efficiency review (v4.89; 17 Dec)"));
 C(p("Hyoje, 17 Dec: the bugs found after the kept pages (pop-ups, the Copy recent list, the toast, old forms on Back) all came from one broken assumption — “a page left is thrown away”. He asked for a sweep of everything that relies on it, and a review of inefficient code after many patches. Standing rule from now on: a change that alters an app-wide assumption names it, and the code is searched for what relies on it before delivery."));
 C(h3("15.27.1 Sweep: code that assumed a left page is thrown away"));
@@ -3615,7 +3619,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.89 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.90 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3652,6 +3656,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.89.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.89.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.90.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.90.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

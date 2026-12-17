@@ -62,6 +62,26 @@ export function formHref(href: string | null | undefined): boolean {
   try { return isFormPath(new URL(href, 'http://x').pathname); } catch { return false; }
 }
 
+/**
+ * Back / Forward just landed on `here` (path + query). Whether to step back once more: it is a
+ * form that isn't the waiting draft (one saved, cancelled, discarded or left unchanged).
+ * Not when the address is the one already on screen (`from`; null = it has just changed): a pop-up of the form
+ * closing (its drop-downs close through Back), not an arrival (Hyoje, 17 Dec: the first pick in
+ * a drop-down of an untouched form jumped to Now). `stepping`: already stepping over old forms.
+ */
+export function stepsOver(from: string | null, here: string, draft: KeptDraft | null, stepping = false): boolean {
+  const [path] = here.split('?');
+  if (!isFormPath(path)) return false;
+  if (draft?.dirty && sameAddress(draft.url, here)) return false;
+  return stepping || from === null || !sameAddress(from, here);
+}
+
+/** The same path and query, however the query is written (%2F or /). */
+function sameAddress(a: string, b: string): boolean {
+  const norm = (u: string) => { const i = u.indexOf('?'); return i < 0 ? u : `${u.slice(0, i)}?${new URLSearchParams(u.slice(i + 1))}`; };
+  return norm(a) === norm(b);
+}
+
 export interface KeptState {
   /** The form being kept, if any (only while it has unsaved changes). */
   draft: KeptDraft | null;

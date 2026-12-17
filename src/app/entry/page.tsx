@@ -40,7 +40,8 @@ interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: s
   standing?: { state: 'paused'; by: string; at: Point } | { state: 'shared'; with: string[] } | { state: 'background'; behind: string[] } }
 interface Preset { id: string; name: string; order: number; time: { kind: 'open' | 'moment' | 'length'; minutes: number | null } }
 interface Stamp { id: string; note: string; start: Point; end: Point; updatedAt: string; /** saved on the phone, not sent yet (offline) */ local?: boolean }
-interface Home { today: string; stamps: Stamp[]; comingUp: Item[]; inProgress: Item[]; done: Item[]; ongoing: Item[]; recent: Item[]; presets: Preset[] }
+type CrossColour = 'green' | 'amber' | 'blue';
+interface Home { today: string; stamps: Stamp[]; comingUp: Item[]; inProgress: Item[]; done: Item[]; ongoing: Item[]; recent: Item[]; presets: Preset[]; /** (17 Dec) absent in a copy saved before */ crossColours?: Record<CrossColour, string[]> }
 interface Toast { text: string; undo?: () => Promise<string | null>; /** the button's word (default Undo) and what it says after */ action?: string; doneText?: string }
 
 const btn = 'px-3 py-1.5 rounded text-sm border disabled:opacity-40 disabled:cursor-not-allowed';
@@ -49,6 +50,13 @@ const secondary = `${btn} border-stone-300 text-stone-700 hover:bg-stone-50 dark
 const small = 'px-2 py-1 rounded text-xs border border-stone-300 text-stone-700 hover:bg-stone-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800 disabled:opacity-40';
 // Titles and borders that stand out more (Hyoje, 12 Nov).
 const heading = 'text-xs font-semibold uppercase tracking-widest text-stone-700 dark:text-zinc-200';
+/** (17 Dec, Hyoje) Cross activities in soft colours (which: the Names settings), so a wrong one
+ *  is seen at a glance; the usual one stays plain. */
+const CROSS_TINT: Record<CrossColour, string> = {
+  green: 'bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-300',
+  amber: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  blue: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
+};
 const planTag = 'shrink-0 self-center text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400';
 const card = 'bg-white dark:bg-zinc-900 border-[1.5px] sm:border border-stone-400 dark:border-zinc-500 rounded-lg';   // outer line only (1.5 px on a phone, 1 px on a computer, 13 Nov); rows keep their thin lines
 /** Changed or saved on the phone, not sent yet (offline): a badge that stands out (Hyoje, 12 Nov). */
@@ -721,6 +729,10 @@ function EntryHome() {
       for (const x of listOutbox()) if (x.kind === 'action' && (x.meta?.recordId === it.id || (x.meta?.op === 'end' && x.meta?.target === it.id))) dropOutbox(x.id);
     } },
   ] }));
+  const crossTint = (v: string) => {
+    const c = (Object.keys(CROSS_TINT) as CrossColour[]).find(k => data.crossColours?.[k]?.includes(v));
+    return c ? `rounded px-1 ${CROSS_TINT[c]}` : undefined;
+  };
   const row = (it: Item, right: React.ReactNode, href?: string | (() => void), sub?: string, plan = false) => (
     <li key={it.id} data-longpress="" className="flex items-start gap-3 px-3 py-1.5 border-t first:border-t-0 border-stone-200 dark:border-zinc-700 select-none [-webkit-touch-callout:none]">
       <div className="flex-1 min-w-0">
@@ -731,7 +743,7 @@ function EntryHome() {
           : href
           ? <Link href={href} prefetch={false} {...copyMenu(it, plan)} className="block text-sm text-stone-800 dark:text-zinc-100 hover:underline truncate select-none">{name(it)}</Link>
           : <span className="block text-sm text-stone-800 dark:text-zinc-100 truncate">{name(it)}</span>}
-        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : it.standing.state === 'shared' ? `Sharing the time with ${it.standing.with.join(', ')}` : `In the background${it.standing.behind.length ? ` behind ${it.standing.behind.join(', ')}` : ''}: takes no time`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.cross ? ` · ${it.cross}` : ''}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}{!it.local && it.edited && <span className={onPhone}>On phone</span>}</span>
+        <span className="block text-xs leading-4 text-stone-500 dark:text-zinc-400 truncate">{it.standing && <span className={standingTag} title={it.standing.state === 'paused' ? `Paused by ${it.standing.by}` : it.standing.state === 'shared' ? `Sharing the time with ${it.standing.with.join(', ')}` : `In the background${it.standing.behind.length ? ` behind ${it.standing.behind.join(', ')}` : ''}: takes no time`}>{it.standing.state}</span>}{sub ?? when(it, today)}{it.place ? ` · ${it.place}` : ''}{it.cross && <> · <span className={crossTint(it.cross)}>{it.cross}</span></>}{it.local && (it.sending ? <span className={sendingTag}>Sending</span> : <span className={onPhone}>On phone</span>)}{!it.local && it.edited && <span className={onPhone}>On phone</span>}</span>
       </div>
       {right}
     </li>

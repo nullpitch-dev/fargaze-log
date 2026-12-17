@@ -18,7 +18,7 @@
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
-import { KEPT_PATHS, changesData, isFormPath, keptOf, keptStore, type KeptPath } from '@/lib/kept/store';
+import { KEPT_PATHS, changesData, isFormPath, keptOf, keptStore, stepsOver, type KeptPath } from '@/lib/kept/store';
 import { KeptContext, KeptDraftContext } from '@/lib/kept/hooks';
 
 const PAGES: Record<KeptPath, ComponentType> = {
@@ -58,12 +58,19 @@ function FormSlot({ pathname }: { pathname: string }) {
   // Back / Forward onto a form that isn't the waiting draft — one already saved, cancelled,
   // discarded or left unchanged (Hyoje, 16 Dec: “new New / Edit forms appear when I go back”):
   // stepped over, so Back only ever brings back the draft.
-  // (The page is already drawn when popstate arrives — measured 16 Dec — so the check runs there.)
+  // A pop-up of the form closes through Back too, at the same address: not an arrival, so it must
+  // not step back (Hyoje, 17 Dec). Next may have drawn the new page before this listener runs
+  // (measured 16 and 17 Dec; asking for the capture phase doesn't change it), so the address
+  // counts as just changed when it changed after the Back event was made.
+  const at = useRef<{ url: string; since: number } | null>(null);
+  useEffect(() => { at.current = { url: window.location.pathname + window.location.search, since: performance.now() }; }, [pathname, query]);
+  const stepping = useRef(false);
   useEffect(() => {
-    const on = () => {
+    const on = (e: PopStateEvent) => {
       const here = window.location.pathname + window.location.search;
-      const d = keptStore.get().draft;
-      if (isFormPath(window.location.pathname) && !(d?.dirty && d.url === here) && window.history.length > 1) window.history.back();
+      const from = at.current && at.current.since < e.timeStamp ? at.current.url : null;   // null: drawn during this Back
+      stepping.current = stepsOver(from, here, keptStore.get().draft, stepping.current) && window.history.length > 1;
+      if (stepping.current) window.history.back();
     };
     window.addEventListener('popstate', on);
     return () => window.removeEventListener('popstate', on);

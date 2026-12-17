@@ -62,6 +62,11 @@ export interface Names {
   returnType: { work: string; workMeal: string; workErrand: string; dinner: string; social: string };
   /** The golf cross activity (Journeys leaves golf out of after-dinner trips) */
   golf: string;
+  /** (17 Dec) Now: the cross activities shown in a soft colour, to spot a wrong one at a
+   *  glance; any other (the usual one) stays plain */
+  crossGreen: string[];
+  crossAmber: string[];
+  crossBlue: string[];
   /** Sleep quality */
   sleepQuality: { good: string; ok: string; bad: string };
   /** Bowel: how it went, easiest first */
@@ -118,6 +123,9 @@ export const DEFAULT_NAMES: Names = {
     dinner: '업무회식 후 귀가', social: '친목모임 후 귀가',
   },
   golf: '골프',
+  crossGreen: ['골프'],
+  crossAmber: ['업무'],
+  crossBlue: ['여행', '출장'],
   sleepQuality: { good: '좋음', ok: '보통', bad: '나쁨' },
   bowelHow: ['편하게', '급하게', '힘들게'],
   bowelQuality: ['토끼똥', '딱딱함', '푸석함', '가늠', '좋음', '보통', '무름', '묽음', '설사'],
@@ -212,6 +220,10 @@ export const ROLES: RoleDef[] = [
     fields: [{ key: 'work', label: 'From work' }, { key: 'workMeal', label: 'Meal on the way' }, { key: 'workErrand', label: 'Errand on the way' },
       { key: 'dinner', label: 'After a work dinner' }, { key: 'social', label: 'After friends' }] },
   { key: 'golf', group: 'Fixed values', label: 'Golf cross activity', usedBy: 'Journeys (left out of the dinner groups)', source: 'ref:activity.crossActivity' },
+  { key: 'crossGreen', group: 'Fixed values', label: 'Cross activities in green', usedBy: 'Now', source: 'ref:activity.crossActivity',
+    note: 'Cross activities in none of the three colours stay plain grey.' },
+  { key: 'crossAmber', group: 'Fixed values', label: 'Cross activities in amber', usedBy: 'Now', source: 'ref:activity.crossActivity' },
+  { key: 'crossBlue', group: 'Fixed values', label: 'Cross activities in blue', usedBy: 'Now', source: 'ref:activity.crossActivity' },
   { key: 'spiciness', group: 'Fixed values', label: 'Spiciness levels', usedBy: 'Diet', source: 'ref:nutrient_level',
     fields: [{ key: 'high', label: 'High' }, { key: 'medium', label: 'Medium' }, { key: 'low', label: 'Low' }] },
   { key: 'homeCurrency', group: 'Fixed values', label: 'Home currency', usedBy: 'the form (a new cost)', source: 'currency' },

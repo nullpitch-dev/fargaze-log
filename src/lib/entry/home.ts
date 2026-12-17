@@ -70,7 +70,8 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
   // Speed (25 Nov): the repeats first (they may make today's plans), then every other read at
   // once — they ran one after another. Timings go to the server log: "[timing] home …".
   const t0 = Date.now(), lap: string[] = [];
-  const SLEEP = (await loadNames(userId)).sleep.name;   // a sleep started yesterday stays In progress
+  const names = await loadNames(userId);
+  const SLEEP = names.sleep.name;   // a sleep started yesterday stays In progress
   const refreshed = await refresh(userId, now);
   lap.push(`repeats ${Date.now() - t0}`);
   const today = localNow(iana, now).date;
@@ -170,6 +171,7 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     ongoing,
     recent,
     presets,
+    crossColours: { green: names.crossGreen, amber: names.crossAmber, blue: names.crossBlue },   // (17 Dec)
     refreshed,
   };
 }

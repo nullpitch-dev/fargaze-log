@@ -74,3 +74,16 @@ test('one-off notes (?saved=…) are never part of where a page was left', async
   s.leftAt('/entry', '/entry?saved=record&id=abc');
   assert.equal(menuHref('/entry', '/calendar', s.get()), '/entry');
 });
+
+test('Back onto a form: an old form is stepped over; its own pop-up closing is not (17 Dec)', async () => {
+  const { stepsOver } = await import('@/lib/kept/store');
+  const form = '/entry/edit?id=1', draft = (dirty: boolean) => ({ url: form, dirty, label: 'x' });
+  assert.equal(stepsOver(form, form, draft(false)), false);            // a drop-down closed, nothing changed yet
+  assert.equal(stepsOver(form, form, null), false);
+  assert.equal(stepsOver('/search', form, null), true);                // an old form: stepped over
+  assert.equal(stepsOver('/search', form, draft(false)), true);
+  assert.equal(stepsOver('/search', form, draft(true)), false);        // the waiting draft
+  assert.equal(stepsOver('/search', '/calendar', null), false);        // not a form
+  assert.equal(stepsOver(form, form, null, true), true);               // two old entries of one form
+  assert.equal(stepsOver('/search', '/entry/edit?id=1&back=/calendar', { url: '/entry/edit?id=1&back=%2Fcalendar', dirty: true, label: 'x' }), false);
+});
