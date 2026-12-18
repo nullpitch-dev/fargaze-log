@@ -27,6 +27,8 @@ export interface OutboxItem {
   meta?: { op: 'start' | 'onTime' | 'nowDone' | 'done' | 'end'; target: string; recordId?: string; at: any; item: any };
   /** (11 Dec) An edit of a record or plan Now showed: body { form, base }, merged by the server. */
   edit?: { target: string; plan: boolean };
+  /** (v4.91, §15.28.5) Why the page kept it: what set the weak-signal flag, or 'offline'. */
+  why?: string;
 }
 
 /** The outbox ID of a waiting edit: one per record or plan (a second edit replaces it). */
@@ -50,7 +52,7 @@ function write(items: OutboxItem[]) {
 export function putOutbox(item: Omit<OutboxItem, 'at' | 'state'> & Partial<Pick<OutboxItem, 'at' | 'state'>>) {
   const items = listOutbox();
   const i = items.findIndex(x => x.id === item.id);
-  const next: OutboxItem = { at: Date.now(), ...item, state: 'waiting', error: undefined, problems: undefined };
+  const next: OutboxItem = { at: Date.now(), why: weakWhy(), ...item, state: 'waiting', error: undefined, problems: undefined };
   if (i >= 0) items[i] = { ...next, at: items[i].at }; else items.push(next);
   write(items);
   void flushOutbox();
@@ -87,7 +89,7 @@ export async function readWithin(url: string, ms = 8000): Promise<Response> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), Math.max(ms, 4000));
   try { return await fetch(url, { cache: 'no-store', signal: ctl.signal }); }
-  catch (e) { if (isNoSignal(e)) noteNoSignal(); throw e; }
+  catch (e) { if (isNoSignal(e)) noteNoSignal(whyOf(url, e, Math.max(ms, 4000))); throw e; }
   finally { clearTimeout(t); }
 }
 
@@ -96,24 +98,42 @@ export async function readWithin(url: string, ms = 8000): Promise<Response> {
 // no answer in time), the next minute waits only WEAK_WAIT before the phone keeps the entry —
 // wifi that connects but goes nowhere made Stamp and + New wait the full time each time.
 const WEAK_KEY = 'fg-weak-until', WEAK_FOR = 60000, WEAK_WAIT = 2500;
+// (v4.91, §15.28.5) The flag also says what set it, so On phone can show why (18 Dec: an edit
+// was kept on the PC on home wifi, and the log couldn't say which request had been slow).
+const WHY_KEY = 'fg-weak-why';
 export function seemsOffline(): boolean {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
   try { return Number(sessionStorage.getItem(WEAK_KEY) || 0) > Date.now(); } catch { return false; }
 }
-export function noteNoSignal() { try { sessionStorage.setItem(WEAK_KEY, String(Date.now() + WEAK_FOR)); } catch { /* none */ } }
-export function noteSignal() { try { sessionStorage.removeItem(WEAK_KEY); } catch { /* none */ } }
+export function noteNoSignal(why = '') {
+  try { sessionStorage.setItem(WEAK_KEY, String(Date.now() + WEAK_FOR)); sessionStorage.setItem(WHY_KEY, why); } catch { /* none */ }
+}
+export function noteSignal() { try { sessionStorage.removeItem(WEAK_KEY); sessionStorage.removeItem(WHY_KEY); } catch { /* none */ } }
+/** Why the page would keep a save now: 'offline', what set the weak flag, or undefined. */
+export function weakWhy(): string | undefined {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'the device said it was offline';
+  try { return seemsOffline() ? sessionStorage.getItem(WHY_KEY) || 'a request in the last minute failed' : undefined; } catch { return undefined; }
+}
+/** "/api/records/x gave up after 5 s" — the address without its query, and what happened. */
+export function whyOf(url: string, e: unknown, ms: number): string {
+  let path = url;
+  try { path = new URL(url, 'http://x').pathname; } catch { /* as it is */ }
+  const n = (e as any)?.name;
+  return `${path} ${n === 'AbortError' || n === 'TimeoutError' ? `gave up after ${+(ms / 1000).toFixed(1)} s` : 'failed to connect'}`;
+}
 
 export async function fetchWithin(url: string, init: RequestInit, ms = 12000): Promise<Response> {
   const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), seemsOffline() ? Math.min(ms, WEAK_WAIT) : ms);
+  const wait = seemsOffline() ? Math.min(ms, WEAK_WAIT) : ms;
+  const t = setTimeout(() => ctl.abort(), wait);
   try {
     const r = await fetch(url, { ...init, signal: ctl.signal });
     // A wifi login page answering for the server is no signal (24 Nov).
-    if (r.redirected && new URL(r.url).origin !== window.location.origin) { noteNoSignal(); throw new TypeError('Redirected away: no signal'); }
+    if (r.redirected && new URL(r.url).origin !== window.location.origin) { noteNoSignal('redirected to a wifi sign-in page'); throw new TypeError('Redirected away: no signal'); }
     if (!r.headers.get('x-offline-from-cache')) noteSignal();
     return r;
   } catch (e) {
-    if (isNoSignal(e)) noteNoSignal();
+    if (isNoSignal(e)) noteNoSignal(whyOf(url, e, wait));
     throw e;
   } finally { clearTimeout(t); }
 }

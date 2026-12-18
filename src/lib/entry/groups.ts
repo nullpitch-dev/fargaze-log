@@ -8,6 +8,8 @@
 // An activity without rules takes its category's: the groups most of its activities
 // show (shown by at least half; required only where all of them require it).
 
+import { runningAllDay } from './allday';
+
 export interface EntryGroup { key: string; label: string; paths: string[] }
 
 export const ENTRY_GROUPS: EntryGroup[] = [
@@ -78,10 +80,11 @@ export function rulesFor(
   return { required, shown: [...new Set([...shown, ...required])], from: 'category' };
 }
 
-/** Still going: a start time and no end time (an all-day record is never open). */
+/** Still going: a start time and no end time; or (v4.91, §15.28) a record started all day
+ *  with a planned end on a later day and no End. Other all-day records are never open. */
 export function isOpen(doc: any): boolean {
   const s = doc?.start?.hour, e = doc?.end?.hour;
-  return !!(s && String(s).trim()) && !(e && String(e).trim());
+  return (!!(s && String(s).trim()) && !(e && String(e).trim())) || runningAllDay(doc ?? {});
 }
 
 /** The required groups a record lacks (labels). Hyoje, 8 Nov: an open record may lack

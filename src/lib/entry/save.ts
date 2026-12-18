@@ -102,7 +102,7 @@ export async function checkEntry(userId: string, form: RecordForm, opts: { base?
   }
   // An open record may wait for what it lacks (drafts.ts); ending it needs everything.
   const tight = tightenOnEnd(opts.base, doc, [...new Set(problems)], warnings);
-  const relaxed = relaxOpen(doc, tight.problems, tight.warnings);
+  const relaxed = relaxOpen(doc, tight.problems, tight.warnings, kind === 'plan');
   const done = allowUnfinished(opts.base ?? null, doc, relaxed.problems, relaxed.warnings, kind === 'plan');
   return { doc, kind, problems: done.problems, warnings: done.warnings };
 }
@@ -222,11 +222,12 @@ const CHANGED = 'This plan was changed since you opened it. Reload and try again
  *   'now'    Start now — a record starting now, open (End now later); its planned end is
  *            kept on the plan, so In progress can show "planned until …"
  *   'onTime' Started on time — the same, starting at the planned start
- *   'done'   Done as planned — a record with the plan's own times
+ *   'done'   Done as planned — a record with the plan's own times (refused before its end, v4.91)
+ *   'allDay' Start (all day) — v4.91, §15.28: an all-day record starting on now.date, no End
  *   'nowDone' Done now — starts and ends now, for things with no length (paying a bill;
  *            Hyoje, 10 Nov: a long press on Start now)
  */
-export async function confirmPlan(userId: string, id: string, updatedAt: string, how: 'now' | 'onTime' | 'done' | 'nowDone' = 'done', now?: { date: string; hour: string; timezone: string }, recordId?: string) {
+export async function confirmPlan(userId: string, id: string, updatedAt: string, how: 'now' | 'onTime' | 'done' | 'nowDone' | 'allDay' = 'done', now?: { date: string; hour: string; timezone: string }, recordId?: string) {
   if (recordId != null && !mongoose.isValidObjectId(recordId)) return fail(400, 'recordId must be a 24-character hex ID.');
   const p = await loadPlan(userId, id);
   if (!p) return fail(404, 'This plan no longer exists.');
@@ -239,15 +240,21 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
   const form = fromRecord(p);
   // A plan saved before planned ends existed (10 Nov) has its plan in End.
   if (!form.plannedEnd.date && !form.plannedEnd.hour && (form.end.date || form.end.hour)) form.plannedEnd = { ...form.end };
-  const atNow = how === 'now' || how === 'nowDone';
-  if (atNow) {
+  // Start (all day): today's date (the phone's), no time; the plan's planned end stays.
+  if (how === 'allDay') {
+    if (!now?.date) return fail(400, 'Send now: { date, timezone }.');
+    form.start = { date: now.date, hour: '', timezone: now.timezone || form.start.timezone };
+    if (form.plannedEnd.hour || (form.plannedEnd.date && form.plannedEnd.date <= now.date)) form.plannedEnd = { date: '', hour: '', timezone: '' };
+  }
+  const atNow = how === 'now' || how === 'nowDone' || how === 'allDay';
+  if (atNow && how !== 'allDay') {
     if (!now?.date || !now?.hour) return fail(400, 'Send now: { date, hour, timezone }.');
     form.start = { date: now.date, hour: now.hour, timezone: now.timezone || form.start.timezone };
   }
   // A planned end already behind the new start (an overdue plan started or done now) would
   // be refused as "Planned end is before start" (Hyoje, 22 Nov: it should simply work):
   // Done now drops it — the record ends now; Start now keeps the planned length from now.
-  if (atNow && (form.plannedEnd.date || form.plannedEnd.hour)) {
+  if (atNow && how !== 'allDay' && (form.plannedEnd.date || form.plannedEnd.hour)) {
     const at = (x: { date: string; hour: string }) => daysBetween('2000-01-01', x.date) * 1440 + minutesOfHour(x.hour);
     const planned = fromRecord(p);
     const pe = { date: form.plannedEnd.date || planned.start.date, hour: form.plannedEnd.hour };
@@ -268,6 +275,9 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
   // The lists may have changed since it was planned (a rename, a merge): check again.
   const c = await checkEntry(userId, form, { base: p, selfId: String(p._id), now: atNow ? Number.MAX_SAFE_INTEGER : undefined, kind: 'record' });
   if (c.problems.length) return fail(422, 'Not saved: adjust it first.', c.problems);
+  // (v4.91, §15.28) Done before its planned end: its End would be in the future (Hyoje, 18 Dec:
+  // the winter break done on its first day). The End moves to the planned end, so: no End.
+  if (how === 'done' && !c.doc.end?.year) return fail(409, `It ends on ${form.plannedEnd.date || form.end.date}: use Start (all day) until then.`);
   try {
     const made = await happen(userId, p, c.doc, 'confirmed', undefined, recordId);
     // §15.17: a one-tap start interrupts what was running; the phone's toast offers Share.

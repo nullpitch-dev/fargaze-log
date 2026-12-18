@@ -22,8 +22,9 @@ const CAN_WAIT: RegExp[] = [
 export const NEEDED_TO_END = ' — needed before it ends';
 
 /** Moves what an open record may lack from problems to warnings. */
-export function relaxOpen(doc: any, problems: string[], warnings: string[]): { problems: string[]; warnings: string[] } {
-  if (!isOpen(doc)) return { problems, warnings };
+export function relaxOpen(doc: any, problems: string[], warnings: string[], plan = false): { problems: string[]; warnings: string[] } {
+  // A plan is never a running record (v4.91: a multi-day all-day plan looks like one).
+  if (plan || !isOpen(doc)) return { problems, warnings };
   const keep: string[] = [], wait: string[] = [];
   for (const p of problems) (CAN_WAIT.some(re => re.test(p)) ? wait : keep).push(p);
   return { problems: keep, warnings: [...warnings, ...wait.map(p => p + NEEDED_TO_END)] };

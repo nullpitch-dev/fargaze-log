@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.90  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.91  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.91","18 Dec 2026","Multi-day all-day plans and records (Hyoje, 18 Dec: the winter break done on its first day showed nowhere). Start (all day) / Started as planned (all day) / End (all day); Done only from the planned end day (the server refuses it before); a record started all day is In progress on its day, Ongoing after; all day at both ends or timed at both ends. On phone shows why the page kept a save (§15.28)."],
     ["4.90","17 Dec 2026","Form fix and Now colours (Hyoje, 17 Dec). The first pick in any drop-down of an untouched form jumped to Now with the Unsaved strip: the drop-down closes through Back, and the v4.87 rule (step over old forms) took that for arriving on an old form (§15.26.1). Now shows the cross activity in a soft colour — 골프 green, 업무 amber, 여행 and 출장 blue, 평시 and any other plain; which ones is set in Names (§15.25.3)."],
     ["4.89","17 Dec 2026","SWEEP AND EFFICIENCY REVIEW (new §15.27, Hyoje 17 Dec). Kept pages: hidden pages no longer measure or follow scrolling (the hidden Calendar re-drew on every change of the page’s size elsewhere; hidden Insights followed every scroll), and re-measure when shown (a resize or fold while hidden left them wrong); one-off menus and pickers close when their page is left. Server: three indexes — by activity (How Often / Since Then / How Long cards, Sleep, Bowel, the cross activity’s periods each looked through every record of all years) and by food / drink item (the form’s ingredients fill). New standing rule: a change that alters an app-wide assumption lists it and sweeps the code for what relies on it before delivery."],
     ["4.88","17 Dec 2026","Kept pages fix (Hyoje, 17 Dec): the “Saved · Undo” toast came back every time Now was revisited. Now’s address after a save (?saved=…&id=…) was remembered as where Now was left, so its menu item went back to it. One-off notes (saved, id, deleted, queued, from, why) are no longer part of where a page was left, and Now shows the toast once per address."],
@@ -3387,6 +3388,28 @@ C(h3("15.27.3 Efficiency: browser"));
 C(bullet("The hidden-page work above was the main waste found. Not changed: the form fetches missing ingredients one item at a time (a few requests for a copied meal — kept sequential to avoid bursts, §15.21)."));
 C(h3("15.27.4 Tests"));
 C(bullet("160 tests; production build; every click-through re-run (kept pages, the draft, Back over forms, the toast, the pop-up, Calendar’s week) plus: Copy recent menu open → Search → resize to 700 px → Calendar: menu closed, month grid measured for 700 px."));
+C(h2("15.28 Multi-day all-day plans and records (v4.91; 18 Dec)"));
+C(p("Hyoje, 18 Dec: the girls’ winter break (an all-day plan, 18 Dec – 5 Jan) showed Done in Coming up. Pressed on its first day, Done made a record 18 Dec – 5 Jan, which then showed nowhere on Now: Done lists records ending today, and In progress / Ongoing never listed an all-day record. A multi-day all-day plan is a period, so it gets Start and End like a timed one, all-day at both ends. Agreed 18 Dec (Hyoje’s design, with names and limits from Claude)."));
+C(h3("15.28.1 What a multi-day all-day plan is"));
+C(bullet("An all-day plan (no start time) whose planned end is a later day than its start. A one-day all-day plan keeps v4.50: Done (all day), long press Done now / Start now."));
+C(bullet("It stays in Coming up from its start day until it is started or done, however many days pass; the Calendar already marks it overdue (red ring and “!”) from the day after its start."));
+C(h3("15.28.2 Buttons"));
+C(bullet("Coming up, a multi-day all-day plan — main button Start (all day): an all-day record starting today (the viewer’s date), no End, keeping the plan’s planned end. Long press: Started as planned (all day) — from the day after its planned start (on its first day it is the same as Start (all day)): starts on its planned date; Start now — a timed start now, the planned end kept (for a period that isn’t really all day but has no start time); Done (all day) — only from its planned end day: a record with the plan’s own dates (18 Dec – 5 Jan)."));
+C(bullet("In progress / Ongoing, a record started all day (no start time, no End) — main button End (all day): ends today (the viewer’s date), no time. Long press: Ended as planned — only from its planned end day. No End now and no Ended at start: a record stays all-day at both ends or timed at both ends. This also applies to the periods already in Ongoing (all-day starts from the sheet, e.g. 여행(기간)): their button becomes End (all day)."));
+C(bullet("A record started with a time (Start now) keeps End now and the long press as before. Its Ended as planned shows only when the planned end has a time: a date-only planned end would give a timed start and a date-only end, which the app reads as still going."));
+C(bullet("All other buttons stay: Started as planned (timed), Ended as planned, Ended at start, End when paused, Done now, Copy, Delete."));
+C(bullet("The server refuses Done on a plan whose planned end hasn’t come yet (“It ends on …: use Start (all day) until then”), so the morning’s mistake can’t happen from an old page or the phone’s queue."));
+C(h3("15.28.3 Where it shows"));
+C(bullet("A record started all day with a planned end after its start day is running: In progress on its start day, Ongoing from the next day, until it is ended. It shows “since <start> · until <planned end>”."));
+C(bullet("Assumption broken: “an all-day record with no End is a one-day record” (Now hid one on its own day, v4.50). Swept 18 Dec: Now (home.ts) changed; save rules (drafts / edit: an open record may wait for its required details, and ending it needs them) now count such a record as open (groups.ts isOpen); the Calendar already drew an all-day record with no End as going up to its planned end or today (isGoing); the cross-activity suggestion already treats no End as still going; How Long and Time Use leave all-day records out; Since Then / How Often count its start day, as for the old periods; the export writes an empty End, as for the old periods. An old all-day record with no End and no later planned end keeps the old rule (hidden on its day, Ongoing after)."));
+C(bullet("Typing the same in the form (start today, End 5 Jan) is unchanged: a new all-day entry for today is a plan (v4.50)."));
+C(h3("15.28.4 Load and offline (the §15.21 questions)"));
+C(bullet("Each button is one POST, as Start / Done / End are now: Start (all day) and Started as planned use /api/entry/plans/<id>/confirm (how allDay / onTime), End (all day) and Ended as planned use /api/entry/records/<id>/end. No new reads; Now’s request is unchanged. With no signal they wait in the phone’s queue as Start / End do (ops start / onTime / end)."));
+C(h3("15.28.5 On phone with a good signal (18 Dec)"));
+C(bullet("Facts (Vercel log, 18 Dec): the second edit (05:16:39) sent no request — the page already counted the signal as weak and kept it; the queue sent it at 05:17:02 and the server took it. Not visible: what set the weak flag (a request in the minute before that ran out of time or failed; the log has no request times)."));
+C(bullet("Change: the page notes what set the flag — the address and how long it waited — and the On phone line shows it (“why: /api/… gave up after 5.0 s”). The rule itself (5 s for an edit, 2.5 s for a minute after a miss) is unchanged until there are numbers."));
+C(h3("15.28.6 Tests"));
+C(bullet("tests/all-day.test.ts: which plans and records are multi-day, which buttons each gets on which day, the server’s Done refusal, Now’s lists (In progress on the start day, Ongoing after, old records as before). Clicked through on a production build with mock data at 1000 and 344 px."));
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3619,7 +3642,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.90 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.91 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3656,6 +3679,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.90.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.90.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.91.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.91.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

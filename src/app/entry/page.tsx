@@ -24,6 +24,7 @@ import { DetailPanel, formatDuration, type LogEntry } from '@/app/_components/Lo
 import { ActionSheet, useLongPress, type SheetAction } from './_components/LongPress';
 import { readWithin, dropOutbox, fetchWithin, flushOutbox, getOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
 import { newEntryId } from '@/lib/entry/forms';
+import { multiDayAllDay, planActions, recordActions, type PlanAction, type RecordAction } from '@/lib/entry/allday';
 import { packAfterNow, packFound } from '@/lib/offline/save-pack';
 
 interface Point { date: string; hour: string; timezone: string }
@@ -493,9 +494,10 @@ function EntryHome() {
     }
   }
   /** A plan happens. The phone names the record, so End now can follow before it is sent. */
-  function confirm(it: Item, how: 'now' | 'onTime' | 'nowDone' | 'done', label: string, done: Toast) {
-    const at = how === 'onTime' || how === 'done' ? it.start : nowPoint();
-    const op = how === 'now' ? 'start' : how;
+  function confirm(it: Item, how: 'now' | 'onTime' | 'nowDone' | 'done' | 'allDay', label: string, done: Toast) {
+    // Start (all day), §15.28: today's date where the viewer is, no time.
+    const at = how === 'onTime' || how === 'done' ? it.start : how === 'allDay' ? { ...nowPoint(), hour: '' } : nowPoint();
+    const op = how === 'now' || how === 'allDay' ? 'start' : how;
     const recordId = newEntryId();
     const body = { updatedAt: it.updatedAt, how, ...(how === 'onTime' || how === 'done' ? {} : { now: at }), recordId };
     const p = fly(it, op, at, `/api/entry/plans/${it.id}/confirm`, body, label, done, recordId);
@@ -528,7 +530,9 @@ function EntryHome() {
 
   // The waiting list says only Started or Ended (Hyoje, 12 Nov); the kind still travels.
   const startNow = (it: Item) => confirm(it, 'now', 'Started', { text: `${it.activity} started` });
-  const startOnTime = (it: Item) => confirm(it, 'onTime', 'Started', { text: `${it.activity} started at ${it.start.hour}` });
+  const startOnTime = (it: Item) => confirm(it, 'onTime', 'Started', { text: it.start.hour ? `${it.activity} started at ${it.start.hour}` : `${it.activity} started on ${dayLabel(it.start.date, localNow(iana).date)}` });
+  // A multi-day all-day plan (§15.28, Hyoje 18 Dec): started today, all day; End (all day) later.
+  const startAllDay = (it: Item) => confirm(it, 'allDay', 'Started', { text: `${it.activity} started (all day)` });
   const deletePlan = (it: Item) => act(`x${it.id}`, () => call(`/api/entry/plans/${it.id}`, 'DELETE', { updatedAt: it.updatedAt }), {
     text: 'Plan deleted',
     undo: async () => { const r = await call(`/api/entry/plans/${it.id}/restore`, 'POST'); return r.ok ? null : r.b.error ?? 'Undo failed'; },
@@ -619,6 +623,8 @@ function EntryHome() {
 
   const endPlanned = (it: Item) => end(it, { date: it.plannedEnd!.date, hour: it.plannedEnd!.hour, timezone: it.plannedEnd!.timezone || it.start.timezone }, 'Ended', { text: `${it.activity} ended as planned` });
   const endNow = (it: Item) => end(it, nowPoint(), 'Ended', { text: `${it.activity} ended` });
+  /** §15.28: a record started all day ends today, all day (no time). */
+  const endAllDay = (it: Item) => end(it, { ...nowPoint(), hour: '' }, 'Ended', { text: `${it.activity} ended (all day)` });
   /** No duration: ends at its own start (a thing done in a moment, recorded afterwards). */
   const endWhenPaused = (it: Item) => { if (it.standing?.state === 'paused') end(it, it.standing.at, 'Ended', { text: `${it.activity} ended at ${it.standing.at.hour}, when ${it.standing.by} began` }); };
   const endAtStart = (it: Item) => end(it, { date: it.start.date, hour: it.start.hour, timezone: it.start.timezone }, 'Ended', { text: `${it.activity} ended at its start` });
@@ -688,7 +694,7 @@ function EntryHome() {
   // copies from log_plan and can also be Started as planned.
   const copyMenu = (it: Item, plan = false) => press(() => setMenu({ title: name(it), actions: [
     { label: 'Copy to new entry', hint: 'Same fields, starting today at its time', run: () => router.push(newHref({ copy: it.id, ...(plan ? { from: 'plan' } : {}) })) },
-    ...(plan ? startedAsPlanned(it) : []),
+    ...(plan ? planActions(it, today).menu.filter(a => a === 'startedAsPlanned' || a === 'startedAllDay').map(a => planAction(it, a)) : []),
     ...(plan && it.repeatId && it.occurrence
       // A repeating plan asks which, as Google Calendar does (25 Nov).
       ? [
@@ -700,27 +706,42 @@ function EntryHome() {
         ? { label: 'Delete', hint: 'Undo on the toast brings it back', run: () => deletePlan(it) }
         : { label: 'Delete', hint: 'It goes to the trash; Undo on the toast brings it back', run: () => deleteRecord(it) }]),
   ] }));
-  // Started as planned: a record from the plan's own start, still going (Hyoje, 11 Nov).
-  const startedAsPlanned = (it: Item) => it.start.hour
-    ? [{ label: `Started as planned (${it.start.hour})`, hint: 'Starts it at its planned start; End now later', run: () => startOnTime(it) }]
-    : [];
-  // A long press on Start now: Done now, for things with no length.
-  const startMenu = (it: Item) => press(() => setMenu({ title: name(it), actions: [
-    ...(!it.start.hour ? [{ label: 'Done (all day)', hint: 'An all-day record on its own day', run: () => doneAllDay(it) }] : []),
-    { label: 'Done now', hint: 'Starts and ends now — for things with no length, like paying a bill', run: () => doneNow(it) },
-    ...startedAsPlanned(it),
-    { label: 'Start now', hint: 'Starts now; End now later', run: () => startNow(it) },
-  ] }));
+  // A plan's buttons (§15.28: allday.ts decides which, by kind and day). Started as planned: a
+  // record from the plan's own start, still going (Hyoje, 11 Nov). Done now: things with no length.
+  const planAction = (it: Item, a: PlanAction) => {
+    const multi = multiDayAllDay(it);
+    switch (a) {
+      case 'startNow': return { label: 'Start now', hint: multi ? 'Starts now, with a time; End now later' : 'Starts now; End now later', run: () => startNow(it) };
+      case 'doneNow': return { label: 'Done now', hint: 'Starts and ends now — for things with no length, like paying a bill', run: () => doneNow(it) };
+      case 'startedAsPlanned': return { label: `Started as planned (${it.start.hour})`, hint: 'Starts it at its planned start; End now later', run: () => startOnTime(it) };
+      case 'doneAllDay': return { label: 'Done (all day)', hint: multi ? `${dayLabel(it.start.date, today)} – ${dayLabel(it.plannedEnd!.date, today)}, as planned` : 'An all-day record on its own day', run: () => doneAllDay(it) };
+      case 'startAllDay': return { label: 'Start (all day)', hint: 'Starts it today, all day; End (all day) later', run: () => startAllDay(it) };
+      case 'startedAllDay': return { label: `Started as planned (${dayLabel(it.start.date, today)})`, hint: 'Starts it on its planned day, all day; End (all day) later', run: () => startOnTime(it) };
+    }
+  };
+  const startMenu = (it: Item) => press(() => setMenu({ title: name(it), actions: planActions(it, today).menu.map(a => planAction(it, a)) }));
 
+  const recordAction = (it: Item, a: RecordAction) => {
+    switch (a) {
+      case 'endedAsPlanned': return { label: `Ended as planned (${it.plannedEnd!.hour || dayLabel(it.plannedEnd!.date, today)})`, hint: 'Ends it at its planned end', run: () => endPlanned(it) };
+      case 'endedAtStart': return { label: `Ended at start (${it.start.hour})`, hint: 'No duration: ends at its start time', run: () => endAtStart(it) };
+      case 'endNow': return { label: 'End now', run: () => endNow(it) };
+      case 'endAllDay': return { label: 'End (all day)', hint: 'Ends it today, all day', run: () => endAllDay(it) };
+    }
+  };
+  /** The main button of a running record (End now, or End (all day) for one started all day). */
+  const endButton = (it: Item) => {
+    const a = recordActions(it, today).main;
+    return <button onClick={() => recordAction(it, a).run()} {...endMenu(it)} disabled={busy !== null} className={`${small} select-none`}>{recordAction(it, a).label}</button>;
+  };
   // A long press on End now: Ended as planned, for when you only remember afterwards;
   // Ended at start (13 Nov) for a moment's activity recorded afterwards (no duration).
   const endMenu = (it: Item) => press(() => setMenu({ title: it.standing?.state === 'shared' ? `${name(it)} — sharing the time with ${it.standing.with.join(', ')}`
     : it.standing?.state === 'background' && it.standing.behind.length ? `${name(it)} — in the background behind ${it.standing.behind.join(', ')}` : name(it), actions: [
     // (5 Dec, §15.17) paused under an interruption and not going back to it
     ...(it.standing?.state === 'paused' && it.standing.at.hour ? [{ label: `End when paused (${it.standing.at.hour})`, hint: `Paused by ${it.standing.by}: ends it then`, run: () => endWhenPaused(it) }] : []),
-    ...(it.plannedEnd && (it.plannedEnd.hour || it.plannedEnd.date) ? [{ label: `Ended as planned (${it.plannedEnd.hour || dayLabel(it.plannedEnd.date, today)})`, hint: 'Ends it at its planned end', run: () => endPlanned(it) }] : []),
-    ...(it.start.hour ? [{ label: `Ended at start (${it.start.hour})`, hint: 'No duration: ends at its start time', run: () => endAtStart(it) }] : []),
-    { label: 'End now', run: () => endNow(it) },
+    // §15.28 (allday.ts): all day at both ends or timed at both ends; as planned only once due.
+    ...recordActions(it, today).menu.map(a => recordAction(it, a)),
   ] }));
 
   // Changed on the phone (slice 3): nothing to open yet; a long press takes it back.
@@ -839,7 +860,7 @@ function EntryHome() {
                       )}
                       <span className={`block text-xs truncate ${x.state === 'refused' ? 'text-red-700 dark:text-red-300' : 'text-stone-500 dark:text-zinc-400'}`}>
                         {/* The time it was pressed stays visible when refused (22 Nov). */}
-                        {x.state === 'refused' ? `${x.when.split(' ')[1] ? `${x.when.split(' ')[1]} · ` : ''}Not saved: ${x.problems?.[0] ?? x.error ?? 'refused'}` : <>{[dayLabel(x.when.split(' ')[0], today), x.when.split(' ')[1]].filter(Boolean).join(' · ')}<span className={onPhone}>On phone</span></>}
+                        {x.state === 'refused' ? `${x.when.split(' ')[1] ? `${x.when.split(' ')[1]} · ` : ''}Not saved: ${x.problems?.[0] ?? x.error ?? 'refused'}` : <>{[dayLabel(x.when.split(' ')[0], today), x.when.split(' ')[1]].filter(Boolean).join(' · ')}<span className={onPhone}>On phone</span>{x.why && <span title={x.why}> · why: {x.why}</span>}</>}
                       </span>
                     </div>
                   </li>
@@ -881,10 +902,12 @@ function EntryHome() {
           {view.comingUp.length > 0 ? (
             <ul className={card}>
               {view.comingUp.map(it => row(it,
-                // An all-day plan's button is Done (29 Nov); a long press still offers Start now.
-                !it.start.hour
-                  ? <button onClick={() => doneAllDay(it)} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>Done</button>
-                  : <button onClick={() => startNow(it)} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>Start now</button>,
+                // An all-day plan's button is Done (29 Nov); a multi-day one's Start (all day) (§15.28).
+                (() => {
+                  const a = planActions(it, today).main;
+                  const label = a === 'doneAllDay' ? 'Done' : planAction(it, a).label;
+                  return <button onClick={() => planAction(it, a).run()} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>{label}</button>;
+                })(),
                 editHref(it.id, true),
                 `${when(it, today)}${it.repeat ? ' · repeats' : ''}`, true))}
             </ul>
@@ -896,7 +919,7 @@ function EntryHome() {
           {view.inProgress.length > 0 ? (
             <ul className={card}>
               {view.inProgress.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
-                <button onClick={() => endNow(it)} {...endMenu(it)} disabled={busy !== null} className={`${small} select-none`}>End now</button>,
+                endButton(it),
                 editHref(it.id),
                 `since ${when(it, today, true, false).replace(/^(Today|Yesterday|Tomorrow)/, m => m.toLowerCase())}${until(it, today)}`))}
             </ul>
@@ -919,7 +942,7 @@ function EntryHome() {
             </summary>
             <ul className={`${card} mt-2`}>
               {view.ongoing.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
-                <button onClick={() => endNow(it)} {...endMenu(it)} disabled={busy !== null} className={`${small} select-none`}>End now</button>,
+                endButton(it),
                 editHref(it.id), `since ${when(it, today, true, false)}${until(it, today)}`))}
             </ul>
           </details>

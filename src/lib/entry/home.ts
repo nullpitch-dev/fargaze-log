@@ -64,7 +64,18 @@ const dateOf = (p: any) => (p?.year && p?.month && p?.day ? `${p.year}-${pad(p.m
 const key = (p: { date: string; hour: string }) => `${p.date} ${(p.hour || '0:00').padStart(5, '0')}`;
 /** Newest first by the real moment (14 Dec: by own wall clock, 18:00 KST sat above 10:23 GMT). */
 const newestFirst = (a: any, b: any) => ((b.at ?? 0) - (a.at ?? 0)) || key(b.start).localeCompare(key(a.start));
+import { runningAllDay } from './allday';
 const isOpenRec = (r: any) => !r?.end?.year || (!!r?.start?.hour && !r?.end?.hour);
+
+/** Pure (v4.91): which of Now's lists a record with no End goes in, by its start day where the
+ *  viewer is (`day`). An all-day one is going only when started all day with a later planned
+ *  end (§15.28); others of its kind are done on their day (v4.50) and periods after it. */
+export function openListOf(r: any, day: string, today: string, yesterday: string, sleep: string): 'inProgress' | 'ongoing' | null {
+  if (!String(r.start?.hour ?? '').trim() && (day > today || (day === today && !runningAllDay(r)))) return null;
+  if (day === today || (day === yesterday && r.activity?.name === sleep)) return 'inProgress';
+  if (day < today) return 'ongoing';
+  return 'inProgress';                  // started later today (a time set ahead by hand)
+}
 
 export async function home(userId: string, iana = 'Europe/London', now = Date.now()) {
   // Speed (25 Nov): the repeats first (they may make today's plans), then every other read at
@@ -128,12 +139,13 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     // Its own planned end (10 Nov); one started from a plan before then: the plan's end.
     // (v4.50) An all-day record with no End is not "going" today or ahead: on its day it is
     // done (made before v4.50, from an all-day plan); a past one stays in Ongoing (periods).
-    if (!String(r.start?.hour ?? '').trim() && day >= today) continue;
+    // (v4.91, §15.28) One started all day with a later planned end is going: In progress on
+    // its day, Ongoing after (it had shown nowhere: the winter break, 18 Dec).
+    const list = openListOf(r, day, today, yesterday, SLEEP);
+    if (!list) continue;
     const it: any = item(r, r.plannedEnd?.year ? {} : { plannedEnd: plannedEnd.get(String(r._id)) ?? null }, iana);
     if (!r.plannedEnd?.year && it.here) it.here.plannedEnd = plannedHere.get(String(r._id)) ?? null;
-    if (day === today || (day === yesterday && r.activity?.name === SLEEP)) inProgress.push(it);
-    else if (day < today) ongoing.push(it);
-    else inProgress.push(it);           // started later today (a time set ahead by hand)
+    (list === 'inProgress' ? inProgress : ongoing).push(it);
   }
   for (const r of unfinished as any[]) {
     if ((open as any[]).some(o => String(o._id) === String(r._id))) continue;
