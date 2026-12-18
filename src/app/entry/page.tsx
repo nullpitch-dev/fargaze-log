@@ -24,7 +24,7 @@ import { DetailPanel, formatDuration, type LogEntry } from '@/app/_components/Lo
 import { ActionSheet, useLongPress, type SheetAction } from './_components/LongPress';
 import { readWithin, dropOutbox, fetchWithin, flushOutbox, getOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
 import { newEntryId } from '@/lib/entry/forms';
-import { atDays, atProblem, multiDayAllDay, planActions, recordActions, suggestAt, type AtAction, type DayTime, type PlanAction, type RecordAction } from '@/lib/entry/allday';
+import { atDays, atProblem, multiDayAllDay, planActions, plannedOver, recordActions, suggestAt, type AtAction, type DayTime, type PlanAction, type RecordAction } from '@/lib/entry/allday';
 import { AtBox } from './_components/AtBox';
 import { packAfterNow, packFound } from '@/lib/offline/save-pack';
 
@@ -709,7 +709,7 @@ function EntryHome() {
   // copies from log_plan and can also be Started as planned.
   const copyMenu = (it: Item, plan = false) => press(() => setMenu({ title: name(it), actions: [
     { label: 'Copy to new entry', hint: 'Same fields, starting today at its time', run: () => router.push(newHref({ copy: it.id, ...(plan ? { from: 'plan' } : {}) })) },
-    ...(plan ? planActions(it, today).menu.filter(a => a === 'startedAsPlanned' || a === 'startedAllDay').map(a => planAction(it, a)) : []),
+    ...(plan ? planActions(it, today, plannedOver(hereOf(it), localNow(iana))).menu.filter(a => a === 'startedAsPlanned' || a === 'startedAllDay').map(a => planAction(it, a)) : []),
     ...(plan && it.repeatId && it.occurrence
       // A repeating plan asks which, as Google Calendar does (25 Nov).
       ? [
@@ -728,6 +728,7 @@ function EntryHome() {
     switch (a) {
       case 'startNow': return { label: 'Start now', hint: multi ? 'Starts now, with a time; End now later' : 'Starts now; End now later', run: () => startNow(it) };
       case 'doneNow': return { label: 'Done now', hint: 'Starts and ends now — for things with no length, like paying a bill', run: () => doneNow(it) };
+      case 'doneAsPlanned': return { label: `Done as planned (${it.start.hour}${it.plannedEnd?.hour && it.plannedEnd.hour !== it.start.hour ? `–${it.plannedEnd.hour}` : ''})`, hint: 'Done at its planned times', run: () => confirm(it, 'done', 'Done', { text: `${it.activity} done as planned` }) };
       case 'startedAsPlanned': return { label: `Started as planned (${it.start.hour})`, hint: 'Starts it at its planned start; End now later', run: () => startOnTime(it) };
       case 'doneAllDay': return { label: 'Done (all day)', hint: multi ? `${dayLabel(it.start.date, today)} – ${dayLabel(it.plannedEnd!.date, today)}, as planned` : 'An all-day record on its own day', run: () => doneAllDay(it) };
       case 'startAllDay': return { label: 'Start (all day)', hint: 'Starts it today, all day; End (all day) later', run: () => startAllDay(it) };
@@ -736,7 +737,7 @@ function EntryHome() {
       case 'startedAllDay': return { label: `Started as planned (${dayLabel(it.start.date, today)})`, hint: 'Starts it on its planned day, all day; End (all day) later', run: () => startOnTime(it) };
     }
   };
-  const startMenu = (it: Item) => press(() => setMenu({ title: name(it), actions: planActions(it, today).menu.map(a => planAction(it, a)) }));
+  const startMenu = (it: Item) => press(() => setMenu({ title: name(it), actions: planActions(it, today, plannedOver(hereOf(it), localNow(iana))).menu.map(a => planAction(it, a)) }));
 
   const recordAction = (it: Item, a: RecordAction) => {
     switch (a) {
@@ -922,7 +923,7 @@ function EntryHome() {
               {view.comingUp.map(it => row(it,
                 // An all-day plan's button is Done (29 Nov); a multi-day one's Start (all day) (§15.28).
                 (() => {
-                  const a = planActions(it, today).main;
+                  const a = planActions(it, today, plannedOver(hereOf(it), localNow(iana))).main;
                   const label = a === 'doneAllDay' ? 'Done' : planAction(it, a).label;
                   return <button onClick={() => planAction(it, a).run()} {...startMenu(it)} disabled={busy !== null} className={`${small} select-none`}>{label}</button>;
                 })(),

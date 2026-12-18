@@ -277,7 +277,9 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
   if (c.problems.length) return fail(422, 'Not saved: adjust it first.', c.problems);
   // (v4.91, §15.28) Done before its planned end: its End would be in the future (Hyoje, 18 Dec:
   // the winter break done on its first day). The End moves to the planned end, so: no End.
-  if (how === 'done' && !c.doc.end?.year) return fail(409, `It ends on ${form.plannedEnd.date || form.end.date}: use Start (all day) until then.`);
+  if (how === 'done' && !c.doc.end?.year) return fail(409, form.start.hour
+    ? `It ends at ${form.plannedEnd.hour || form.end.hour}: use Start now or Started as planned until then.`
+    : `It ends on ${form.plannedEnd.date || form.end.date}: use Start (all day) until then.`);
   try {
     const made = await happen(userId, p, c.doc, 'confirmed', undefined, recordId);
     // §15.17: a one-tap start interrupts what was running; the phone's toast offers Share.

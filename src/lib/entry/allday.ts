@@ -33,13 +33,14 @@ export function runningAllDay(x: { start?: AnyPoint; end?: AnyPoint; plannedEnd?
   return multiDayAllDay(x) && !dayOf(x.end);
 }
 
-export type PlanAction = 'startAllDay' | 'startedAllDay' | 'startNow' | 'doneAllDay' | 'doneNow' | 'startedAsPlanned' | 'startedAt' | 'doneAt';
+export type PlanAction = 'startAllDay' | 'startedAllDay' | 'startNow' | 'doneAllDay' | 'doneNow' | 'startedAsPlanned' | 'startedAt' | 'doneAt' | 'doneAsPlanned';
 export type RecordAction = 'endAllDay' | 'endedAsPlanned' | 'endedAtStart' | 'endNow' | 'endedAt';
 
 /** A plan on Now: its main button and its long-press menu (in menu order), on `today`. */
-export function planActions(it: { start: AnyPoint; plannedEnd?: AnyPoint }, today: string): { main: PlanAction; menu: PlanAction[] } {
+export function planActions(it: { start: AnyPoint; plannedEnd?: AnyPoint }, today: string, over = false): { main: PlanAction; menu: PlanAction[] } {
   // (v4.93, §15.29) Started at… / Done at… / Ended at…: a time (and day) picked in a small box.
-  if (hasHour(it.start)) return { main: 'startNow', menu: ['doneNow', 'doneAt', 'startedAsPlanned', 'startedAt', 'startNow'] };
+  // (v4.97) Done as planned, first, once its planned end has passed (`over`, plannedOver).
+  if (hasHour(it.start)) return { main: 'startNow', menu: [...(over ? ['doneAsPlanned' as const] : []), 'doneNow', 'doneAt', 'startedAsPlanned', 'startedAt', 'startNow'] };
   if (!multiDayAllDay(it)) return { main: 'doneAllDay', menu: ['doneAllDay', 'doneNow', 'doneAt', 'startNow'] };
   const start = dayOf(it.start), end = dayOf(it.plannedEnd);
   // From its planned end day: Done (all day) — a Start (all day) then would be a one-day record.
@@ -64,6 +65,16 @@ export function recordActions(it: { start: AnyPoint; plannedEnd?: AnyPoint | nul
 // time (and the day if needed), Save. The box is filled in with the planned time — the real
 // one is usually near it — unless that is still to come or there is none: then now. All in
 // the viewer's clock (Now's `here` points).
+
+/** (v4.97, Hyoje 18 Dec: he meant Done as planned, tapped Started as planned) A timed plan's
+ *  planned end (or its start, with none) has passed by `now`: Done as planned can be offered. */
+export function plannedOver(it: { start: AnyPoint; plannedEnd?: AnyPoint | null }, now: DayTime): boolean {
+  if (!hasHour(it.start)) return false;
+  const end = hasHour(it.plannedEnd)
+    ? { date: dayOf(it.plannedEnd) || dayOf(it.start), hour: String(it.plannedEnd!.hour) }
+    : { date: dayOf(it.start), hour: String(it.start!.hour) };
+  return !!end.date && `${end.date} ${end.hour.padStart(5, '0')}` <= `${now.date} ${now.hour.padStart(5, '0')}`;
+}
 
 export type AtAction = 'startedAt' | 'doneAt' | 'endedAt';
 export interface DayTime { date: string; hour: string }

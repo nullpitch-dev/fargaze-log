@@ -1,7 +1,7 @@
 // Multi-day all-day plans and records (Design §15.28, Hyoje 18 Dec: the winter break).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { multiDayAllDay, runningAllDay, planActions, recordActions, suggestAt, atDays, atProblem, fromInputTime, toInputTime } from '@/lib/entry/allday';
+import { multiDayAllDay, runningAllDay, planActions, plannedOver, recordActions, suggestAt, atDays, atProblem, fromInputTime, toInputTime } from '@/lib/entry/allday';
 import { isOpen } from '@/lib/entry/groups';
 import { relaxOpen } from '@/lib/entry/drafts';
 import { openListOf } from '@/lib/entry/home';
@@ -99,4 +99,17 @@ test('the box offers days up to today; Ended at… from the start day; refuses t
   assert.equal(atProblem('startedAt', reading, { date: '2026-12-18', hour: '17:01' }, now), 'That time hasn’t come yet');
   assert.equal(atProblem('doneAt', reading, { date: '2026-12-18', hour: '' }, now), 'Pick a day and a time');
   assert.equal(toInputTime('9:05'), '09:05'); assert.equal(fromInputTime('09:05'), '9:05'); assert.equal(fromInputTime('16:15'), '16:15');
+});
+
+test('Done as planned on a timed plan, first, once its planned end has passed (v4.97)', () => {
+  const pickup = { start: P('2026-12-18', '12:00'), plannedEnd: P('2026-12-18', '12:00') };
+  assert.equal(plannedOver(pickup, { date: '2026-12-18', hour: '12:30' }), true);
+  assert.equal(plannedOver(pickup, { date: '2026-12-18', hour: '11:59' }), false);
+  const lesson = { start: P('2026-12-18', '9:00'), plannedEnd: P('2026-12-18', '10:00') };
+  assert.equal(plannedOver(lesson, { date: '2026-12-18', hour: '9:30' }), false);       // under way
+  assert.equal(plannedOver({ start: P('2026-12-18', '11:00'), plannedEnd: null }, { date: '2026-12-18', hour: '11:00' }), true);   // no end: its start
+  assert.equal(plannedOver({ start: P('2026-12-18'), plannedEnd: null }, { date: '2026-12-19', hour: '9:00' }), false);           // all day: not this
+  assert.deepEqual(planActions(pickup, '2026-12-18', true).menu, ['doneAsPlanned', 'doneNow', 'doneAt', 'startedAsPlanned', 'startedAt', 'startNow']);
+  assert.equal(planActions(pickup, '2026-12-18', true).main, 'startNow');
+  assert.ok(!planActions(pickup, '2026-12-18', false).menu.includes('doneAsPlanned'));
 });
