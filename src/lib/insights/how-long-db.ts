@@ -20,8 +20,8 @@ const SPLIT_FIELDS = {
   'start.year': 1, 'start.month': 1, 'start.day': 1, 'start.hour': 1,
   'end.year': 1, 'end.month': 1, 'end.day': 1, 'end.hour': 1, overlap: 1,
 };
-/** Windows per read: one $or of this many ranges (a card over 5 years may have ~1,000). */
-const WINDOWS_PER_READ = 200;
+/** Windows per read: one $or of this many windows, two index ranges each (a card over 5 years may have ~1,000). */
+const WINDOWS_PER_READ = 100;
 
 /** Every card for the list. `today` = the viewer's local date. Sum: the query only fetches
  *  each record's start and end; the lengths are worked out in rowOf (pure, tested).
@@ -41,15 +41,19 @@ export async function loadHowLong(userId: string, items: HowOftenItem[], today: 
   const names = await loadNames(userId);
   const settings = await CalendarSettings.findOne({ userId }, { hiddenNames: 1 }).lean() as any;
   const hidden = new Set<string>(settings?.hiddenNames ?? names.hiddenByDefault);
-  // The records around each card's records: every record touching its windows (Time Use's own
-  // read, by wall clock with a day either side), a few hundred windows per read.
+  // The records around each card's records: those starting or ending inside its windows (by wall
+  // clock, a day either side). Both ends bounded, so each window reads only its own days through
+  // the start / end indexes (v4.95, measured 18 Dec: "start before the window's end" alone read
+  // every older record again for each window — 2.7–3.3 s for 5,402 records). Not read: a record
+  // starting before a window and ending after it (over two days long, wrapped round the card's).
   const around = await Promise.all(perItem.map(async own => {
     const wins = aroundWindows(own as any[]);
     const reads: Promise<any[]>[] = [];
     for (let i = 0; i < wins.length; i += WINDOWS_PER_READ) {
-      reads.push(Log.find({ userId, $or: wins.slice(i, i + WINDOWS_PER_READ).map(([s, e]) => ({
-        'start.datetime': { $lt: new Date(e) }, 'end.datetime': { $gt: new Date(s) },
-      })) }, SPLIT_FIELDS).lean() as any);
+      reads.push(Log.find({ userId, $or: wins.slice(i, i + WINDOWS_PER_READ).flatMap(([s, e]) => [
+        { 'start.datetime': { $gte: new Date(s), $lt: new Date(e) } },
+        { 'end.datetime': { $gt: new Date(s), $lte: new Date(e) } },
+      ]) }, SPLIT_FIELDS).lean() as any);
     }
     return (await Promise.all(reads)).flat();
   }));
