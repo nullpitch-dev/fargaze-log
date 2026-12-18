@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.92  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.93  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.93","18 Dec 2026","Started at… / Done at… / Ended at… on Now’s long-press menus: a small box with the day and time, filled in with the planned time or now (Hyoje, 18 Dec: a plan started a few minutes late, a bill paid at 11:10) (§15.29)."],
     ["4.92","18 Dec 2026","On phone’s reason in plain words (Hyoje, 18 Dec: the address was too technical): “The server didn’t answer within 6 s (saving a plan)” (§15.28.5)."],
     ["4.91","18 Dec 2026","Multi-day all-day plans and records (Hyoje, 18 Dec: the winter break done on its first day showed nowhere). Start (all day) / Started as planned (all day) / End (all day); Done only from the planned end day (the server refuses it before); a record started all day is In progress on its day, Ongoing after; all day at both ends or timed at both ends. On phone shows why the page kept a save (§15.28)."],
     ["4.90","17 Dec 2026","Form fix and Now colours (Hyoje, 17 Dec). The first pick in any drop-down of an untouched form jumped to Now with the Unsaved strip: the drop-down closes through Back, and the v4.87 rule (step over old forms) took that for arriving on an old form (§15.26.1). Now shows the cross activity in a soft colour — 골프 green, 업무 amber, 여행 and 출장 blue, 평시 and any other plain; which ones is set in Names (§15.25.3)."],
@@ -3411,6 +3412,20 @@ C(bullet("Facts (Vercel log, 18 Dec): the second edit (05:16:39) sent no request
 C(bullet("Change: the page notes what set the flag — the address and how long it waited — and the On phone line shows it in plain words (v4.92, Hyoje: the address was too technical) — “The server didn’t answer within 6 s (saving a plan)”, “Couldn’t reach the server (checking the form)”, “Your device said it was offline”, “A wifi sign-in page answered instead of the server”. The rule itself (5 s for an edit, 2.5 s for a minute after a miss) is unchanged until there are numbers."));
 C(h3("15.28.6 Tests"));
 C(bullet("tests/all-day.test.ts: which plans and records are multi-day, which buttons each gets on which day, the server’s Done refusal, Now’s lists (In progress on the start day, Ongoing after, old records as before). Clicked through on a production build with mock data at 1000 and 344 px."));
+C(h2("15.29 Started at… / Done at… / Ended at… (v4.93; 18 Dec)"));
+C(p("Hyoje, 18 Dec: a plan for 16:10 started at 16:15 and recorded at 17:00 (or a phone bill due at 11:00, paid at 11:10, recorded at 12:00) took Started as planned / End now / Done now and then an edit, or the form — not smooth. Agreed 18 Dec: a picked time from the long-press menu, with the day in the same box."));
+C(h3("15.29.1 Where"));
+C(bullet("A timed plan: Started at… (starts it then; End now later) and Done at… (starts and ends then — a moment, like Done now). A one-day plan with no start time: Done at…. A running record with a start time: Ended at…."));
+C(bullet("Not on a multi-day plan with no start time (a moment doesn’t fit a period) or a record started all day (§15.28: all day at both ends)."));
+C(h3("15.29.2 The box"));
+C(bullet("Opened from the long-press menu, over Now: the item’s name, a Day field and a Time field, Cancel and Save. Back, Escape or a tap outside closes it, like the menu."));
+C(bullet("Filled in for you (Hyoje): Started at… and Done at… — the planned start; Ended at… — the planned end if it has a time; otherwise, or when that time is still to come, now (Coming up also lists plans later today). The day goes with the time it fills in (a planned end of yesterday 23:00 → yesterday)."));
+C(bullet("Day: up to today; for Ended at… from the record’s start day (ending yesterday’s record the next morning). Save is off, with the reason, for a time still to come or (Ended at…) before the start."));
+C(bullet("All in the viewer’s clock, as everything on Now (§15.18 here points); saved with the viewer’s zone code for that day and time."));
+C(h3("15.29.3 Requests and offline"));
+C(bullet("No new server code: Started at… is Start now with the picked point (confirm how now), Done at… is Done now (how nowDone), Ended at… is End now (records/<id>/end). One POST per press, as before; with no signal it waits in the phone’s queue the same way. The server already refuses an End before the start."));
+C(h3("15.29.4 Tests"));
+C(bullet("tests/all-day.test.ts (+3): which items get which option, the time and day filled in, the limits. Clicked through on a production build at 1000 and 344 px (31 checks: the menus, the filled-in values, Back, the limits, the requests sent); the §15.28 and §15.26 click-throughs rerun."));
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3643,7 +3658,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.92 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.93 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3680,6 +3695,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.92.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.92.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.93.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.93.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

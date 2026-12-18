@@ -24,7 +24,8 @@ import { DetailPanel, formatDuration, type LogEntry } from '@/app/_components/Lo
 import { ActionSheet, useLongPress, type SheetAction } from './_components/LongPress';
 import { readWithin, dropOutbox, fetchWithin, flushOutbox, getOutbox, isNoSignal, keepRefused, retryOutbox, listOutbox, onOutbox, outboxOn, putOutbox, updateOutbox, type OutboxItem } from '@/lib/offline/outbox';
 import { newEntryId } from '@/lib/entry/forms';
-import { multiDayAllDay, planActions, recordActions, type PlanAction, type RecordAction } from '@/lib/entry/allday';
+import { atDays, atProblem, multiDayAllDay, planActions, recordActions, suggestAt, type AtAction, type DayTime, type PlanAction, type RecordAction } from '@/lib/entry/allday';
+import { AtBox } from './_components/AtBox';
 import { packAfterNow, packFound } from '@/lib/offline/save-pack';
 
 interface Point { date: string; hour: string; timezone: string }
@@ -257,6 +258,9 @@ function EntryHome() {
   const [pane, setPane] = useState<LogEntry | null>(null);
   const [menu, setMenu] = useState<{ title: string; actions: SheetAction[] } | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
+  // (§15.29) Started at… / Done at… / Ended at…: the box for a picked day and time.
+  const [atBox, setAtBox] = useState<{ action: AtAction; it: Item } | null>(null);
+  const closeAtBox = useCallback(() => setAtBox(null), []);
   const press = useLongPress();
   // The note being typed on a stamp (a new stamp opens it at once; Hyoje 10 Nov).
   const [noteFor, setNoteFor] = useState<string | null>(null);
@@ -494,9 +498,10 @@ function EntryHome() {
     }
   }
   /** A plan happens. The phone names the record, so End now can follow before it is sent. */
-  function confirm(it: Item, how: 'now' | 'onTime' | 'nowDone' | 'done' | 'allDay', label: string, done: Toast) {
-    // Start (all day), §15.28: today's date where the viewer is, no time.
-    const at = how === 'onTime' || how === 'done' ? it.start : how === 'allDay' ? { ...nowPoint(), hour: '' } : nowPoint();
+  function confirm(it: Item, how: 'now' | 'onTime' | 'nowDone' | 'done' | 'allDay', label: string, done: Toast, picked?: Point) {
+    // Start (all day), §15.28: today's date where the viewer is, no time. `picked` (§15.29):
+    // Started at… / Done at… send a picked time the way Start now / Done now send now.
+    const at = how === 'onTime' || how === 'done' ? it.start : how === 'allDay' ? { ...nowPoint(), hour: '' } : picked ?? nowPoint();
     const op = how === 'now' || how === 'allDay' ? 'start' : how;
     const recordId = newEntryId();
     const body = { updatedAt: it.updatedAt, how, ...(how === 'onTime' || how === 'done' ? {} : { now: at }), recordId };
@@ -530,6 +535,16 @@ function EntryHome() {
 
   // The waiting list says only Started or Ended (Hyoje, 12 Nov); the kind still travels.
   const startNow = (it: Item) => confirm(it, 'now', 'Started', { text: `${it.activity} started` });
+  /** §15.29: Started at… / Done at… / Ended at… — the picked day and time in the viewer's zone,
+   *  sent as Start now / Done now / End now send now (same requests, queued the same way). */
+  function saveAt(action: AtAction, it: Item, p: DayTime) {
+    const today = localNow(iana).date;
+    const pt: Point = { ...p, timezone: (zones && zoneCodeFor(iana, p.date, p.hour, zones)) || nowPoint().timezone };
+    const when = `${p.date === today ? '' : `${dayLabel(p.date, today)} `}${p.hour}`;
+    if (action === 'startedAt') confirm(it, 'now', 'Started', { text: `${it.activity} started at ${when}` }, pt);
+    else if (action === 'doneAt') confirm(it, 'nowDone', 'Ended', { text: `${it.activity} done at ${when}` }, pt);
+    else end(it, pt, 'Ended', { text: `${it.activity} ended at ${when}` });
+  }
   const startOnTime = (it: Item) => confirm(it, 'onTime', 'Started', { text: it.start.hour ? `${it.activity} started at ${it.start.hour}` : `${it.activity} started on ${dayLabel(it.start.date, localNow(iana).date)}` });
   // A multi-day all-day plan (§15.28, Hyoje 18 Dec): started today, all day; End (all day) later.
   const startAllDay = (it: Item) => confirm(it, 'allDay', 'Started', { text: `${it.activity} started (all day)` });
@@ -716,6 +731,8 @@ function EntryHome() {
       case 'startedAsPlanned': return { label: `Started as planned (${it.start.hour})`, hint: 'Starts it at its planned start; End now later', run: () => startOnTime(it) };
       case 'doneAllDay': return { label: 'Done (all day)', hint: multi ? `${dayLabel(it.start.date, today)} – ${dayLabel(it.plannedEnd!.date, today)}, as planned` : 'An all-day record on its own day', run: () => doneAllDay(it) };
       case 'startAllDay': return { label: 'Start (all day)', hint: 'Starts it today, all day; End (all day) later', run: () => startAllDay(it) };
+      case 'startedAt': return { label: 'Started at…', hint: 'Pick when it started; End now later', run: () => setAtBox({ action: 'startedAt', it }) };
+      case 'doneAt': return { label: 'Done at…', hint: 'Pick when it was done (starts and ends then)', run: () => setAtBox({ action: 'doneAt', it }) };
       case 'startedAllDay': return { label: `Started as planned (${dayLabel(it.start.date, today)})`, hint: 'Starts it on its planned day, all day; End (all day) later', run: () => startOnTime(it) };
     }
   };
@@ -727,6 +744,7 @@ function EntryHome() {
       case 'endedAtStart': return { label: `Ended at start (${it.start.hour})`, hint: 'No duration: ends at its start time', run: () => endAtStart(it) };
       case 'endNow': return { label: 'End now', run: () => endNow(it) };
       case 'endAllDay': return { label: 'End (all day)', hint: 'Ends it today, all day', run: () => endAllDay(it) };
+      case 'endedAt': return { label: 'Ended at…', hint: 'Pick when it ended', run: () => setAtBox({ action: 'endedAt', it }) };
     }
   };
   /** The main button of a running record (End now, or End (all day) for one started all day). */
@@ -951,6 +969,14 @@ function EntryHome() {
 
       {pane && <DetailPanel entry={pane} onClose={() => setPane(null)} />}
       {menu && <ActionSheet title={menu.title} actions={menu.actions} onClose={closeMenu} />}
+      {atBox && (() => {
+        // §15.29: in the viewer's clock, like everything else on Now.
+        const { action, it } = atBox, h = hereOf(it), now: DayTime = localNow(iana);
+        const view = { start: h.start, plannedEnd: h.plannedEnd };
+        return <AtBox title={name(it)} label={action === 'startedAt' ? 'Started at' : action === 'doneAt' ? 'Done at' : 'Ended at'}
+          first={suggestAt(action, view, now)} {...atDays(action, view, now.date)}
+          problem={p => atProblem(action, view, p, localNow(iana))} onSave={p => saveAt(action, it, p)} onClose={closeAtBox} />;
+      })()}
 
       {toast && (
         <div role="status" className="fixed bottom-4 inset-x-4 z-50 mx-auto max-w-md rounded-lg bg-stone-800 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-3 text-sm flex items-center gap-3 shadow-lg">

@@ -1,7 +1,7 @@
 // Multi-day all-day plans and records (Design §15.28, Hyoje 18 Dec: the winter break).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { multiDayAllDay, runningAllDay, planActions, recordActions } from '@/lib/entry/allday';
+import { multiDayAllDay, runningAllDay, planActions, recordActions, suggestAt, atDays, atProblem, fromInputTime, toInputTime } from '@/lib/entry/allday';
 import { isOpen } from '@/lib/entry/groups';
 import { relaxOpen } from '@/lib/entry/drafts';
 import { openListOf } from '@/lib/entry/home';
@@ -30,8 +30,8 @@ test('a multi-day all-day plan: Start (all day); Started as planned from day 2; 
 });
 
 test('other plans keep their buttons', () => {
-  assert.deepEqual(planActions({ start: P('2026-12-18'), plannedEnd: null }, '2026-12-18'), { main: 'doneAllDay', menu: ['doneAllDay', 'doneNow', 'startNow'] });
-  assert.deepEqual(planActions({ start: P('2026-12-18', '9:00'), plannedEnd: P('2026-12-18', '10:00') }, '2026-12-18'), { main: 'startNow', menu: ['doneNow', 'startedAsPlanned', 'startNow'] });
+  assert.deepEqual(planActions({ start: P('2026-12-18'), plannedEnd: null }, '2026-12-18'), { main: 'doneAllDay', menu: ['doneAllDay', 'doneNow', 'doneAt', 'startNow'] });
+  assert.deepEqual(planActions({ start: P('2026-12-18', '9:00'), plannedEnd: P('2026-12-18', '10:00') }, '2026-12-18'), { main: 'startNow', menu: ['doneNow', 'doneAt', 'startedAsPlanned', 'startedAt', 'startNow'] });
 });
 
 test('running records: all day at both ends or timed at both ends', () => {
@@ -41,8 +41,8 @@ test('running records: all day at both ends or timed at both ends', () => {
   // An old period (all day, no planned end)
   assert.deepEqual(recordActions({ start: P('2025-07-01'), plannedEnd: null }, '2026-12-20'), { main: 'endAllDay', menu: ['endAllDay'] });
   // Started with a time: as before, but a date-only planned end isn't offered (it would never close).
-  assert.deepEqual(recordActions({ start: P('2026-12-18', '9:00'), plannedEnd: P('2026-12-18', '10:00') }, '2026-12-18'), { main: 'endNow', menu: ['endedAsPlanned', 'endedAtStart', 'endNow'] });
-  assert.deepEqual(recordActions({ start: P('2026-12-18', '9:00'), plannedEnd: P('2027-01-05') }, '2026-12-18'), { main: 'endNow', menu: ['endedAtStart', 'endNow'] });
+  assert.deepEqual(recordActions({ start: P('2026-12-18', '9:00'), plannedEnd: P('2026-12-18', '10:00') }, '2026-12-18'), { main: 'endNow', menu: ['endedAsPlanned', 'endedAtStart', 'endedAt', 'endNow'] });
+  assert.deepEqual(recordActions({ start: P('2026-12-18', '9:00'), plannedEnd: P('2027-01-05') }, '2026-12-18'), { main: 'endNow', menu: ['endedAtStart', 'endedAt', 'endNow'] });
 });
 
 test('a record started all day counts as open for the save rules; a plan never does', () => {
@@ -72,4 +72,31 @@ test('On phone says why the page kept it (§15.28.5)', () => {
   assert.equal(whyOf('/api/entry/plans/abc/confirm', abort, 6000, 'POST'), "The server didn't answer within 6 s (starting or finishing a plan)");
   assert.equal(whyOf('https://log.fargaze.co/api/entry/check', new TypeError('Failed to fetch'), 2500, 'POST'), 'Couldn’t reach the server (checking the form)');
   assert.equal(whyOf('/api/records/abc', abort, 8000), "The server didn't answer within 8 s (opening a record)");
+});
+
+// §15.29 (Hyoje, 18 Dec): a plan started late, a bill paid at 11:10 recorded at 12:00.
+const now = { date: '2026-12-18', hour: '17:00' };
+test('Started at… / Done at…: the planned time, unless still to come or none', () => {
+  const pickup = { start: P('2026-12-18', '16:10'), plannedEnd: P('2026-12-18', '16:20') };
+  assert.deepEqual(suggestAt('startedAt', pickup, now), { date: '2026-12-18', hour: '16:10' });
+  assert.deepEqual(suggestAt('doneAt', { start: P('2026-12-18', '11:00') }, now), { date: '2026-12-18', hour: '11:00' });
+  assert.deepEqual(suggestAt('startedAt', { start: P('2026-12-18', '18:00') }, now), now);   // still to come
+  assert.deepEqual(suggestAt('doneAt', { start: P('2026-12-18') }, now), now);              // no start time
+  assert.deepEqual(suggestAt('startedAt', { start: P('2026-12-17', '9:00') }, now), { date: '2026-12-17', hour: '9:00' });
+});
+test('Ended at…: the planned end if it has a time and has passed, else now', () => {
+  assert.deepEqual(suggestAt('endedAt', { start: P('2026-12-17', '21:00'), plannedEnd: P('2026-12-17', '23:00') }, now), { date: '2026-12-17', hour: '23:00' });
+  assert.deepEqual(suggestAt('endedAt', { start: P('2026-12-18', '16:00'), plannedEnd: P('2026-12-18', '18:00') }, now), now);
+  assert.deepEqual(suggestAt('endedAt', { start: P('2026-12-17', '21:00'), plannedEnd: null }, now), now);
+  assert.deepEqual(suggestAt('endedAt', { start: P('2026-12-18', '9:00'), plannedEnd: P('2027-01-05') }, now), now);   // date only
+});
+test('the box offers days up to today; Ended at… from the start day; refuses the future and before the start', () => {
+  const reading = { start: P('2026-12-17', '21:00') };
+  assert.deepEqual(atDays('endedAt', reading, '2026-12-18'), { min: '2026-12-17', max: '2026-12-18' });
+  assert.deepEqual(atDays('startedAt', reading, '2026-12-18'), { max: '2026-12-18' });
+  assert.equal(atProblem('endedAt', reading, { date: '2026-12-17', hour: '23:30' }, now), null);
+  assert.equal(atProblem('endedAt', reading, { date: '2026-12-17', hour: '20:00' }, now), 'That’s before it started (21:00)');
+  assert.equal(atProblem('startedAt', reading, { date: '2026-12-18', hour: '17:01' }, now), 'That time hasn’t come yet');
+  assert.equal(atProblem('doneAt', reading, { date: '2026-12-18', hour: '' }, now), 'Pick a day and a time');
+  assert.equal(toInputTime('9:05'), '09:05'); assert.equal(fromInputTime('09:05'), '9:05'); assert.equal(fromInputTime('16:15'), '16:15');
 });

@@ -33,13 +33,14 @@ export function runningAllDay(x: { start?: AnyPoint; end?: AnyPoint; plannedEnd?
   return multiDayAllDay(x) && !dayOf(x.end);
 }
 
-export type PlanAction = 'startAllDay' | 'startedAllDay' | 'startNow' | 'doneAllDay' | 'doneNow' | 'startedAsPlanned';
-export type RecordAction = 'endAllDay' | 'endedAsPlanned' | 'endedAtStart' | 'endNow';
+export type PlanAction = 'startAllDay' | 'startedAllDay' | 'startNow' | 'doneAllDay' | 'doneNow' | 'startedAsPlanned' | 'startedAt' | 'doneAt';
+export type RecordAction = 'endAllDay' | 'endedAsPlanned' | 'endedAtStart' | 'endNow' | 'endedAt';
 
 /** A plan on Now: its main button and its long-press menu (in menu order), on `today`. */
 export function planActions(it: { start: AnyPoint; plannedEnd?: AnyPoint }, today: string): { main: PlanAction; menu: PlanAction[] } {
-  if (hasHour(it.start)) return { main: 'startNow', menu: ['doneNow', 'startedAsPlanned', 'startNow'] };
-  if (!multiDayAllDay(it)) return { main: 'doneAllDay', menu: ['doneAllDay', 'doneNow', 'startNow'] };
+  // (v4.93, §15.29) Started at… / Done at… / Ended at…: a time (and day) picked in a small box.
+  if (hasHour(it.start)) return { main: 'startNow', menu: ['doneNow', 'doneAt', 'startedAsPlanned', 'startedAt', 'startNow'] };
+  if (!multiDayAllDay(it)) return { main: 'doneAllDay', menu: ['doneAllDay', 'doneNow', 'doneAt', 'startNow'] };
   const start = dayOf(it.start), end = dayOf(it.plannedEnd);
   // From its planned end day: Done (all day) — a Start (all day) then would be a one-day record.
   if (today >= end) return { main: 'doneAllDay', menu: ['doneAllDay', 'startedAllDay', 'startNow'] };
@@ -55,5 +56,41 @@ export function recordActions(it: { start: AnyPoint; plannedEnd?: AnyPoint | nul
     const due = !!dayOf(pe) && !hasHour(pe) && today >= dayOf(pe);
     return { main: 'endAllDay', menu: [...(due ? ['endedAsPlanned' as const] : []), 'endAllDay'] };
   }
-  return { main: 'endNow', menu: [...(hasHour(pe) ? ['endedAsPlanned' as const] : []), 'endedAtStart', 'endNow'] };
+  return { main: 'endNow', menu: [...(hasHour(pe) ? ['endedAsPlanned' as const] : []), 'endedAtStart', 'endedAt', 'endNow'] };
 }
+
+// ── Started at… / Done at… / Ended at… (v4.93, §15.29, Hyoje 18 Dec) ─────────────────────────
+// A plan started late, or a bill paid at 11:10 recorded at 12:00: one long press, change the
+// time (and the day if needed), Save. The box is filled in with the planned time — the real
+// one is usually near it — unless that is still to come or there is none: then now. All in
+// the viewer's clock (Now's `here` points).
+
+export type AtAction = 'startedAt' | 'doneAt' | 'endedAt';
+export interface DayTime { date: string; hour: string }
+
+const at = (p: DayTime) => `${p.date} ${p.hour.padStart(5, '0')}`;
+
+/** The day and time the box starts with. */
+export function suggestAt(action: AtAction, it: { start: AnyPoint; plannedEnd?: AnyPoint | null }, now: DayTime): DayTime {
+  const planned: DayTime | null = action === 'endedAt'
+    ? (hasHour(it.plannedEnd) ? { date: dayOf(it.plannedEnd) || dayOf(it.start), hour: String(it.plannedEnd!.hour) } : null)
+    : (hasHour(it.start) ? { date: dayOf(it.start), hour: String(it.start!.hour) } : null);
+  return planned && planned.date && at(planned) <= at(now) ? planned : { ...now };
+}
+
+/** The days the box offers: Ended at… from the start day; all up to today. */
+export function atDays(action: AtAction, it: { start: AnyPoint }, today: string): { min?: string; max: string } {
+  return action === 'endedAt' && dayOf(it.start) ? { min: dayOf(it.start), max: today } : { max: today };
+}
+
+/** Why a picked day and time can't be saved, or null. */
+export function atProblem(action: AtAction, it: { start: AnyPoint }, picked: DayTime, now: DayTime): string | null {
+  if (!picked.date || !/^\d{1,2}:\d{2}$/.test(picked.hour)) return 'Pick a day and a time';
+  if (at(picked) > at(now)) return 'That time hasn’t come yet';
+  if (action === 'endedAt' && hasHour(it.start) && at(picked) < at({ date: dayOf(it.start), hour: String(it.start!.hour) })) return `That’s before it started (${it.start!.hour})`;
+  return null;
+}
+
+/** 'H:MM' (the app's) ⇄ 'HH:MM' (a time input's). */
+export const toInputTime = (h: string) => (h ? h.padStart(5, '0') : '');
+export const fromInputTime = (v: string) => v.replace(/^0(\d):/, '$1:');
