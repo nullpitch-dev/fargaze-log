@@ -111,15 +111,30 @@ export function noteNoSignal(why = '') {
 export function noteSignal() { try { sessionStorage.removeItem(WEAK_KEY); sessionStorage.removeItem(WHY_KEY); } catch { /* none */ } }
 /** Why the page would keep a save now: 'offline', what set the weak flag, or undefined. */
 export function weakWhy(): string | undefined {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'the device said it was offline';
-  try { return seemsOffline() ? sessionStorage.getItem(WHY_KEY) || 'a request in the last minute failed' : undefined; } catch { return undefined; }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'Your device said it was offline';
+  try { return seemsOffline() ? sessionStorage.getItem(WHY_KEY) || 'Something failed to reach the server a moment ago' : undefined; } catch { return undefined; }
 }
-/** "/api/records/x gave up after 5 s" — the address without its query, and what happened. */
-export function whyOf(url: string, e: unknown, ms: number): string {
+/** What the page was doing, in plain words (Hyoje, 18 Dec: the address was too technical). */
+export function doingOf(path: string, method = 'GET'): string {
+  const write = method !== 'GET';
+  if (/\/confirm$/.test(path)) return 'starting or finishing a plan';
+  if (/^\/api\/entry\/records\/[^/]+\/end$/.test(path)) return 'ending a record';
+  if (/\/check$/.test(path)) return 'checking the form';
+  if (/^\/api\/entry\/plans\/[^/]+$/.test(path)) return write ? 'saving a plan' : 'opening a plan';
+  if (/^\/api\/records\/[^/]+$/.test(path)) return write ? 'saving a record' : 'opening a record';
+  if (path === '/api/entry/records' || path === '/api/entry/plans') return 'saving a new entry';
+  if (path.startsWith('/api/entry/stamps')) return 'saving a stamp';
+  if (path.startsWith('/api/entry/repeats')) return 'reading a repeat';
+  if (path === '/api/entry/home') return 'loading Now';
+  return 'talking to the server';
+}
+/** "The server didn't answer within 6 s (saving a plan)" — shown on On phone (§15.28.5). */
+export function whyOf(url: string, e: unknown, ms: number, method = 'GET'): string {
   let path = url;
   try { path = new URL(url, 'http://x').pathname; } catch { /* as it is */ }
   const n = (e as any)?.name;
-  return `${path} ${n === 'AbortError' || n === 'TimeoutError' ? `gave up after ${+(ms / 1000).toFixed(1)} s` : 'failed to connect'}`;
+  const what = n === 'AbortError' || n === 'TimeoutError' ? `The server didn't answer within ${+(ms / 1000).toFixed(1)} s` : 'Couldn’t reach the server';
+  return `${what} (${doingOf(path, method)})`;
 }
 
 export async function fetchWithin(url: string, init: RequestInit, ms = 12000): Promise<Response> {
@@ -129,11 +144,11 @@ export async function fetchWithin(url: string, init: RequestInit, ms = 12000): P
   try {
     const r = await fetch(url, { ...init, signal: ctl.signal });
     // A wifi login page answering for the server is no signal (24 Nov).
-    if (r.redirected && new URL(r.url).origin !== window.location.origin) { noteNoSignal('redirected to a wifi sign-in page'); throw new TypeError('Redirected away: no signal'); }
+    if (r.redirected && new URL(r.url).origin !== window.location.origin) { noteNoSignal('A wifi sign-in page answered instead of the server'); throw new TypeError('Redirected away: no signal'); }
     if (!r.headers.get('x-offline-from-cache')) noteSignal();
     return r;
   } catch (e) {
-    if (isNoSignal(e)) noteNoSignal(whyOf(url, e, wait));
+    if (isNoSignal(e)) noteNoSignal(whyOf(url, e, wait, init.method ?? 'GET'));
     throw e;
   } finally { clearTimeout(t); }
 }

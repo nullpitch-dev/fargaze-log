@@ -860,7 +860,7 @@ function EntryHome() {
                       )}
                       <span className={`block text-xs truncate ${x.state === 'refused' ? 'text-red-700 dark:text-red-300' : 'text-stone-500 dark:text-zinc-400'}`}>
                         {/* The time it was pressed stays visible when refused (22 Nov). */}
-                        {x.state === 'refused' ? `${x.when.split(' ')[1] ? `${x.when.split(' ')[1]} · ` : ''}Not saved: ${x.problems?.[0] ?? x.error ?? 'refused'}` : <>{[dayLabel(x.when.split(' ')[0], today), x.when.split(' ')[1]].filter(Boolean).join(' · ')}<span className={onPhone}>On phone</span>{x.why && <span title={x.why}> · why: {x.why}</span>}</>}
+                        {x.state === 'refused' ? `${x.when.split(' ')[1] ? `${x.when.split(' ')[1]} · ` : ''}Not saved: ${x.problems?.[0] ?? x.error ?? 'refused'}` : <>{[dayLabel(x.when.split(' ')[0], today), x.when.split(' ')[1]].filter(Boolean).join(' · ')}<span className={onPhone}>On phone</span>{x.why && <span title={x.why}> · {x.why}</span>}</>}
                       </span>
                     </div>
                   </li>

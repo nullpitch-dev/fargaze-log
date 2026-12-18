@@ -68,6 +68,8 @@ test('Now: started all day → In progress on its day, Ongoing after; old ones a
 
 test('On phone says why the page kept it (§15.28.5)', () => {
   const abort = Object.assign(new Error('x'), { name: 'AbortError' });
-  assert.equal(whyOf('/api/entry/plans/abc?x=1', abort, 5000), '/api/entry/plans/abc gave up after 5 s');
-  assert.equal(whyOf('https://log.fargaze.co/api/entry/check', new TypeError('Failed to fetch'), 2500), '/api/entry/check failed to connect');
+  assert.equal(whyOf('/api/entry/plans/abc?x=1', abort, 5000, 'PUT'), "The server didn't answer within 5 s (saving a plan)");
+  assert.equal(whyOf('/api/entry/plans/abc/confirm', abort, 6000, 'POST'), "The server didn't answer within 6 s (starting or finishing a plan)");
+  assert.equal(whyOf('https://log.fargaze.co/api/entry/check', new TypeError('Failed to fetch'), 2500, 'POST'), 'Couldn’t reach the server (checking the form)');
+  assert.equal(whyOf('/api/records/abc', abort, 8000), "The server didn't answer within 8 s (opening a record)");
 });
