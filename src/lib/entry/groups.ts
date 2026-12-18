@@ -83,8 +83,12 @@ export function rulesFor(
 /** Still going: a start time and no end time; or (v4.91, §15.28) a record started all day
  *  with a planned end on a later day and no End. Other all-day records are never open. */
 export function isOpen(doc: any): boolean {
+  return timedOpen(doc) || runningAllDay(doc ?? {});
+}
+/** A start time and no end time (isOpen before v4.91). */
+export function timedOpen(doc: any): boolean {
   const s = doc?.start?.hour, e = doc?.end?.hour;
-  return (!!(s && String(s).trim()) && !(e && String(e).trim())) || runningAllDay(doc ?? {});
+  return !!(s && String(s).trim()) && !(e && String(e).trim());
 }
 
 /** The required groups a record lacks (labels). Hyoje, 8 Nov: an open record may lack

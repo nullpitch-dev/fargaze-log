@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.97  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.98  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.98","18 Dec 2026","Fix (Hyoje, 18 Dec: a 식사 plan refused for Foods): v4.91 made no plan wait for its required details; a timed plan with no end time may wait again, as before (§15.28.3)."],
     ["4.97","18 Dec 2026","Done as planned on a timed plan, first in its long press once its planned end has passed (Hyoje, 18 Dec: he meant it for a 12:00 school pick-up and tapped Started as planned, which put it in In progress) (§15.29.5)."],
     ["4.96","18 Dec 2026","How Long’s switch: the cards stay (faded) while the other mode loads, and each mode’s answer is kept while the page is open (Hyoje, 18 Dec: Sum → Split lagged 0.5–0.8 s; the server took ~0.3 s after v4.95) (§15.30.2)."],
     ["4.95","18 Dec 2026","How Long Split’s read bounded at both ends (measured 18 Dec: 2.7–3.3 s, almost all in reading the records around the cards); limit: a record over two days long wrapped round a card’s record is not read (§15.30.2)."],
@@ -3408,6 +3409,7 @@ C(bullet("The server refuses Done on a plan whose planned end hasn’t come yet 
 C(h3("15.28.3 Where it shows"));
 C(bullet("A record started all day with a planned end after its start day is running: In progress on its start day, Ongoing from the next day, until it is ended. It shows “since <start> · until <planned end>”."));
 C(bullet("Assumption broken: “an all-day record with no End is a one-day record” (Now hid one on its own day, v4.50). Swept 18 Dec: Now (home.ts) changed; save rules (drafts / edit: an open record may wait for its required details, and ending it needs them) now count such a record as open (groups.ts isOpen); the Calendar already drew an all-day record with no End as going up to its planned end or today (isGoing); the cross-activity suggestion already treats no End as still going; How Long and Time Use leave all-day records out; Since Then / How Often count its start day, as for the old periods; the export writes an empty End, as for the old periods. An old all-day record with no End and no later planned end keeps the old rule (hidden on its day, Ongoing after)."));
+C(bullet("Fix (v4.98, Hyoje 18 Dec: a 식사 plan at 17:00 refused for “Foods is required”). v4.91 told the save rules that no plan counts as still going, to keep a multi-day all-day plan from looking like a running record. But a timed plan with no end time had always counted as still going — that is what let a plan wait for its required details. Back to the rule before v4.91 for plans: a timed one with no end time may wait (relaxOpen uses groups.ts timedOpen for plans); an all-day plan, one day or many, may not, as before. The v4.91 test had fixed the wrong behaviour in place; corrected."));
 C(bullet("Typing the same in the form (start today, End 5 Jan) is unchanged: a new all-day entry for today is a plan (v4.50)."));
 C(h3("15.28.4 Load and offline (the §15.21 questions)"));
 C(bullet("Each button is one POST, as Start / Done / End are now: Start (all day) and Started as planned use /api/entry/plans/<id>/confirm (how allDay / onTime), End (all day) and Ended as planned use /api/entry/records/<id>/end. No new reads; Now’s request is unchanged. With no signal they wait in the phone’s queue as Start / End do (ops start / onTime / end)."));
@@ -3682,7 +3684,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.97 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.98 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3719,6 +3721,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.97.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.97.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.98.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.98.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

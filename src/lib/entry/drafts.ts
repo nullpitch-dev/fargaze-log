@@ -6,7 +6,7 @@
 // record twice, an end before its start. Ending it (End now, or an end time) needs them all.
 // Pure: the server applies it after the form's own checks.
 
-import { isOpen } from './groups';
+import { isOpen, timedOpen } from './groups';
 
 const CAN_WAIT: RegExp[] = [
   / is required for /,                                  // required sections (groups.ts)
@@ -23,8 +23,10 @@ export const NEEDED_TO_END = ' — needed before it ends';
 
 /** Moves what an open record may lack from problems to warnings. */
 export function relaxOpen(doc: any, problems: string[], warnings: string[], plan = false): { problems: string[]; warnings: string[] } {
-  // A plan is never a running record (v4.91: a multi-day all-day plan looks like one).
-  if (plan || !isOpen(doc)) return { problems, warnings };
+  // A plan keeps the rule before v4.91: a timed one with no end time may wait for its details.
+  // (v4.91 made no plan wait, by mistake — Hyoje, 18 Dec: a 식사 plan refused for Foods. A
+  // multi-day all-day plan isn't a running record, so it still doesn't count.)
+  if (!(plan ? timedOpen(doc) : isOpen(doc))) return { problems, warnings };
   const keep: string[] = [], wait: string[] = [];
   for (const p of problems) (CAN_WAIT.some(re => re.test(p)) ? wait : keep).push(p);
   return { problems: keep, warnings: [...warnings, ...wait.map(p => p + NEEDED_TO_END)] };

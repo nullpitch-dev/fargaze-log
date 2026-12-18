@@ -45,14 +45,21 @@ test('running records: all day at both ends or timed at both ends', () => {
   assert.deepEqual(recordActions({ start: P('2026-12-18', '9:00'), plannedEnd: P('2027-01-05') }, '2026-12-18'), { main: 'endNow', menu: ['endedAtStart', 'endedAt', 'endNow'] });
 });
 
-test('a record started all day counts as open for the save rules; a plan never does', () => {
+test('a record started all day counts as open for the save rules; plans as before v4.91', () => {
   const rec = { start: D('2026-12-18'), end: { year: null }, plannedEnd: D('2027-01-05') };
   assert.equal(isOpen(rec), true);
   assert.equal(isOpen({ start: D('2026-12-18'), end: { year: null }, plannedEnd: null }), false);   // as before
   assert.equal(isOpen({ start: D('2026-12-18', '9:00'), end: { year: null } }), true);              // as before
   const missing = ['Bowel is required for 대변'];
   assert.deepEqual(relaxOpen(rec, missing, []).problems, []);                 // may wait while running
-  assert.deepEqual(relaxOpen(rec, missing, [], true).problems, missing);      // a plan: unchanged
+  // Plans as before v4.91 (Hyoje, 18 Dec: a 식사 plan refused for Foods): a timed one with no end
+  // time may wait; an all-day one (one day or many) may not.
+  assert.deepEqual(relaxOpen(rec, missing, [], true).problems, missing);
+  const timedPlan = { start: D('2026-12-18', '17:00'), end: { year: null, hour: null }, plannedEnd: null };
+  assert.deepEqual(relaxOpen(timedPlan, missing, [], true).problems, []);
+  assert.match(relaxOpen(timedPlan, missing, [], true).warnings[0], /^Bowel is required for 대변/);
+  const timedPlanWithEnd = { start: D('2026-12-18', '17:00'), end: { year: null, hour: null }, plannedEnd: D('2026-12-18', '18:00') };
+  assert.deepEqual(relaxOpen(timedPlanWithEnd, missing, [], true).problems, []);
 });
 
 test('Now: started all day → In progress on its day, Ongoing after; old ones as before', () => {
