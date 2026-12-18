@@ -11,7 +11,7 @@
 // "1.5h", "2.1d"); a tap / hover gives the full length. Two cards per row, as How Often
 // (9 Dec; the median was taken away). Windows from before the item began: n/a (windowPlan).
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Segmented } from '../_components/Segmented';
 import { WidgetCard } from '../_components/WidgetCard';
 import { ItemPicker } from '../_components/ItemPicker';
@@ -132,19 +132,37 @@ export function HowLongWidget(_: WidgetProps) {
   const [adding, setAdding] = useState(false);
   const [mode, setModeState] = useState<Mode | null>(null);
   useEffect(() => { setModeState(keptMode()); }, []);
-  const setMode = (m: Mode) => { setModeState(m); setLoading(true); try { localStorage.setItem(KEEP, JSON.stringify({ mode: m })); } catch { /* private mode */ } };
+  // (v4.96, Hyoje 18 Dec: Sum → Split lagged 0.5–0.8 s) While the other mode loads, the cards
+  // stay, faded; each mode's answer is kept while the page is open (dropped after a save).
+  const [fetching, setFetching] = useState(false);
+  const got = useRef<Partial<Record<Mode, { items: HowOftenItem[]; cards: HowLongCard[] }>>>({});
+  const setMode = (m: Mode) => {
+    setModeState(m);
+    try { localStorage.setItem(KEEP, JSON.stringify({ mode: m })); } catch { /* private mode */ }
+  };
 
   const load = useCallback(() => {
     if (!mode) return;
+    const kept = got.current[mode];
+    if (kept) { setItems(kept.items); setCards(kept.cards); return; }
+    setFetching(true);
     fetch(`/api/insights/how-long?today=${localToday()}${mode === 'split' ? '&mode=split' : ''}`)
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => { setItems(d.items ?? []); setCards(d.cards ?? []); setError(null); setLoading(false); })
-      .catch(() => { setError('Failed to load data.'); setLoading(false); });
+      .then(d => {
+        got.current[mode] = { items: d.items ?? [], cards: d.cards ?? [] };
+        setItems(d.items ?? []); setCards(d.cards ?? []); setError(null); setLoading(false); setFetching(false);
+      })
+      .catch(() => { setError('Failed to load data.'); setLoading(false); setFetching(false); });
   }, [mode]);
   const rev = useKeptRev();   // kept pages (§15.24): reload after a save elsewhere
-  useEffect(() => { load(); }, [load, rev]);
+  const seenRev = useRef(rev);
+  useEffect(() => {
+    if (seenRev.current !== rev) { seenRev.current = rev; got.current = {}; }
+    load();
+  }, [load, rev]);
 
   const save = (next: HowOftenItem[]) => {
+    got.current = {};
     setItems(next);
     setCards(cs => cs?.filter(c => next.some(it => sameItem(it, c.item))) ?? cs);
     fetch('/api/insights/how-long', {
@@ -159,7 +177,7 @@ export function HowLongWidget(_: WidgetProps) {
         <div className="flex justify-end">
           <Segmented<Mode> value={mode ?? 'sum'} onChange={setMode} options={MODES} />
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+        <div className={`grid grid-cols-2 gap-x-4 gap-y-4 transition-opacity ${fetching ? 'opacity-40' : ''}`} aria-busy={fetching}>
           {(cards ?? []).map(c => (
             <ItemCard key={JSON.stringify(c.item)} card={c}
               onRemove={() => save(items.filter(it => !sameItem(it, c.item)))} />
