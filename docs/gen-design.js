@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 4.93  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 4.94  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["4.94","18 Dec 2026","How Long gets Time Use’s Split | Sum switch (Hyoje, 18 Dec): Split = each record’s share by Time Use’s Split rules; Sum (the default) = as before (§15.30; §15.19.1 notes it)."],
     ["4.93","18 Dec 2026","Started at… / Done at… / Ended at… on Now’s long-press menus: a small box with the day and time, filled in with the planned time or now (Hyoje, 18 Dec: a plan started a few minutes late, a bill paid at 11:10) (§15.29)."],
     ["4.92","18 Dec 2026","On phone’s reason in plain words (Hyoje, 18 Dec: the address was too technical): “The server didn’t answer within 6 s (saving a plan)” (§15.28.5)."],
     ["4.91","18 Dec 2026","Multi-day all-day plans and records (Hyoje, 18 Dec: the winter break done on its first day showed nowhere). Start (all day) / Started as planned (all day) / End (all day); Done only from the planned end day (the server refuses it before); a record started all day is In progress on its day, Ongoing after; all day at both ends or timed at both ends. On phone shows why the page kept a save (§15.28)."],
@@ -3150,7 +3151,7 @@ C(h3("15.19.1 Decisions (Hyoje, 9 Dec)"));
 C(bullet("Name How Long; in Time & Habits after How Often (order: Time Use, How Often, How Long, Since Then)"));
 C(bullet("Items as How Often (§15.13.1): an activity, a title, or Contains; the one shared Add pop-up (its search and options are How Often's route); kept in insight_settings.howLong until ×; they follow activity renames, moves and merges (§15.18.3). Today-based; the global filters are not used; records whose Relationship is 타인 count"));
 C(bullet("Counted PER RECORD: a 1-hour and a 2-hour 목욕 on one day average 1.5 hours, not 3"));
-C(bullet("Only records with a start time and an end time that ends after it starts: all-day records and records still going are left out. Each record counts its WHOLE real length (each point's own offset: a flight 10:00 BST → 13:00 KST next day = 19 h); Time Use's split of overlaps does not apply"));
+C(bullet("Only records with a start time and an end time that ends after it starts: all-day records and records still going are left out. Each record counts its WHOLE real length (each point's own offset: a flight 10:00 BST → 13:00 KST next day = 19 h); Time Use's split of overlaps does not apply — (v4.94) that is the Sum view; Split applies it (§15.30)"));
 C(bullet("A record falls in a window by its END day. Windows as How Often: 5y · 3y · 1y · 6m · 3m · 1m, each = the days after 'today N months back' up to today, with How Often's cut (v4.59): windows reaching back before the item's first record are n/a except the shortest, which is cut there (*). Records ending after today are left out"));
 C(bullet("Per window: the AVERAGE (the bar's height and its number) and the number of records (small, under it; '1.2k' from 1,000). A median was shown on 9 Dec and taken away the same day (Hyoje)"));
 C(h3("15.19.2 The card"));
@@ -3426,6 +3427,21 @@ C(h3("15.29.3 Requests and offline"));
 C(bullet("No new server code: Started at… is Start now with the picked point (confirm how now), Done at… is Done now (how nowDone), Ended at… is End now (records/<id>/end). One POST per press, as before; with no signal it waits in the phone’s queue the same way. The server already refuses an End before the start."));
 C(h3("15.29.4 Tests"));
 C(bullet("tests/all-day.test.ts (+3): which items get which option, the time and day filled in, the limits. Clicked through on a production build at 1000 and 344 px (31 checks: the menus, the filled-in values, Back, the limits, the requests sent); the §15.28 and §15.26 click-throughs rerun."));
+C(h2("15.30 How Long: Split | Sum (v4.94; 18 Dec)"));
+C(p("Hyoje, 18 Dec: How Long counted each record’s whole length (§15.19.1: “Time Use’s split of overlaps does not apply”); he asked for Time Use’s Split | Sum switch there too, to see how long something really got after what ran alongside it took its share."));
+C(h3("15.30.1 Decisions (Hyoje, 18 Dec)"));
+C(bullet("One switch for the widget, Split | Sum as Time Use’s (same order), remembered on this device. It starts on Sum: How Long as before."));
+C(bullet("Sum: each record’s whole length (§15.19, unchanged). Split: each record’s share of its own time by Time Use’s Split rules (§15.12, §15.17 — Interrupt / Share / In the background, a record wholly inside another counting as an interruption when no choice was saved), Time Use’s calculation itself (computeTimeUse), not a copy. The 수면 / 일상 업무 switches are Time Use’s, not used here (both on)."));
+C(bullet("The card’s own records always count (How Long counts 타인 records, §15.19.1); the records around them follow Time Use’s leaving-out rules (기간, 타인, hidden activities, quiet drinks) and take no share."));
+C(bullet("A record left with nothing in Split (interrupted the whole time) is not counted: not in the average, the count or Last — as Time Use counts zero-length records as nothing."));
+C(bullet("Windows, the cut, n/a, Last and the card are as §15.19; the footnote says which mode is shown."));
+C(h3("15.30.2 Load (the §15.21 questions)"));
+C(bullet("Sum: unchanged — one GET per load, one read per card, times only."));
+C(bullet("Split: the same one GET (?mode=split). Per card: the card’s read (with the fields Time Use needs), then the records around its records — every record touching a window of a day either side of each (Time Use’s own read rule, by wall clock), the windows joined where they touch, up to 200 windows per read ($or). A card with records on 1,000 different days over 5 years makes about 5 reads, of records from those days only. One read of the names and hidden activities."));
+C(bullet("Not measured yet (no database in the cloud): Vercel → Logs, search “[timing] how-long split” (time for the cards, the records around them and how many, the calculation). Tuned only after the numbers."));
+C(h3("15.30.3 Code"));
+C(bullet("src/lib/insights/how-long-split.ts (pure): splitLengths(own, others, names, hidden) → each card record’s Split seconds; aroundWindows(own). how-long-db.ts loadHowLong(…, mode); route GET mode=split; HowLongWidget: the Segmented switch (fg-how-long-view)."));
+C(bullet("Tests: tests/how-long-split.test.ts (alone, shared, inside = interruption, an interruption, left-out records, the card’s own 타인 records, the windows). The widget clicked through on a production build with mock data (starts on Sum, Split asks mode=split, remembered)."));
 C(h1("Appendix A — Conventions & Patterns"));
 C(p("Durable engineering conventions distilled from across the project. New work should follow these."));
 
@@ -3658,7 +3674,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.93 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v4.94 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3695,6 +3711,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v4.93.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v4.93.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v4.94.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v4.94.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

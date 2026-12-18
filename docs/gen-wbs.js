@@ -11,7 +11,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Service Concept & Work Breakdown Structure", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 3.57  |  17 December 2026", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 3.58  |  17 December 2026", size: 24 })], spacing: { after: 240 } }),
 );
 
 C(h1("Version History"));
@@ -64,6 +64,7 @@ C(table(["Version","Date","Headline"],[
   ["3.31","10 Nov 2026","#71 STEPS 1 AND 2 DONE (Design Doc v4.31 §15.7): the entry API (8 Nov) and the /entry pages (9–10 Nov), tested by Hyoje on test.log.fargaze.co — Home with Coming up / In progress / Done / Ongoing, New, Copy recent, Stamp, plans with Start now / Done as planned / Done now, drafts, the planned end, long-press menus, Calendar plans, npm run plans. Left in step 2: the Repeats page, Required / Shown on /admin/activity. Next: step 3, offline"],
   ["3.32","12 Nov 2026","PILOT GO-LIVE 10 NOV AND #71 STEP 3 (OFFLINE) DONE 11–12 NOV (Design Doc v4.32 §15.7.5–15.7.8): Hyoje enters real records with the app in production; offline is on in production from 12 Nov (the app opens offline; new entries, stamps and Today's buttons wait in an outbox and are sent in order). Step 4's trial is replaced by this real use. Also: Entry renamed Today; Calendar layering, a 3-day view, new looks for records / plans / records still going; Back closes pop-ups; pills and a picker sheet instead of drop-downs; Insights include today; Vercel moved to Dublin (speed); the HTTP 500s fixed. Repeats page moved to after cutover. Next: #72 export (it ends the double entry), then History / Future import and #74. Estimate for cutover by 1 Jan: about 90%"],
   ["3.33","14 Nov 2026","#72 EXPORT DONE (13 Nov) AND THE SHEET FROZEN (#74, 14 Nov) — Design Doc v4.33 §15.8. A separate FarGaze Export spreadsheet holds the whole history, one tab per year, in the year-tab layout (CJ record id, CK planned end); npm run export rewrites only the changed year tabs, nightly by a GitHub Action at 02:53 UTC, --all by hand; every row is read back through the migration’s reader (46,484 records exact). The Archive file’s 2026 tab is frozen as ~2026.11.13; Hyoje no longer repeats records in the sheet. The export file separates with • and ‖, so the app accepts commas, + and |. The sheet-repeating features are removed (Mark repeated, steps, counts); the change list stays as history with Undo. Also: Ended at start, = Start, Done by start time, Copy in the record pane, plans in Copy recent, + New ▾ on the Calendar, a one-row Food & drink, activities by the last 30 days, End follows Start (§15.7.10)"],
+  ["3.58","18 Dec 2026","Item 104 added: How Long Split | Sum (Design Doc v4.94, §15.30)."],
   ["3.57","18 Dec 2026","Item 103 added: Started at… / Done at… / Ended at… on Now (Design Doc v4.93, §15.29)."],
   ["3.56","18 Dec 2026","Item 102 added: multi-day all-day plans and records on Now, and why On phone kept a save (Design Doc v4.91, §15.28)."],
   ["3.55","17 Dec 2026","Item 101 added: cross activity colours on Now, and the drop-down jump fixed (Design Doc v4.90, §15.25.3, §15.26.1)."],
@@ -592,6 +593,7 @@ C(
   bullet("\u2705 101. Cross activity colours on Now (17 Dec, §15.25.3), chosen in Names; fixed: the first pick in a form’s drop-down jumped to Now (§15.26.1)"),
   bullet("\u2705 102. Multi-day all-day plans and records on Now: Start / Started as planned / End (all day), Done only from the planned end day; On phone says why (18 Dec, §15.28)"),
   bullet("\u2705 103. Started at… / Done at… / Ended at… on Now: a day and time picked from the long-press menu (18 Dec, §15.29)"),
+  bullet("\u2705 104. How Long: Split | Sum switch as Time Use’s (18 Dec, §15.30) — Split’s load to be measured in the logs"),
   bullet("\u2705 83. Permanent tests: npm test (node:test via tsx, no database), 160 tests in tests/ (17 Dec); run before every build"),
   bullet("\u2B1C Wrapping up Phase 5 (Hyoje, 27 Nov): a restore rehearsal on fargaze-log-test (done 24 Nov, another queued 27 Nov); the widget improvements (done); three new kinds of widget (all done 28 Nov: Time Use, How Often, Since Then); the Korean names as settings (done 4 Dec); then the demo and marketing below"),
   bullet("\u2705 Before English demo data: the activity and category names the code looks for move into a per-user setting (agreed 25 Oct) — done as 81"),
@@ -710,7 +712,7 @@ C(
 );
 C(spacer());
 
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze — Service Concept & WBS v3.57 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze — Service Concept & WBS v3.58 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 const doc = new Document({
   styles: {
@@ -736,6 +738,6 @@ const doc = new Document({
   sections: [{ properties: { page: PAGE }, children }],
 });
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-WBS-v3.57.docx", buffer);
-  console.log("Wrote FarGaze-WBS-v3.57.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-WBS-v3.58.docx", buffer);
+  console.log("Wrote FarGaze-WBS-v3.58.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });

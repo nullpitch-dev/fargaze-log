@@ -12,6 +12,7 @@
 // (9 Dec; the median was taken away). Windows from before the item began: n/a (windowPlan).
 
 import { useCallback, useEffect, useState } from 'react';
+import { Segmented } from '../_components/Segmented';
 import { WidgetCard } from '../_components/WidgetCard';
 import { ItemPicker } from '../_components/ItemPicker';
 import { closeModalThen } from '@/app/_components/useBackToClose';
@@ -116,19 +117,30 @@ function ItemCard({ card, onRemove }: { card: HowLongCard; onRemove: () => void 
 
 // ── The widget ────────────────────────────────────────────────────────────────
 
+/** (v4.94, §15.30, Hyoje 18 Dec) Split | Sum as Time Use's: Sum = each record's whole length
+ *  (as before, the default); Split = its share by Time Use's Split rules. Kept on this device. */
+type Mode = 'split' | 'sum';
+const MODES: [Mode, string][] = [['split', 'Split'], ['sum', 'Sum']];
+const KEEP = 'fg-how-long-view';
+const keptMode = (): Mode => { try { return JSON.parse(localStorage.getItem(KEEP) ?? '{}').mode === 'split' ? 'split' : 'sum'; } catch { return 'sum'; } };
+
 export function HowLongWidget(_: WidgetProps) {
   const [items, setItems] = useState<HowOftenItem[]>([]);
   const [cards, setCards] = useState<HowLongCard[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [mode, setModeState] = useState<Mode | null>(null);
+  useEffect(() => { setModeState(keptMode()); }, []);
+  const setMode = (m: Mode) => { setModeState(m); setLoading(true); try { localStorage.setItem(KEEP, JSON.stringify({ mode: m })); } catch { /* private mode */ } };
 
   const load = useCallback(() => {
-    fetch(`/api/insights/how-long?today=${localToday()}`)
+    if (!mode) return;
+    fetch(`/api/insights/how-long?today=${localToday()}${mode === 'split' ? '&mode=split' : ''}`)
       .then(r => { if (!r.ok) throw new Error(); return r.json(); })
       .then(d => { setItems(d.items ?? []); setCards(d.cards ?? []); setError(null); setLoading(false); })
       .catch(() => { setError('Failed to load data.'); setLoading(false); });
-  }, []);
+  }, [mode]);
   const rev = useKeptRev();   // kept pages (§15.24): reload after a save elsewhere
   useEffect(() => { load(); }, [load, rev]);
 
@@ -144,6 +156,9 @@ export function HowLongWidget(_: WidgetProps) {
   return (
     <WidgetCard title="How Long" floor={1} loading={loading} error={error}>
       <div className="flex flex-col gap-3">
+        <div className="flex justify-end">
+          <Segmented<Mode> value={mode ?? 'sum'} onChange={setMode} options={MODES} />
+        </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-4">
           {(cards ?? []).map(c => (
             <ItemCard key={JSON.stringify(c.item)} card={c}
@@ -157,8 +172,10 @@ export function HowLongWidget(_: WidgetProps) {
         </div>
         <p className="text-[9px] text-stone-400 dark:text-zinc-500 leading-snug">
           Bars = the average length over the last 5y · 3y · 1y · 6m · 3m · 1m, with the number of records (small) under
-          it; then the last time&apos;s length. Per record (a record counts on its end day), whole length, records with a
-          start and end time only; the period and cross filters aren&apos;t used. * cut at the first record; n/a = it began
+          it; then the last time&apos;s length. Per record (a record counts on its end day), records with a start and end
+          time only; the period and cross filters aren&apos;t used. {mode === 'split'
+            ? 'Split: each record’s share of its time, as Time Use splits overlaps (interrupt, share, in the background); a record left with none isn’t counted.'
+            : 'Sum: each record’s whole length, even where it ran alongside others.'} * cut at the first record; n/a = it began
           after that window started.
         </p>
       </div>
