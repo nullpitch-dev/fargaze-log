@@ -70,10 +70,23 @@ export function recordActions(it: { start: AnyPoint; plannedEnd?: AnyPoint | nul
  *  planned end (or its start, with none) has passed by `now`: Done as planned can be offered. */
 export function plannedOver(it: { start: AnyPoint; plannedEnd?: AnyPoint | null }, now: DayTime): boolean {
   if (!hasHour(it.start)) return false;
-  const end = hasHour(it.plannedEnd)
-    ? { date: dayOf(it.plannedEnd) || dayOf(it.start), hour: String(it.plannedEnd!.hour) }
-    : { date: dayOf(it.start), hour: String(it.start!.hour) };
-  return !!end.date && `${end.date} ${end.hour.padStart(5, '0')}` <= `${now.date} ${now.hour.padStart(5, '0')}`;
+  // (v4.99, audit) Not with a date-only planned end: Done would make a timed start with a
+  // date-only end, which reads as still going.
+  if (dayOf(it.plannedEnd) && !hasHour(it.plannedEnd)) return false;
+  const key = (p: DayTime) => `${p.date} ${p.hour.padStart(5, '0')}`;
+  const start = { date: dayOf(it.start), hour: String(it.start!.hour) };
+  const end = hasHour(it.plannedEnd) ? { date: dayOf(it.plannedEnd) || start.date, hour: String(it.plannedEnd!.hour) } : start;
+  // Both passed: also its start (a planned end before the start would offer it too early).
+  return !!start.date && key(start) <= key(now) && key(end) <= key(now);
+}
+
+/** (v5.00, Hyoje 18 Dec) Why Done as planned can't save this plan, or null: a timed start
+ *  with a date-only planned end would make a record that never closes (a timed start and a
+ *  date-only end read as still going). The form's button and the server use it. */
+export function doneAsPlannedProblem(it: { start: AnyPoint; plannedEnd?: AnyPoint | null }): string | null {
+  return hasHour(it.start) && dayOf(it.plannedEnd) && !hasHour(it.plannedEnd)
+    ? 'Its planned end has no time: add one, or use Done at… / Done now.'
+    : null;
 }
 
 export type AtAction = 'startedAt' | 'doneAt' | 'endedAt';

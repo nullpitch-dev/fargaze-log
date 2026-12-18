@@ -58,6 +58,7 @@ const begun = (doc: any, now = Date.now()) => (instantOf(doc?.start) ?? 0) <= no
 
 export { blankForm, mergeForm } from './forms';
 import { mergeForm } from './forms';
+import { doneAsPlannedProblem } from './allday';
 
 // ── Check ────────────────────────────────────────────────────────────────────
 
@@ -266,6 +267,8 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
       }
     }
   }
+  // (v5.00) A timed plan with a date-only planned end: Done as planned would never close.
+  if (how === 'done') { const why = doneAsPlannedProblem(form); if (why) return fail(409, why); }
   if (how === 'nowDone') form.end = { ...form.start };
   // Done as planned: it ended when planned. With no planned end it ends at its start — for an
   // all-day plan (Hyoje, 29 Nov: "Done" on Today) an all-day record on that day.
@@ -277,9 +280,9 @@ export async function confirmPlan(userId: string, id: string, updatedAt: string,
   if (c.problems.length) return fail(422, 'Not saved: adjust it first.', c.problems);
   // (v4.91, §15.28) Done before its planned end: its End would be in the future (Hyoje, 18 Dec:
   // the winter break done on its first day). The End moves to the planned end, so: no End.
-  if (how === 'done' && !c.doc.end?.year) return fail(409, form.start.hour
-    ? `It ends at ${form.plannedEnd.hour || form.end.hour}: use Start now or Started as planned until then.`
-    : `It ends on ${form.plannedEnd.date || form.end.date}: use Start (all day) until then.`);
+  // All-day plans only (v4.99, audit 18 Dec): for a timed plan the form's Done as planned keeps
+  // what it did before v4.91 — a planned end still to come makes a record still going.
+  if (how === 'done' && !form.start.hour && !c.doc.end?.year) return fail(409, `It ends on ${form.plannedEnd.date || form.end.date}: use Start (all day) until then.`);
   try {
     const made = await happen(userId, p, c.doc, 'confirmed', undefined, recordId);
     // §15.17: a one-tap start interrupts what was running; the phone's toast offers Share.

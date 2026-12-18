@@ -1,7 +1,7 @@
 // Multi-day all-day plans and records (Design §15.28, Hyoje 18 Dec: the winter break).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { multiDayAllDay, runningAllDay, planActions, plannedOver, recordActions, suggestAt, atDays, atProblem, fromInputTime, toInputTime } from '@/lib/entry/allday';
+import { doneAsPlannedProblem, multiDayAllDay, runningAllDay, planActions, plannedOver, recordActions, suggestAt, atDays, atProblem, fromInputTime, toInputTime } from '@/lib/entry/allday';
 import { isOpen } from '@/lib/entry/groups';
 import { relaxOpen } from '@/lib/entry/drafts';
 import { openListOf } from '@/lib/entry/home';
@@ -116,7 +116,17 @@ test('Done as planned on a timed plan, first, once its planned end has passed (v
   assert.equal(plannedOver(lesson, { date: '2026-12-18', hour: '9:30' }), false);       // under way
   assert.equal(plannedOver({ start: P('2026-12-18', '11:00'), plannedEnd: null }, { date: '2026-12-18', hour: '11:00' }), true);   // no end: its start
   assert.equal(plannedOver({ start: P('2026-12-18'), plannedEnd: null }, { date: '2026-12-19', hour: '9:00' }), false);           // all day: not this
+  // (v4.99, audit) not with a date-only planned end, nor before its start
+  assert.equal(plannedOver({ start: P('2026-12-18', '9:00'), plannedEnd: P('2026-12-18') }, { date: '2026-12-18', hour: '20:00' }), false);
+  assert.equal(plannedOver({ start: P('2026-12-18', '16:00'), plannedEnd: P('2026-12-18', '10:00') }, { date: '2026-12-18', hour: '14:00' }), false);
   assert.deepEqual(planActions(pickup, '2026-12-18', true).menu, ['doneAsPlanned', 'doneNow', 'doneAt', 'startedAsPlanned', 'startedAt', 'startNow']);
   assert.equal(planActions(pickup, '2026-12-18', true).main, 'startNow');
   assert.ok(!planActions(pickup, '2026-12-18', false).menu.includes('doneAsPlanned'));
+});
+
+test('Done as planned refuses a timed plan with a date-only planned end (v5.00)', () => {
+  assert.match(doneAsPlannedProblem({ start: P('2026-12-18', '9:00'), plannedEnd: P('2027-01-05') })!, /no time/);
+  assert.equal(doneAsPlannedProblem({ start: P('2026-12-18', '9:00'), plannedEnd: P('2026-12-18', '10:00') }), null);
+  assert.equal(doneAsPlannedProblem({ start: P('2026-12-18', '9:00'), plannedEnd: null }), null);
+  assert.equal(doneAsPlannedProblem({ start: P('2026-12-18'), plannedEnd: P('2027-01-05') }), null);   // all day: its own rule
 });
