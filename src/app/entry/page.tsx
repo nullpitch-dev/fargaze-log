@@ -699,6 +699,7 @@ function EntryHome() {
   ].filter(st => !usedStamps.has(st.id));
   const waiting = outbox.filter(x => x.kind === 'entry' || x.kind === 'action' || x.kind === 'edit');
   const view = withEdits(withOutbox(data, [...outbox, ...pending, ...sentWait], new Set(pending.map(x => x.id))), outbox);
+  const toFill = view.ongoing.filter(it => it.needsDetails).length;   // (19 Dec) shown on the folded Ongoing heading
   /** (11 Dec) The edit form for what Now shows: under /entry, so it opens with no signal. */
   const editHref = (id: string, plan = false) => `/entry/edit?${plan ? 'plan' : 'id'}=${id}`;
   const discard = (x: OutboxItem) => { if (window.confirm(`Discard “${x.label}”? It was never sent, so it is lost.`)) dropOutbox(x.id); };
@@ -945,19 +946,12 @@ function EntryHome() {
           ) : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing running.</p>}
         </section>
 
-        {/* Done folds like Ongoing (Hyoje, 8 Dec); open by default, the last choice kept on this device. */}
-        <Fold title="Done" count={view.done.length} open={doneOpen} onOpen={setDoneOpen}>
-          {view.done.length > 0
-            ? <ul className={card}>{view.done.map(it => row(it,
-                it.seconds ? <span className="shrink-0 pt-0.5 text-xs tabular-nums text-stone-500 dark:text-zinc-400">{formatDuration(it.seconds)}</span> : null,
-                () => openPane(it.id), when(it, today, startDay(it) !== today)))}</ul>
-            : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing finished yet today.</p>}
-        </Fold>
-
+        {/* Ongoing above Done (Hyoje, 19 Dec: a long Done list hid it); its heading counts the records
+            still to fill in, as it starts folded (they moved here from In progress at midnight). */}
         {view.ongoing.length > 0 && (
           <details className="group">
             <summary className={`${heading} cursor-pointer list-none flex items-center gap-1 select-none`}>
-              <span className="inline-block transition-transform group-open:rotate-90">›</span> Ongoing <span className="normal-case tracking-normal font-normal">({view.ongoing.length})</span>
+              <span className="inline-block transition-transform group-open:rotate-90">›</span> Ongoing <span className="normal-case tracking-normal font-normal">({view.ongoing.length}{toFill > 0 && <> · <span className="text-amber-700 dark:text-amber-300">{toFill} to fill in</span></>})</span>
             </summary>
             <ul className={`${card} mt-2`}>
               {view.ongoing.map(it => it.needsDetails ? unfinishedRow(it) : row(it,
@@ -966,6 +960,15 @@ function EntryHome() {
             </ul>
           </details>
         )}
+
+        {/* Done folds like Ongoing (Hyoje, 8 Dec); open by default, the last choice kept on this device. */}
+        <Fold title="Done" count={view.done.length} open={doneOpen} onOpen={setDoneOpen}>
+          {view.done.length > 0
+            ? <ul className={card}>{view.done.map(it => row(it,
+                it.seconds ? <span className="shrink-0 pt-0.5 text-xs tabular-nums text-stone-500 dark:text-zinc-400">{formatDuration(it.seconds)}</span> : null,
+                () => openPane(it.id), when(it, today, startDay(it) !== today)))}</ul>
+            : <p className="text-sm text-stone-500 dark:text-zinc-400">Nothing finished yet today.</p>}
+        </Fold>
       </div>
 
       {pane && <DetailPanel entry={pane} onClose={() => setPane(null)} />}

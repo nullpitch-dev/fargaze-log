@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 5.00  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 5.01  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["5.01","19 Dec 2026","Now: Ongoing moved above Done, and its heading counts the records still to fill in — “Ongoing (3 · 2 to fill in)” (Hyoje, 19 Dec: yesterday’s Fill in records seemed to vanish at midnight; they had moved to Ongoing, which always starts folded)."],
     ["5.00","18 Dec 2026","Done as planned refuses a timed plan whose planned end has a date but no time (it saved a record that never closes; found in the 18 Dec audit, Hyoje chose to refuse it) (§15.31.3)."],
     ["4.99","18 Dec 2026","Regression checks (Hyoje, 18 Dec): rules for every delivery, the save-rules test table, and the audit of the day’s deliveries — two unasked changes fixed (the form’s Done as planned on a timed plan; Now’s Done as planned for odd planned ends) (§15.31)."],
     ["4.98","18 Dec 2026","Fix (Hyoje, 18 Dec: a 식사 plan refused for Foods): v4.91 made no plan wait for its required details; a timed plan with no end time may wait again, as before (§15.28.3)."],
@@ -3455,6 +3456,9 @@ C(bullet("Known limit (v4.95): a record that starts more than a day before a car
 C(h3("15.30.3 Code"));
 C(bullet("src/lib/insights/how-long-split.ts (pure): splitLengths(own, others, names, hidden) → each card record’s Split seconds; aroundWindows(own). how-long-db.ts loadHowLong(…, mode); route GET mode=split; HowLongWidget: the Segmented switch (fg-how-long-view)."));
 C(bullet("Tests: tests/how-long-split.test.ts (alone, shared, inside = interruption, an interruption, left-out records, the card’s own 타인 records, the windows). The widget clicked through on a production build with mock data (starts on Sum, Split asks mode=split, remembered)."));
+C(h2("15.30A Now: Ongoing above Done, with what’s to fill in (v5.01; 19 Dec)"));
+C(bullet("Hyoje, 19 Dec: records waiting for details (Fill in) seemed to turn into plain records after midnight. The code keeps them waiting until a save clears it, and lists them whatever their day; after midnight they move from In progress to Ongoing — which always starts folded (unlike Stamps, Coming up and Done, it doesn’t remember being opened) and sat under a long Done list. He had filled them in by the morning, so it couldn’t be checked further."));
+C(bullet("Ongoing now comes right after In progress (above Done), and its heading counts the records still to fill in, in amber: “Ongoing (3 · 2 to fill in)”. It still starts folded, as before. Page only; no new requests."));
 C(h2("15.31 Regression checks (v4.99; 18 Dec)"));
 C(p("Hyoje, 18 Dec: a 식사 plan was refused for Foods after the morning’s all-day change (v4.91) — a feature that worked was broken, and npm test passed because the new test pinned Claude’s mistaken belief, not the old behaviour. “This type of regression destroys trust from the root.” What changed in how Claude works, and the audit of the day’s deliveries."));
 C(h3("15.31.1 Rules for every delivery"));
@@ -3702,7 +3706,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v5.00 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v5.01 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3739,6 +3743,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v5.00.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v5.00.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v5.01.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v5.01.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
