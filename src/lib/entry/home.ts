@@ -183,7 +183,7 @@ export async function home(userId: string, iana = 'Europe/London', now = Date.no
     ongoing,
     recent,
     presets,
-    crossColours: { green: names.crossGreen, amber: names.crossAmber, blue: names.crossBlue },   // (17 Dec)
+    crossColours: { green: names.crossGreen, amber: names.crossAmber, blue: names.crossBlue, plain: names.defaultCross },   // (17 Dec; plain 19 Dec)
     refreshed,
   };
 }

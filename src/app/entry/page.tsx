@@ -43,7 +43,7 @@ interface Item { needsDetails?: boolean; plan?: boolean; id: string; activity: s
 interface Preset { id: string; name: string; order: number; time: { kind: 'open' | 'moment' | 'length'; minutes: number | null } }
 interface Stamp { id: string; note: string; start: Point; end: Point; updatedAt: string; /** saved on the phone, not sent yet (offline) */ local?: boolean }
 type CrossColour = 'green' | 'amber' | 'blue';
-interface Home { today: string; stamps: Stamp[]; comingUp: Item[]; inProgress: Item[]; done: Item[]; ongoing: Item[]; recent: Item[]; presets: Preset[]; /** (17 Dec) absent in a copy saved before */ crossColours?: Record<CrossColour, string[]> }
+interface Home { today: string; stamps: Stamp[]; comingUp: Item[]; inProgress: Item[]; done: Item[]; ongoing: Item[]; recent: Item[]; presets: Preset[]; /** (17 Dec) absent in a copy saved before */ crossColours?: Record<CrossColour, string[]> & { plain?: string } }
 interface Toast { text: string; undo?: () => Promise<string | null>; /** the button's word (default Undo) and what it says after */ action?: string; doneText?: string }
 
 const btn = 'px-3 py-1.5 rounded text-sm border disabled:opacity-40 disabled:cursor-not-allowed';
@@ -59,6 +59,8 @@ const CROSS_TINT: Record<CrossColour, string> = {
   amber: 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   blue: 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300',
 };
+/** (19 Dec, Hyoje) Any other cross activity but the default (평시): its own tint, so none passes unseen. */
+const CROSS_OTHER = 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300';
 const planTag = 'shrink-0 self-center text-[10px] px-1.5 py-0.5 rounded bg-stone-100 dark:bg-zinc-800 text-stone-500 dark:text-zinc-400';
 const card = 'bg-white dark:bg-zinc-900 border-[1.5px] sm:border border-stone-400 dark:border-zinc-500 rounded-lg';   // outer line only (1.5 px on a phone, 1 px on a computer, 13 Nov); rows keep their thin lines
 /** Changed or saved on the phone, not sent yet (offline): a badge that stands out (Hyoje, 12 Nov). */
@@ -772,7 +774,10 @@ function EntryHome() {
   ] }));
   const crossTint = (v: string) => {
     const c = (Object.keys(CROSS_TINT) as CrossColour[]).find(k => data.crossColours?.[k]?.includes(v));
-    return c ? `rounded px-1 ${CROSS_TINT[c]}` : undefined;
+    if (c) return `rounded px-1 ${CROSS_TINT[c]}`;
+    // The default stays plain; a Now copy saved before 19 Dec (no `plain`) keeps the others plain too.
+    const plain = data.crossColours?.plain;
+    return plain && v !== plain ? `rounded px-1 ${CROSS_OTHER}` : undefined;
   };
   const row = (it: Item, right: React.ReactNode, href?: string | (() => void), sub?: string, plan = false) => (
     <li key={it.id} data-longpress="" className="flex items-start gap-3 px-3 py-1.5 border-t first:border-t-0 border-stone-200 dark:border-zinc-700 select-none [-webkit-touch-callout:none]">

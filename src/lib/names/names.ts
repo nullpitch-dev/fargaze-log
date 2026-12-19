@@ -221,7 +221,7 @@ export const ROLES: RoleDef[] = [
       { key: 'dinner', label: 'After a work dinner' }, { key: 'social', label: 'After friends' }] },
   { key: 'golf', group: 'Fixed values', label: 'Golf cross activity', usedBy: 'Journeys (left out of the dinner groups)', source: 'ref:activity.crossActivity' },
   { key: 'crossGreen', group: 'Fixed values', label: 'Cross activities in green', usedBy: 'Now', source: 'ref:activity.crossActivity',
-    note: 'Cross activities in none of the three colours stay plain grey.' },
+    note: 'The default cross activity stays plain; any other in none of the three lists is violet.' },
   { key: 'crossAmber', group: 'Fixed values', label: 'Cross activities in amber', usedBy: 'Now', source: 'ref:activity.crossActivity' },
   { key: 'crossBlue', group: 'Fixed values', label: 'Cross activities in blue', usedBy: 'Now', source: 'ref:activity.crossActivity' },
   { key: 'spiciness', group: 'Fixed values', label: 'Spiciness levels', usedBy: 'Diet', source: 'ref:nutrient_level',

@@ -16,7 +16,7 @@ const C = (...xs) => xs.forEach(x => children.push(x));
 C(
   new Paragraph({ children: [new TextRun({ text: "FarGaze Log", bold: true, size: 48 })], spacing: { after: 120 } }),
   new Paragraph({ children: [new TextRun({ text: "Data Design & Requirements Document", size: 32 })], spacing: { after: 60 } }),
-  new Paragraph({ children: [new TextRun({ text: "Version 5.01  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
+  new Paragraph({ children: [new TextRun({ text: "Version 5.02  |  17 December 2026  |  Hyoje / Claude", size: 24 })], spacing: { after: 240 } }),
 );
 C(p([new TextRun({ text: "Structure: ", bold: true }), new TextRun("Part I Foundations · Part II Data · Part III Features · Part IV Operations · Appendices. The body is the complete, always-current source of truth; the changelog below carries one line per version. Work status, open questions and the backlog live in the separate WBS, not here.")]));
 
@@ -77,6 +77,7 @@ C(table(
     ["4.30","8 Nov 2026","#67.5 RENAME AND MERGE FOR THE REFERENCE LISTS (new §15.5.11), asked for by Hyoje on 8 Nov for his People-type clean-up (from an activity perspective to a person perspective: 친목 → 친구, 업무친목 → 업무친구, 업무지인 merged into 업무친구; 경조사 to be split record by record later). The nine reference lists now follow like activities: a new value renames, a value the list already has merges (the old row is deleted, records take the kept value — records are changed, never deleted); preview, one change-list entry, Undo until the next migration (a merge only before the tick). People lists: the dropdown combinations (가족|친목, no records) follow the rename; sheet steps for BB / BC are a regular expression matching the value as a whole | part, run twice; groups that end up side by side with the same method and type (업무친구|업무친구) are left as they are, because the migration reads them as the same people. Undo keeps, per record, exactly which fields changed (extra.hits). Values the code looks for are locked both ways. New src/lib/admin/renameRef.ts. Tested by Hyoje on fargaze-log-test and in production 8 Nov (92a2139). Ingredients, alcohol items and bowel values: after cutover (WBS 67.9). The #71 entry-app design was started and parked the same morning"],
     ["4.52","6 Dec 2026","The detail pane is drawn at once (§15.17): its Repeats and Split rows come in one answer (GET /api/entry/details) that the pane waits for, up to 0.8 s; kept 20 s per record. Hyoje: the Split row came ~0.5 s late and pushed the rows below."],
     ["4.51","6 Dec 2026","Form fixes found by Hyoje (§15.7): Return type only on a 귀가 trip to 집 (it showed whenever a record had one, and stayed after Purpose changed); a cost with no amount starts in the home currency on the edit form too (it reopened as KRW); ‘Tab 2026’ removed from the edit form’s heading (sheet era)."],
+    ["5.02","19 Dec 2026","Now: every cross activity but the default (평시) is tinted — those in none of the three lists in soft violet (Hyoje, 19 Dec; violet, as amber is 업무’s) (§15.25.3)."],
     ["5.01","19 Dec 2026","Now: Ongoing moved above Done, and its heading counts the records still to fill in — “Ongoing (3 · 2 to fill in)” (Hyoje, 19 Dec: yesterday’s Fill in records seemed to vanish at midnight; they had moved to Ongoing, which always starts folded)."],
     ["5.00","18 Dec 2026","Done as planned refuses a timed plan whose planned end has a date but no time (it saved a record that never closes; found in the 18 Dec audit, Hyoje chose to refuse it) (§15.31.3)."],
     ["4.99","18 Dec 2026","Regression checks (Hyoje, 18 Dec): rules for every delivery, the save-rules test table, and the audit of the day’s deliveries — two unasked changes fixed (the form’s Done as planned on a timed plan; Now’s Done as planned for odd planned ends) (§15.31)."],
@@ -3363,6 +3364,7 @@ C(bullet("Not changed: one-tap saves (Start now, Done, repeat plans, stamps) kee
 C(h3("15.25.3 Now"));
 C(bullet("Every item’s second line ends with its cross activity after the place: “Today · 21:00 · 집 · 평시”, “16:30–17:00 · 집 · 여행” (home.ts item cross)."));
 C(bullet("Colours (v4.90, Hyoje 17 Dec: to spot a wrong one at a glance, without standing out too much): the cross activity sits on a soft tint — green 골프, amber 업무, blue 여행 and 출장; 평시 and any value in no list stay plain grey. Light theme: a pale tint with dark text; dark theme: a deep tint with light text. Which values get which colour is three lists in Names (/admin/names, Fixed values: Cross activities in green / amber / blue), so a rename or merge moves them and the demo has its own (Holiday, Business trip: blue). home.ts sends them with Now (crossColours; the names were already read there: no extra request or read); a Now saved on the phone before this shows them plain."));
+C(bullet("(v5.02, Hyoje 19 Dec) Every other cross activity but the default (Names: Default cross activity, 평시) gets a soft violet tint (amber being 업무’s), so none passes unseen; the default stays plain. home.ts sends the default as crossColours.plain; a Now copy saved before this shows the others plain, as before."));
 C(h3("15.25.4 Load (the §15.21 questions)"));
 C(bullet("No new request. Inside the overlap check: three small reads at once — the Cross activity list (reference_lists, indexed), periods by name among records that are long (duration index) or not ended (end index), and the 12 records before the start (start index). Home: one more field per item."));
 C(h3("15.25.5 Tests"));
@@ -3706,7 +3708,7 @@ C(table(["Path","Purpose"],[
 C(spacer());
 
 // ===== FOOTER =====
-C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v5.01 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
+C(new Paragraph({ children: [new TextRun({ text: "FarGaze Log — Data Design & Requirements v5.02 — 17 December 2026", italics: true })], spacing: { before: 240 }, alignment: AlignmentType.CENTER }));
 
 
 // ===== DOCUMENT ASSEMBLY =====
@@ -3743,6 +3745,6 @@ const doc = new Document({
 });
 
 Packer.toBuffer(doc).then(buffer => {
-  fs.writeFileSync("FarGaze-Log-Data-Design-v5.01.docx", buffer);
-  console.log("Wrote FarGaze-Log-Data-Design-v5.01.docx (" + buffer.length + " bytes), " + children.length + " elements");
+  fs.writeFileSync("FarGaze-Log-Data-Design-v5.02.docx", buffer);
+  console.log("Wrote FarGaze-Log-Data-Design-v5.02.docx (" + buffer.length + " bytes), " + children.length + " elements");
 });
